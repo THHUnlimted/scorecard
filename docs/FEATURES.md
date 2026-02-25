@@ -1,0 +1,78 @@
+# Scorecard — Feature Modules
+
+> Source: Technical Specification v1.0, February 2026
+> Scope: Payment reminders, pre-approval matching, regulatory monitoring, notifications
+
+---
+
+## 1. Payment Reminders & Habit Building
+
+Payment history is the **highest-impact credit factor** across all FICO models.
+
+### Statement Close Date Awareness
+
+The most valuable reminder is not "your payment is due in 5 days" but: **"Your statement closes in 3 days and your balance is $4,200 on a $12,000 limit (35%). Paying $1,200 before close will report 25% utilization instead of 35%."**
+
+This requires knowing or estimating each card's statement close date, not just the due date.
+
+### Guidelines
+
+- **Multi-channel delivery.** In-app, push, email, optionally SMS. User-configurable preferences. Critical reminders (payment due tomorrow, overdue) escalate across channels if not acknowledged.
+- **Intelligent scheduling.** Time reminders based on demonstrated behavior. User pays 3 days before due date → remind 5 days before. User pays on the day → remind 3 days before.
+- **Path integration.** If active path includes "make 6 consecutive on-time payments," the reminder becomes "Payment 4 of 6 toward your on-time payment goal. Keep going."
+- **Graceful degradation.** No linked accounts? Allow manual entry of due dates and statement close dates. Reduced precision is better than no value.
+
+### Recommended Tools
+
+| Tool | Action | Purpose |
+|---|---|---|
+| Novu | KEEP | Open-source notification infra: multi-channel, templates, preferences, delivery tracking |
+| Celery Beat | KEEP | Already in stack for recurring reminder jobs |
+| ~~APScheduler~~ | DROP | Redundant with Celery Beat |
+| ~~ntfy~~ | DROP | Redundant with Novu |
+
+---
+
+## 2. Pre-Approval Matching
+
+Matches users with financial products where approval odds are highest. **Primary revenue mechanism** via affiliate commissions. UI foundation: Cards tab with Score Builder sub-page.
+
+### Guidelines
+
+- **Score-model-aware matching.** Different products use different scoring models. Credit card issuer may pull FICO Bankcard 8 from TransUnion. Auto lender may pull FICO Auto 8 from Equifax. Match against user's corresponding score per product.
+- **Multi-factor approval estimation.** Score alone doesn't determine approval. Also consider: income, DTI, employment status, existing issuer relationship, recent inquiry count. Backend must support the Score Builder carousel factors (FICO Score, Annual Income, DTI, Credit Utilization).
+- **Approval odds spectrum.** User-facing: existing badge system (Outstanding, Very Good, Good, Fair). Backend: probability or percentile ranking relative to approved applicants.
+- **Dynamic Score Builder per product.** Each product in the database has unique factor weightings, target scores, and tips. Capital One Venture ≠ Citi Diamond Preferred. This is what makes Score Builder genuinely useful.
+- **Saved offers.** Heart/save icon persists to user profile. Re-evaluate on profile changes. Notify when approval odds improve for saved offers.
+
+### Recommended Tools
+
+| Tool | Action | Purpose |
+|---|---|---|
+| PostgreSQL matching queries | ADD | Core operation: given scores, income, DTI → query product catalog, rank by approval probability |
+| Credit Karma/NerdWallet patterns | ADD | Study their public filter/sort for data model inspiration |
+| Meilisearch | ADD (if needed) | Faceted search if product catalog grows large. Not required at launch. |
+| ~~SuiteCRM~~ | DROP | Sales CRM, wrong abstraction |
+| ~~Frappe CRM~~ | DROP | Same CRM mismatch |
+
+---
+
+## 3. Regulatory Change Monitoring
+
+Credit scoring rules, bureau policies, and regulations change. This system tracks changes and proactively alerts users and the team.
+
+### Guidelines
+
+- **Feed-based monitoring.** Subscribe to CFPB, FTC, state AG feeds. Parse daily for changes affecting credit scoring, dispute processes, data furnishing rules, consumer rights.
+- **Impact classification.** High-impact (FICO model weighting change → path recalculation). Low-impact (bureau dispute acknowledgment format → internal process update only).
+- **User-facing alerts.** High-impact changes → notification cards (green/yellow/blue icons) with plain-language explanations. Example: "Starting April 2026, medical collections under $500 will no longer appear on credit reports."
+- **Strategy invalidation.** If a change renders a credit building strategy invalid, flag affected users' active paths for recalculation.
+- **Human review loop.** Regulatory changes are too consequential for pure automation. Flag for human review before any user-facing action. Incorrect interpretation = liability exposure.
+
+### Recommended Tools
+
+| Tool | Action | Purpose |
+|---|---|---|
+| changedetection.io | KEEP | Web page change detection, point at CFPB/FTC/state AG pages |
+| RSSHub | KEEP | Unified RSS feeds from multiple regulatory agencies |
+| CFPB data API | ADD | Structured data at data.consumerfinance.gov, more reliable than scraping |

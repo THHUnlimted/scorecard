@@ -1,0 +1,36 @@
+Draft a CFPB complaint letter for the following dispute.
+
+LETTER TYPE: {letter_type}
+TONE: Factual and assertive. State facts clearly, cite specific violations, and request specific remedies.
+
+RECIPIENT: Consumer Financial Protection Bureau (CFPB)
+COMPANY COMPLAINED ABOUT: {creditor_name}
+BUREAU/ENTITY: {bureau}
+ACCOUNT (last 4): {account_number_last4}
+
+ERROR TYPE: {error_type}
+DESCRIPTION: {error_description}
+
+EVIDENCE METADATA:
+{evidence_metadata}
+
+CONSUMER:
+Name: {user_name}
+Address: {user_address}
+
+ADDITIONAL CONTEXT: {additional_context}
+
+REQUIRED SECTIONS (use these exact section names):
+1. "consumer_information" — Consumer's identifying information
+2. "company_information" — Company being complained about and account details
+3. "complaint_details" — Factual description of the issue, including dates and specific violations
+4. "prior_attempts" — Description of any prior attempts to resolve the issue directly
+5. "desired_resolution" — Specific, actionable resolution being requested
+
+INSTRUCTIONS:
+- Maintain a factual, assertive tone — no emotional language
+- Cite specific regulatory violations (FCRA, FDCPA, ECOA) where applicable
+- Include specific dates and reference numbers where available
+- Reference evidence metadata to support the complaint
+- Do not guarantee any outcome — use "I am requesting", "I believe"
+- Submit your output using the submit_dispute_letter_draft tool

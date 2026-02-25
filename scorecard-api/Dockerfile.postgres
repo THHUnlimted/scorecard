@@ -1,0 +1,10 @@
+FROM postgres:16
+
+# Install pgAudit extension for database-level audit logging
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-16-pgaudit \
+    && rm -rf /var/lib/apt/lists/*
+
+# pgAudit must be loaded via shared_preload_libraries at server startup.
+# The Docker entrypoint passes -c flags to postgres, so we use CMD.
+CMD ["postgres", "-c", "shared_preload_libraries=pgaudit", "-c", "pgaudit.log=write,ddl"]

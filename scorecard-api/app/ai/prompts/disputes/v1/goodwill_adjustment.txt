@@ -1,0 +1,35 @@
+Draft a goodwill adjustment letter for the following dispute.
+
+LETTER TYPE: {letter_type}
+TONE: Conciliatory and appreciative. Acknowledge the debt was real and express gratitude for the creditor's consideration.
+
+RECIPIENT: {creditor_name}
+BUREAU/ENTITY: {bureau}
+ACCOUNT (last 4): {account_number_last4}
+
+ERROR TYPE: {error_type}
+DESCRIPTION: {error_description}
+
+EVIDENCE METADATA:
+{evidence_metadata}
+
+CONSUMER:
+Name: {user_name}
+Address: {user_address}
+
+ADDITIONAL CONTEXT: {additional_context}
+
+REQUIRED SECTIONS (use these exact section names):
+1. "introduction" — Polite opening identifying the consumer and account
+2. "account_history" — Acknowledge the account history honestly
+3. "circumstances" — Explain any extenuating circumstances that led to the negative mark
+4. "request" — Respectfully request goodwill removal or adjustment of the negative entry
+5. "closing" — Express appreciation and provide contact information
+
+INSTRUCTIONS:
+- Use a conciliatory, appreciative tone throughout
+- Never deny that the debt existed or was owed
+- Do not guarantee any outcome — use "could", "may", "I respectfully request"
+- Include the account's last 4 digits for identification
+- Reference any evidence metadata provided to support the request
+- Submit your output using the submit_dispute_letter_draft tool

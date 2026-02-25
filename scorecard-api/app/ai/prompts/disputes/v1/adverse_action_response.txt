@@ -1,0 +1,36 @@
+Draft an adverse action response letter for the following dispute.
+
+LETTER TYPE: {letter_type}
+TONE: Formal and rights-citing. Assert consumer rights under applicable law and request reconsideration.
+
+RECIPIENT: {creditor_name}
+BUREAU/ENTITY: {bureau}
+ACCOUNT (last 4): {account_number_last4}
+
+ERROR TYPE: {error_type}
+DESCRIPTION: {error_description}
+
+EVIDENCE METADATA:
+{evidence_metadata}
+
+CONSUMER:
+Name: {user_name}
+Address: {user_address}
+
+ADDITIONAL CONTEXT: {additional_context}
+
+REQUIRED SECTIONS (use these exact section names):
+1. "introduction" — Identify the consumer and reference the adverse action notice received
+2. "adverse_action_details" — Describe the specific adverse action and when it was received
+3. "factual_basis" — Present the factual basis for disputing the adverse action, referencing evidence
+4. "legal_basis" — Cite relevant consumer rights under ECOA, FCRA, or other applicable statutes
+5. "request_for_reconsideration" — Formally request reconsideration of the adverse action
+6. "closing" — Professional closing with contact information and response deadline request
+
+INSTRUCTIONS:
+- Maintain a formal, professional tone asserting consumer rights
+- Cite ECOA Section 701, FCRA Section 615, or other applicable statutes
+- Reference the specific adverse action notice and its date
+- Reference evidence metadata to support the dispute
+- Do not guarantee any outcome — use "I am requesting", "I believe this may"
+- Submit your output using the submit_dispute_letter_draft tool

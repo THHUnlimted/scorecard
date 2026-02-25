@@ -1,0 +1,44 @@
+"""Application configuration loaded from environment variables."""
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    # Database
+    database_url: str = "postgresql://scorecard:scorecard_dev@localhost:5432/scorecard"
+
+    # Redis
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Field-level encryption (AES-256 key, base64-encoded)
+    field_encryption_key: str = ""
+
+    # Gotenberg (DOCX-to-PDF)
+    gotenberg_url: str = "http://localhost:3001"
+
+    # Letter storage
+    letter_storage_path: str = "./storage/letters/"
+
+    # Anthropic AI
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-5-20250514"
+
+    # CORS
+    cors_origins: str = "http://localhost:3000"
+
+    # Gap detection (Step 2e)
+    gap_fuzzy_match_threshold: int = 85
+    gap_balance_tolerance_pct: float = 10.0
+
+    # App
+    app_env: str = "development"
+    debug: bool = False
+
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()

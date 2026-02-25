@@ -1,0 +1,63 @@
+# Compliance phrase list per COMPLIANCE.md
+# Deterministic regex + phrase matching — not AI judgment
+# Versioned alongside code, tested with pytest
+#
+# Categories:
+#   guarantee_language — Outcome guarantee phrases prohibited by CROA
+#   prohibited_phrases — Specific terms that must never appear in letters
+#   prohibited_actions — References to actions the system must never recommend
+
+guarantee_language:
+  description: "Outcome guarantee phrases prohibited by CROA — 'could', 'may', 'estimated' are required instead"
+  phrases:
+    - "guaranteed"
+    - "guarantee"
+    - "we guarantee"
+    - "i guarantee"
+    - "promised"
+    - "promise"
+    - "we promise"
+    - "i promise"
+    - "assured"
+    - "assure"
+    - "100% success"
+    - "certain to"
+    - "definitely will"
+  patterns:
+    # "will <positive-outcome>" but not "I will send" or "I will provide"
+    - "will\\s+(improve|increase|raise|boost|fix|remove|delete|eliminate|erase|clean|restore)"
+    - "will\\s+result\\s+in\\s+(removal|deletion|improvement|increase|correction)"
+    - "will\\s+be\\s+(removed|deleted|fixed|corrected|improved|restored|erased)"
+    - "score\\s+will"
+    - "guaranteed\\s+(results?|removal|deletion|improvement|outcome|success)"
+
+prohibited_phrases:
+  description: "Specific phrases that must never appear in dispute letters"
+  phrases:
+    - "credit repair"
+    - "fix your credit"
+    - "clean your credit"
+    - "repair your credit"
+    - "new credit identity"
+    - "credit privacy number"
+    - "credit profile number"
+    - "cpn"
+    - "file segregation"
+    - "tradeline renting"
+    - "authorized user tradeline"
+    - "guaranteed results"
+    - "guaranteed removal"
+    - "guaranteed deletion"
+
+prohibited_actions:
+  description: "References to actions the system must never recommend per COMPLIANCE.md"
+  patterns:
+    - "dispute.{0,30}(items?|accounts?).{0,30}(you\\s+)?know.{0,15}(is|are)\\s+accurate"
+    - "misrepresent.{0,20}identity"
+    - "create.{0,20}new.{0,20}(credit\\s+)?identity"
+    - "deceptive.{0,20}practice"
+    - "threaten.{0,30}(unauthorized\\s+)?legal\\s+action"
+    - "false\\s+claim"
+    - "fabricat"
+    - "forge[ds]?"
+    - "falsif"

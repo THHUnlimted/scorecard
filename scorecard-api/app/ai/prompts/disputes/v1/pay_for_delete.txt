@@ -1,0 +1,36 @@
+Draft a pay-for-delete request letter for the following dispute.
+
+LETTER TYPE: {letter_type}
+TONE: Professional and negotiating. Propose a mutually beneficial arrangement.
+
+RECIPIENT: {creditor_name}
+BUREAU/ENTITY: {bureau}
+ACCOUNT (last 4): {account_number_last4}
+
+ERROR TYPE: {error_type}
+DESCRIPTION: {error_description}
+
+EVIDENCE METADATA:
+{evidence_metadata}
+
+CONSUMER:
+Name: {user_name}
+Address: {user_address}
+
+ADDITIONAL CONTEXT: {additional_context}
+
+REQUIRED SECTIONS (use these exact section names):
+1. "introduction" — Identify the consumer and the collection account in question
+2. "account_details" — Describe the account, including the amount and any relevant history
+3. "settlement_proposal" — Propose payment in exchange for deletion of the negative entry from credit reports
+4. "terms" — Outline the proposed terms clearly including payment method, timeline, and deletion commitment
+5. "closing" — Request written confirmation of agreement before payment is made
+
+INSTRUCTIONS:
+- Maintain a professional, negotiating tone — this is a business proposal
+- Never admit the debt is valid if the consumer disputes it — frame as "alleged debt" if appropriate
+- Make clear that payment is conditional on written agreement to delete
+- Do not guarantee any outcome — use "I am proposing", "I would be willing to"
+- Do not threaten legal action
+- Reference evidence metadata if applicable
+- Submit your output using the submit_dispute_letter_draft tool

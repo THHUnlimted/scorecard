@@ -1,0 +1,92 @@
+"""FastAPI application factory.
+
+Creates the app with CORS, correlation ID middleware, structured error
+handlers, and all v1 routers.
+
+Uses a lifespan context manager to dispose the engine on shutdown.
+"""
+
+import logging
+from contextlib import asynccontextmanager
+
+import sqlalchemy_continuum
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+# Initialize sqlalchemy-continuum BEFORE models are imported
+# so that versioned tables (_version suffix) are created alongside
+# the primary tables during migration.
+sqlalchemy_continuum.make_versioned(user_cls=None)
+
+from app.config import settings  # noqa: E402
+from app.database import _LazyEngine  # noqa: E402
+from app.middleware.correlation import CorrelationIDMiddleware  # noqa: E402
+from app.middleware.errors import register_exception_handlers  # noqa: E402
+from app.models import Base  # noqa: E402  — triggers model registration
+from app.routers import health, letters  # noqa: E402
+
+# Finalize continuum mappings after all models are loaded
+from sqlalchemy.orm import configure_mappers  # noqa: E402
+
+configure_mappers()
+
+logging.basicConfig(
+    level=logging.DEBUG if settings.debug else logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup/shutdown lifecycle for the FastAPI application."""
+    yield
+    # Dispose engine on shutdown to release all pooled connections
+    _LazyEngine.dispose()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Scorecard API",
+        version="0.1.0",
+        docs_url="/api/v1/docs",
+        openapi_url="/api/v1/openapi.json",
+        lifespan=lifespan,
+    )
+
+    # --- Middleware (outermost first) ---
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(CorrelationIDMiddleware)
+
+    # --- Exception handlers ---
+    register_exception_handlers(app)
+
+    # --- Routers ---
+    app.include_router(health.router)
+    app.include_router(letters.router)
+
+    # Import workflow router here (after models are registered)
+    from app.routers import workflow  # noqa: E402
+
+    app.include_router(workflow.router)
+
+    # Step 2e: gaps router + hook registration
+    from app.routers import gaps  # noqa: E402
+
+    app.include_router(gaps.router)
+
+    # Import gap detection task module to register the
+    # resolved_success → cross_bureau_check hook
+    import importlib  # noqa: E402
+
+    importlib.import_module("app.tasks.gap_detection")
+
+    return app
+
+
+app = create_app()

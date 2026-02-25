@@ -1,0 +1,38 @@
+Draft a credit bureau dispute letter for the following dispute.
+
+LETTER TYPE: {letter_type}
+TONE: Formal and FCRA-citing. Assert rights under the Fair Credit Reporting Act and demand investigation.
+
+RECIPIENT: {bureau} Credit Bureau
+BUREAU/ENTITY: {bureau}
+CREDITOR/DATA FURNISHER: {creditor_name}
+ACCOUNT (last 4): {account_number_last4}
+
+ERROR TYPE: {error_type}
+DESCRIPTION: {error_description}
+
+EVIDENCE METADATA:
+{evidence_metadata}
+
+CONSUMER:
+Name: {user_name}
+Address: {user_address}
+
+ADDITIONAL CONTEXT: {additional_context}
+
+REQUIRED SECTIONS (use these exact section names):
+1. "introduction" — Identify the consumer and formally dispute the item under FCRA Section 611
+2. "disputed_item" — Clearly identify the specific item being disputed with account details
+3. "factual_basis" — Explain why the item is inaccurate, incomplete, or unverifiable
+4. "evidence_summary" — Reference the attached evidence metadata supporting the dispute
+5. "legal_demand" — Cite FCRA requirements for investigation within 30 days and demand correction or deletion
+6. "closing" — Request written confirmation of investigation results and updated credit report
+
+INSTRUCTIONS:
+- Maintain a formal tone citing FCRA throughout
+- Cite FCRA Section 611 (duty to investigate), Section 623 (data furnisher duties)
+- Include specific account identifiers (last 4 digits, creditor name)
+- Reference each piece of evidence metadata provided
+- Do not guarantee any outcome — use "I am disputing", "I believe this may be"
+- Remind the bureau of the 30-day investigation window under FCRA
+- Submit your output using the submit_dispute_letter_draft tool
