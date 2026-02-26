@@ -4,10 +4,15 @@ Tests the /api/v1/letters/* routes including compliance validation,
 compliance_status gating, and structured error responses.
 
 Uses the session-scoped client from conftest.py (env vars already set).
+All endpoints require JWT auth via middleware.
 """
 
 import pytest
 from fastapi.testclient import TestClient
+
+from tests.conftest import auth_headers_for
+
+_AUTH = auth_headers_for("letter-test-user")
 
 
 def _valid_draft(compliance_status: str = "unvalidated") -> dict:
@@ -68,6 +73,7 @@ class TestValidateEndpoint:
                 "draft": _valid_draft(),
                 "correlation_id": "test-001",
             },
+            headers=_AUTH,
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -83,6 +89,7 @@ class TestValidateEndpoint:
                 "draft": _noncompliant_draft(),
                 "correlation_id": "test-002",
             },
+            headers=_AUTH,
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -97,6 +104,7 @@ class TestValidateEndpoint:
                 "draft": _valid_draft(),
                 "correlation_id": "corr-abc-123",
             },
+            headers=_AUTH,
         )
         assert resp.json()["correlation_id"] == "corr-abc-123"
 
@@ -104,6 +112,7 @@ class TestValidateEndpoint:
         resp = client.post(
             "/api/v1/letters/validate",
             json={"correlation_id": "test"},
+            headers=_AUTH,
         )
         assert resp.status_code == 422
 
@@ -131,6 +140,7 @@ class TestRenderEndpointGating:
                 },
                 "correlation_id": "test-003",
             },
+            headers=_AUTH,
         )
         assert resp.status_code == 422
         data = resp.json()
@@ -153,6 +163,7 @@ class TestRenderEndpointGating:
                 },
                 "correlation_id": "test-004",
             },
+            headers=_AUTH,
         )
         assert resp.status_code == 422
         data = resp.json()
@@ -163,7 +174,7 @@ class TestRenderEndpointGating:
     ):
         resp = client.post(
             "/api/v1/letters/render",
-            headers={"X-Correlation-ID": "test-005"},
+            headers={**_AUTH, "X-Correlation-ID": "test-005"},
             json={
                 "instance_id": "00000000-0000-0000-0000-000000000001",
                 "draft": _valid_draft("unvalidated"),
@@ -190,7 +201,8 @@ class TestRenderEndpointGating:
 class TestGetLetterGating:
     def test_nonexistent_letter_returns_404(self, client: TestClient):
         resp = client.get(
-            "/api/v1/letters/00000000-0000-0000-0000-000000000099"
+            "/api/v1/letters/00000000-0000-0000-0000-000000000099",
+            headers=_AUTH,
         )
         assert resp.status_code == 404
         data = resp.json()
@@ -205,7 +217,8 @@ class TestGetLetterGating:
 class TestVersionListEndpoint:
     def test_empty_instance_returns_empty_list(self, client: TestClient):
         resp = client.get(
-            "/api/v1/instances/00000000-0000-0000-0000-000000000001/letters"
+            "/api/v1/instances/00000000-0000-0000-0000-000000000001/letters",
+            headers=_AUTH,
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -223,5 +236,6 @@ class TestExportPdfGating:
         resp = client.post(
             "/api/v1/letters/00000000-0000-0000-0000-000000000099/export-pdf",
             json={"correlation_id": "test-006"},
+            headers=_AUTH,
         )
         assert resp.status_code == 404

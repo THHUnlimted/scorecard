@@ -19,6 +19,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from tests.conftest import auth_headers_for
+
 from app.models.audit import ActorType, DisputeStateTransition
 from app.models.dispute import Bureau, Dispute, DisputeInstance, DisputeStatus
 from app.services.workflow import (
@@ -585,7 +587,7 @@ class TestErrorHandlerDictPassthrough:
         # The render endpoint raises HTTPException with a dict detail
         resp = client.post(
             "/api/v1/letters/render",
-            headers={"X-Correlation-ID": "error-test"},
+            headers={**auth_headers_for("error-test-user"), "X-Correlation-ID": "error-test"},
             json={
                 "instance_id": "00000000-0000-0000-0000-000000000001",
                 "draft": {
@@ -618,7 +620,10 @@ class TestErrorHandlerDictPassthrough:
 
     def test_string_detail_wrapped_in_standard_format(self, client: TestClient):
         """When HTTPException.detail is a string, it gets the HTTP_{code} format."""
-        resp = client.get("/api/v1/nonexistent-route")
+        resp = client.get(
+            "/api/v1/nonexistent-route",
+            headers=auth_headers_for("error-test-user"),
+        )
         assert resp.status_code == 404
         data = resp.json()
         assert data["error_code"] == "HTTP_404"

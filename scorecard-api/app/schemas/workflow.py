@@ -23,7 +23,6 @@ class TransitionRequest(BaseModel):
 
     trigger: str = Field(..., description="Trigger name for the transition (e.g. 'begin_evidence', 'send_letter')")
     actor_type: str = Field(..., description="'user' or 'system'")
-    actor_id: str = Field(..., description="ID of the actor performing the transition")
     metadata: dict | None = Field(None, description="Optional metadata for the transition")
     correlation_id: str = Field(..., description="Request correlation ID")
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import localFont from "next/font/local";
 import QueryProvider from "@/lib/query-provider";
+import { AuthTokenProvider } from "@/components/auth-token-provider";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -55,7 +56,7 @@ export default function RootLayout({
       signUpUrl="/sign-up"
       afterSignOutUrl="/"
     >
-      {content}
+      <AuthTokenProvider>{content}</AuthTokenProvider>
     </ClerkProvider>
   );
 }

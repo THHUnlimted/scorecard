@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-5-20250514"
 
+    # Clerk JWT verification (Step 3a)
+    clerk_jwks_url: str = ""
+    clerk_issuer: str = ""
+
     # CORS
     cors_origins: str = "http://localhost:3000"
 

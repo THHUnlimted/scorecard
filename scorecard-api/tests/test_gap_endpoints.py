@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.models.audit import DisputeEvidence
 from app.models.dispute import Bureau, Dispute, DisputeInstance, DisputeStatus
 from app.models.gap import GapRecommendation, GapStatus, GapType
+from tests.conftest import auth_headers_for
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +94,10 @@ class TestListGaps:
         _create_test_gap(test_db, user_id, target_bureau="transunion")
         test_db.commit()
 
-        resp = client.get(f"/api/v1/gaps?user_id={user_id}")
+        resp = client.get(
+            "/api/v1/gaps",
+            headers=auth_headers_for(user_id),
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 2
@@ -109,7 +113,9 @@ class TestListGaps:
         test_db.commit()
 
         resp = client.get(
-            f"/api/v1/gaps?user_id={user_id}&status=pending"
+            "/api/v1/gaps",
+            params={"status": "pending"},
+            headers=auth_headers_for(user_id),
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -117,14 +123,19 @@ class TestListGaps:
         assert data["recommendations"][0]["status"] == "pending"
 
     def test_list_gaps_empty(self, client):
-        resp = client.get(f"/api/v1/gaps?user_id=nonexistent-{uuid.uuid4()}")
+        user_id = f"nonexistent-{uuid.uuid4()}"
+        resp = client.get(
+            "/api/v1/gaps",
+            headers=auth_headers_for(user_id),
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 0
 
-    def test_list_gaps_requires_user_id(self, client):
+    def test_list_gaps_requires_auth(self, client):
+        """Missing Authorization header returns 401."""
         resp = client.get("/api/v1/gaps")
-        assert resp.status_code == 422
+        assert resp.status_code == 401
 
 
 class TestGetGap:
@@ -135,14 +146,20 @@ class TestGetGap:
         _, gap = _create_test_gap(test_db, user_id)
         test_db.commit()
 
-        resp = client.get(f"/api/v1/gaps/{gap.id}?user_id={user_id}")
+        resp = client.get(
+            f"/api/v1/gaps/{gap.id}",
+            headers=auth_headers_for(user_id),
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["id"] == str(gap.id)
         assert data["creditor_name"] == "Chase Bank"
 
     def test_get_gap_not_found(self, client):
-        resp = client.get(f"/api/v1/gaps/{uuid.uuid4()}?user_id=test")
+        resp = client.get(
+            f"/api/v1/gaps/{uuid.uuid4()}",
+            headers=auth_headers_for("test"),
+        )
         assert resp.status_code == 404
 
 
@@ -169,8 +186,8 @@ class TestPreFill:
             "/api/v1/gaps/prefill",
             json={
                 "gap_recommendation_id": str(gap.id),
-                "actor_id": user_id,
             },
+            headers=auth_headers_for(user_id),
         )
         assert resp.status_code == 201
         data = resp.json()
@@ -188,8 +205,8 @@ class TestPreFill:
             "/api/v1/gaps/prefill",
             json={
                 "gap_recommendation_id": str(gap.id),
-                "actor_id": "wrong-user",
             },
+            headers=auth_headers_for("wrong-user"),
         )
         assert resp.status_code == 403
 
@@ -198,8 +215,8 @@ class TestPreFill:
             "/api/v1/gaps/prefill",
             json={
                 "gap_recommendation_id": str(uuid.uuid4()),
-                "actor_id": "test-user",
             },
+            headers=auth_headers_for("test-user"),
         )
         assert resp.status_code == 404
 
@@ -214,8 +231,8 @@ class TestPreFill:
             "/api/v1/gaps/prefill",
             json={
                 "gap_recommendation_id": str(gap.id),
-                "actor_id": user_id,
             },
+            headers=auth_headers_for(user_id),
         )
         assert resp.status_code == 422
 
@@ -229,7 +246,8 @@ class TestDismissGap:
         test_db.commit()
 
         resp = client.patch(
-            f"/api/v1/gaps/{gap.id}/dismiss?user_id={user_id}"
+            f"/api/v1/gaps/{gap.id}/dismiss",
+            headers=auth_headers_for(user_id),
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -241,12 +259,14 @@ class TestDismissGap:
         test_db.commit()
 
         resp = client.patch(
-            f"/api/v1/gaps/{gap.id}/dismiss?user_id=wrong-user"
+            f"/api/v1/gaps/{gap.id}/dismiss",
+            headers=auth_headers_for("wrong-user"),
         )
         assert resp.status_code == 403
 
     def test_dismiss_not_found(self, client):
         resp = client.patch(
-            f"/api/v1/gaps/{uuid.uuid4()}/dismiss?user_id=test"
+            f"/api/v1/gaps/{uuid.uuid4()}/dismiss",
+            headers=auth_headers_for("test"),
         )
         assert resp.status_code == 404

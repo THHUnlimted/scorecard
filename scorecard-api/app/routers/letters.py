@@ -15,12 +15,13 @@ import logging
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db, set_rls_user
+from app.middleware.auth import get_current_user_id
 from app.models.letter import LetterStatus
 from app.schemas.letters import (
     ComplianceValidationRequest,
@@ -70,6 +71,7 @@ def validate_letter_draft(
 
     Sets compliance_status to 'passed' or 'failed' on the returned draft.
     Does NOT store anything — this is a stateless validation check.
+    JWT auth enforced by middleware.
     """
     cid = body.correlation_id or _correlation_id(request)
     updated_draft, result = service.validate_draft(body.draft)
@@ -93,6 +95,7 @@ def validate_letter_draft(
 def render_letter(
     body: LetterRenderRequest,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterRenderResponse:
@@ -100,8 +103,11 @@ def render_letter(
 
     Requires compliance_status == 'passed' on the draft.
     Creates an immutable letter version record with encrypted PII metadata.
+    user_id comes from verified JWT.
     """
     cid = body.correlation_id or _correlation_id(request)
+
+    set_rls_user(db, user_id)
 
     # Gate: compliance must pass
     if body.draft.compliance_status != "passed":
@@ -114,15 +120,11 @@ def render_letter(
         )
 
     try:
-        # TODO: In production, user_id comes from auth middleware.
-        # For now, use the user_name from request_context as a placeholder.
-        user_id = body.request_context.user_name
-
         letter = service.render_letter(
             draft=body.draft,
             request=body.request_context,
             instance_id=body.instance_id,
-            user_id=user_id,
+            user_id=user_id,  # from verified JWT, not request body
             db=db,
         )
 
@@ -171,6 +173,7 @@ def export_letter_pdf(
     letter_id: uuid.UUID,
     body: LetterExportPdfRequest,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterExportPdfResponse:
@@ -179,6 +182,8 @@ def export_letter_pdf(
     Requires compliance_status == 'passed' (letter must be COMPLIANCE_PASSED or EXPORTED).
     """
     cid = body.correlation_id or _correlation_id(request)
+
+    set_rls_user(db, user_id)
 
     try:
         letter = service.export_pdf(letter_id=letter_id, db=db)
@@ -226,6 +231,7 @@ def export_letter_pdf(
 def get_letter(
     letter_id: uuid.UUID,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterDetailResponse:
@@ -234,6 +240,9 @@ def get_letter(
     Content is only included if compliance validation has passed.
     """
     cid = _correlation_id(request)
+
+    set_rls_user(db, user_id)
+
     letter = service.get_letter(letter_id=letter_id, db=db)
 
     if letter is None:
@@ -282,11 +291,15 @@ def get_letter(
 def list_letter_versions(
     instance_id: uuid.UUID,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterVersionListResponse:
     """List all letter versions for a dispute instance."""
     cid = _correlation_id(request)
+
+    set_rls_user(db, user_id)
+
     letters = service.list_versions(instance_id=instance_id, db=db)
 
     items = []
@@ -331,7 +344,7 @@ def list_letter_versions(
 def download_letter_docx(
     letter_id: uuid.UUID,
     request: Request,
-    user_id: str = Query(..., description="User ID for ownership verification"),
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ):
@@ -399,7 +412,7 @@ def download_letter_docx(
 def download_letter_pdf(
     letter_id: uuid.UUID,
     request: Request,
-    user_id: str = Query(..., description="User ID for ownership verification"),
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: LetterService = Depends(_get_letter_service),
 ):
