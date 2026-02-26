@@ -50,6 +50,18 @@
 
 ## Backend Architecture
 
+### Middleware Stack (Step 3a)
+
+Request processing order (outermost → innermost):
+
+1. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
+2. **JWTAuthMiddleware** — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
+3. **CORSMiddleware** — Standard CORS handling
+
+JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. Keys refreshed automatically on cache miss.
+
+`get_current_user_id()` FastAPI dependency reads from `request.state.user_id` set by the middleware. All endpoints use this — no user_id query params.
+
 **Modular monolith.** Each feature area (disputes, credit building, approvals, monitoring) gets its own router module with dedicated service and repository layers. Easy extraction to microservices later without premature complexity.
 
 **API versioning.** Prefix all routes with `/api/v1/`. Non-negotiable for fintech — breaking changes disrupt partner integrations and mobile clients.

@@ -57,6 +57,18 @@ jobs:
       - name: Install dependencies
         run: pip install -e ".[dev]"
 
+      - name: Create database roles
+        run: |
+          PGPASSWORD=scorecard psql -h localhost -U scorecard -d scorecard_test -c \
+            "DO \$\$
+            BEGIN
+              IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'scorecard_app') THEN
+                CREATE ROLE scorecard_app WITH LOGIN PASSWORD 'scorecard_app_dev';
+              END IF;
+            END
+            \$\$;
+            GRANT ALL ON DATABASE scorecard_test TO scorecard_app;"
+
       - name: Run unit tests (SQLite)
         env:
           DATABASE_URL: "sqlite:///./test.db"
