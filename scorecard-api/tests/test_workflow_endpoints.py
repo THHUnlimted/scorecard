@@ -4,7 +4,7 @@ Covers:
 - GET /disputes/{instance_id}/state
 - POST /disputes/{instance_id}/transition
 - GET /disputes/{instance_id}/history
-- Ownership verification
+- Ownership verification via JWT
 - Structured error responses
 """
 
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.audit import ActorType
 from app.models.dispute import Bureau, Dispute, DisputeInstance, DisputeStatus
+from tests.conftest import auth_headers_for
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +73,10 @@ def db():
 class TestGetDisputeState:
     def test_returns_current_state(self, client: TestClient, db: Session):
         instance = _create_test_instance(db)
-        resp = client.get(f"/api/v1/disputes/{instance.id}/state")
+        resp = client.get(
+            f"/api/v1/disputes/{instance.id}/state",
+            headers=auth_headers_for("user-001"),
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["current_state"] == "identified"
@@ -83,7 +87,10 @@ class TestGetDisputeState:
 
     def test_nonexistent_instance_returns_404(self, client: TestClient):
         fake_id = uuid.uuid4()
-        resp = client.get(f"/api/v1/disputes/{fake_id}/state")
+        resp = client.get(
+            f"/api/v1/disputes/{fake_id}/state",
+            headers=auth_headers_for("user-001"),
+        )
         assert resp.status_code == 404
         data = resp.json()
         assert data["error_code"] == "INSTANCE_NOT_FOUND"
@@ -102,9 +109,9 @@ class TestApplyTransition:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "trans-001",
             },
+            headers=auth_headers_for("user-001"),
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -124,9 +131,9 @@ class TestApplyTransition:
             json={
                 "trigger": "send_letter",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "trans-002",
             },
+            headers=auth_headers_for("user-001"),
         )
         assert resp.status_code == 422
         data = resp.json()
@@ -138,9 +145,9 @@ class TestApplyTransition:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "trans-003",
             },
+            headers=auth_headers_for("user-001"),
         )
         assert resp.status_code == 404
 
@@ -151,9 +158,9 @@ class TestApplyTransition:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "intruder-999",
                 "correlation_id": "trans-004",
             },
+            headers=auth_headers_for("intruder-999"),
         )
         assert resp.status_code == 403
         data = resp.json()
@@ -168,9 +175,9 @@ class TestApplyTransition:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "trans-005",
             },
+            headers=auth_headers_for("user-001"),
         )
         data = resp.json()
         assert "draft_letter" in data["allowed_triggers"]
@@ -183,10 +190,10 @@ class TestApplyTransition:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "metadata": {"reason": "user uploaded docs"},
                 "correlation_id": "trans-006",
             },
+            headers=auth_headers_for("user-001"),
         )
         assert resp.status_code == 200
 
@@ -199,7 +206,10 @@ class TestApplyTransition:
 class TestTransitionHistory:
     def test_empty_history(self, client: TestClient, db: Session):
         instance = _create_test_instance(db)
-        resp = client.get(f"/api/v1/disputes/{instance.id}/history")
+        resp = client.get(
+            f"/api/v1/disputes/{instance.id}/history",
+            headers=auth_headers_for("user-001"),
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["transitions"] == []
@@ -216,21 +226,24 @@ class TestTransitionHistory:
             json={
                 "trigger": "begin_evidence",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "hist-001",
             },
+            headers=auth_headers_for("user-001"),
         )
         client.post(
             f"/api/v1/disputes/{instance.id}/transition",
             json={
                 "trigger": "draft_letter",
                 "actor_type": "user",
-                "actor_id": "user-001",
                 "correlation_id": "hist-002",
             },
+            headers=auth_headers_for("user-001"),
         )
 
-        resp = client.get(f"/api/v1/disputes/{instance.id}/history")
+        resp = client.get(
+            f"/api/v1/disputes/{instance.id}/history",
+            headers=auth_headers_for("user-001"),
+        )
         data = resp.json()
         assert len(data["transitions"]) == 2
         assert data["transitions"][0]["from_state"] == "identified"
@@ -239,5 +252,8 @@ class TestTransitionHistory:
         assert data["transitions"][1]["to_state"] == "letter_drafted"
 
     def test_nonexistent_instance_returns_404(self, client: TestClient):
-        resp = client.get(f"/api/v1/disputes/{uuid.uuid4()}/history")
+        resp = client.get(
+            f"/api/v1/disputes/{uuid.uuid4()}/history",
+            headers=auth_headers_for("user-001"),
+        )
         assert resp.status_code == 404

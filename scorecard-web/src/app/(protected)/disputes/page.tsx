@@ -14,14 +14,14 @@ import { EmptyState } from "@/components/ui/empty-state";
  * Lives under (protected)/disputes/ per the locked decisions.
  */
 export default function DisputesListPage() {
-  const { user, isLoaded } = useUser();
+  const { isLoaded } = useUser();
   const {
     data,
     isPending,
     isError,
     error,
     refetch,
-  } = useDisputeList(user?.id);
+  } = useDisputeList();
 
   if (!isLoaded || isPending) {
     return (

@@ -2,7 +2,6 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useUser } from "@clerk/nextjs";
 import {
   useDisputeState,
   useDisputeHistory,
@@ -28,12 +27,10 @@ interface PageProps {
  */
 export default function DisputeDetailPage({ params }: PageProps) {
   const { instanceId } = use(params);
-  const { user } = useUser();
-
   const stateQuery = useDisputeState(instanceId);
   const historyQuery = useDisputeHistory(instanceId);
   const lettersQuery = useLetterVersions(instanceId);
-  const gapsQuery = useGapList(user?.id);
+  const gapsQuery = useGapList();
 
   const isLoading =
     stateQuery.isPending || historyQuery.isPending;

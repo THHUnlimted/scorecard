@@ -20,6 +20,7 @@ sqlalchemy_continuum.make_versioned(user_cls=None)
 
 from app.config import settings  # noqa: E402
 from app.database import _LazyEngine  # noqa: E402
+from app.middleware.auth import JWTAuthMiddleware  # noqa: E402
 from app.middleware.correlation import CorrelationIDMiddleware  # noqa: E402
 from app.middleware.errors import register_exception_handlers  # noqa: E402
 from app.models import Base  # noqa: E402  — triggers model registration
@@ -53,7 +54,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # --- Middleware (outermost first) ---
+    # --- Middleware (last added = outermost = runs first) ---
+    # Execution order: CorrelationID → JWTAuth → CORS → route
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -61,6 +63,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(JWTAuthMiddleware)
     app.add_middleware(CorrelationIDMiddleware)
 
     # --- Exception handlers ---

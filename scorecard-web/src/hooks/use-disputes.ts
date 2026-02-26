@@ -11,7 +11,7 @@ import {
 
 export const disputeKeys = {
   all: ["disputes"] as const,
-  list: (userId: string) => [...disputeKeys.all, "list", userId] as const,
+  list: () => [...disputeKeys.all, "list"] as const,
   state: (instanceId: string) => [...disputeKeys.all, "state", instanceId] as const,
   history: (instanceId: string) => [...disputeKeys.all, "history", instanceId] as const,
 };
@@ -24,17 +24,16 @@ export const letterKeys = {
 
 export const gapKeys = {
   all: ["gaps"] as const,
-  list: (userId: string, status?: string) => [...gapKeys.all, "list", userId, status] as const,
+  list: (status?: string) => [...gapKeys.all, "list", status] as const,
   detail: (gapId: string) => [...gapKeys.all, gapId] as const,
 };
 
 // ─── Dispute queries ────────────────────────────────────────────
 
-export function useDisputeList(userId: string | undefined) {
+export function useDisputeList() {
   return useQuery({
-    queryKey: disputeKeys.list(userId ?? ""),
-    queryFn: () => api.disputes.list(userId!),
-    enabled: !!userId,
+    queryKey: disputeKeys.list(),
+    queryFn: () => api.disputes.list(),
   });
 }
 
@@ -89,11 +88,10 @@ export function useLetterVersions(instanceId: string | undefined) {
 
 // ─── Gap queries ────────────────────────────────────────────────
 
-export function useGapList(userId: string | undefined, status?: string) {
+export function useGapList(status?: string) {
   return useQuery({
-    queryKey: gapKeys.list(userId ?? "", status),
-    queryFn: () => api.gaps.list(userId!, status),
-    enabled: !!userId,
+    queryKey: gapKeys.list(status),
+    queryFn: () => api.gaps.list(status),
   });
 }
 
@@ -121,8 +119,7 @@ export function usePrefillMutation() {
 export function useDismissGapMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ gapId, userId }: { gapId: string; userId: string }) =>
-      api.gaps.dismiss(gapId, userId),
+    mutationFn: (gapId: string) => api.gaps.dismiss(gapId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: gapKeys.all });
     },

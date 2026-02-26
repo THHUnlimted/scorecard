@@ -1,6 +1,6 @@
 """Tests for GET /api/v1/disputes — list all dispute instances for a user.
 
-Covers: endpoint response shape, RLS user_id requirement, empty results,
+Covers: endpoint response shape, JWT auth requirement, empty results,
 ordering by created_at desc, and correct field mapping from model to schema.
 """
 
@@ -8,6 +8,8 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+
+from tests.conftest import auth_headers_for
 
 
 @pytest.fixture()
@@ -66,14 +68,14 @@ class TestDisputesList:
     def test_list_disputes_returns_200(self, client: TestClient, _seed_disputes):
         resp = client.get(
             "/api/v1/disputes",
-            params={"user_id": _seed_disputes["user_id"]},
+            headers=auth_headers_for(_seed_disputes["user_id"]),
         )
         assert resp.status_code == 200
 
     def test_list_disputes_response_shape(self, client: TestClient, _seed_disputes):
         resp = client.get(
             "/api/v1/disputes",
-            params={"user_id": _seed_disputes["user_id"]},
+            headers=auth_headers_for(_seed_disputes["user_id"]),
         )
         data = resp.json()
         assert "disputes" in data
@@ -84,7 +86,7 @@ class TestDisputesList:
     def test_list_disputes_item_fields(self, client: TestClient, _seed_disputes):
         resp = client.get(
             "/api/v1/disputes",
-            params={"user_id": _seed_disputes["user_id"]},
+            headers=auth_headers_for(_seed_disputes["user_id"]),
         )
         items = resp.json()["disputes"]
         assert len(items) >= 1
@@ -99,26 +101,27 @@ class TestDisputesList:
     def test_list_disputes_empty_for_unknown_user(self, client: TestClient, app):
         resp = client.get(
             "/api/v1/disputes",
-            params={"user_id": "nonexistent_user_xyz"},
+            headers=auth_headers_for("nonexistent_user_xyz"),
         )
         assert resp.status_code == 200
         data = resp.json()
         assert data["disputes"] == []
         assert data["total"] == 0
 
-    def test_list_disputes_requires_user_id(self, client: TestClient, app):
+    def test_list_disputes_requires_auth(self, client: TestClient, app):
+        """Missing Authorization header returns 401."""
         resp = client.get("/api/v1/disputes")
-        assert resp.status_code == 422  # Missing required query param
+        assert resp.status_code == 401
 
     def test_list_disputes_user_isolation(self, client: TestClient, _seed_disputes):
-        """Verify different user_id returns different results."""
+        """Verify different JWT user_id returns different results."""
         resp_owner = client.get(
             "/api/v1/disputes",
-            params={"user_id": _seed_disputes["user_id"]},
+            headers=auth_headers_for(_seed_disputes["user_id"]),
         )
         resp_other = client.get(
             "/api/v1/disputes",
-            params={"user_id": "other_user_not_seeded"},
+            headers=auth_headers_for("other_user_not_seeded"),
         )
         assert resp_owner.json()["total"] >= 2
         assert resp_other.json()["total"] == 0

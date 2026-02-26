@@ -15,7 +15,7 @@
 | FastAPI backend with PostgreSQL + Redis on Railway | Health check endpoint responds, DB migrations run | ✅ Built during Phase 2 |
 | Clerk authentication (email + MFA) | Sign-in/sign-up flow works, 2FA gate enforced, middleware protects routes | ✅ Step 1 (frontend), backend JWT verification deferred to Phase 3 |
 | Core database schema | users, accounts, tradelines, scores tables with RLS enabled | ✅ Built during Phase 2 (dispute tables, not yet users/accounts/tradelines/scores) |
-| CI/CD pipeline | Automated tests + linting run on every PR | ⏳ GitHub repo live — CI/CD workflows pending (Phase 3 Step 3a) |
+| CI/CD pipeline | Automated tests + linting run on every PR | ✅ GitHub Actions workflows (backend-tests, frontend-build, migration-check) |
 
 **Notes:** Phase 2 was executed before Phase 1 was fully complete. The backend, database schema, and RLS infrastructure were built as part of Phase 2's dispute engine work. Phase 1 Step 2 (componentization) was skipped — the dispute UI was built directly in Phase 2 Step 2f. The GitHub repo was created pre-Phase 3 and tagged `v0.2.0`. CI/CD GitHub Actions workflows are the remaining Phase 1 deliverable, addressed in Phase 3 Step 3a.
 
@@ -63,9 +63,9 @@
 
 ### Phase 2 critical items for Phase 3
 
-1. **Clerk JWT verification on FastAPI** — backend does NOT verify tokens. User identity comes from query parameters, which any client can fabricate. Two xfail tests in tests/test_auth_gap.py track this. Non-negotiable before any real user data.
+1. ~~**Clerk JWT verification on FastAPI**~~ — ✅ Implemented in Step 3a. JWTAuthMiddleware validates all non-public requests. user_id comes from verified JWT sub claim. xfail tests removed.
 2. **Deploy with `scorecard_app` database role** — the `scorecard` role is a superuser that bypasses ALL RLS. Production DATABASE_URL must use `scorecard_app`. One-line config, catastrophic if missed.
-3. ~~**GitHub repo + CI/CD**~~ — ✅ Repo live at `github.com/molatunji3/scorecard` (private), tagged `v0.2.0`. Branch protection enabled (PRs required, force push blocked). **CI/CD workflows still needed** — addressed in Step 3a.
+3. ~~**GitHub repo + CI/CD**~~ — ✅ Repo live at `github.com/molatunji3/scorecard` (private), tagged `v0.2.0`. Branch protection enabled. CI/CD workflows added in Step 3a (backend-tests, frontend-build, migration-check).
 
 ### Known technical debt
 
@@ -82,7 +82,7 @@
 
 | Deliverable | Acceptance Criteria |
 |---|---|
-| Clerk JWT middleware + CI/CD setup | xfail auth tests pass, GitHub Actions runs tests on push |
+| Clerk JWT middleware + CI/CD setup | ✅ xfail auth tests pass, GitHub Actions runs tests on push |
 | Score simulation engine (rule-based) | Per-model range estimates with confidence indicators and disclaimers |
 | Path generation engine (Recommended/Faster/Risky) | Three distinct strategies generated per user profile |
 | Path progress tracking + step sequencing | Timeline UI works, dependencies enforced, branching on failure |
@@ -91,17 +91,21 @@
 
 **Depends on:** Phase 2 complete ✅
 
-### Proposed step breakdown
+### Step breakdown
 
-| Step | Scope | Key outputs |
-|---|---|---|
-| 3a | Clerk JWT middleware + CI/CD foundation | JWT verification middleware, xfail tests start passing, GitHub Actions workflows (pytest 3.12, pnpm build, alembic heads), enable "Require status checks" on main |
-| 3b | Score simulation engine (rule-based) | `simulate_score_impact()` on CreditAIService, utilization curves, inquiry decay, account age heuristics, range output with confidence, mandatory disclaimers |
-| 3c | Path data model + AI generation | `calculate_paths()` on CreditAIService, paths/path_steps/step_dependencies tables, three distinct path objects per profile, Pydantic validation |
-| 3d | Path sequencing engine + dependency enforcement | Dependency chain enforcement, branching on failure, step verification (auto + manual), contingency paths |
-| 3e | Path recalculation + triggers | Celery tasks on material changes (score ≥10pts, utilization ≥5pp, new account, dispute resolved), diff output, 24hr frequency cap |
-| 3f | Web integration for paths + simulation | Path selection UI, progress tracking pages, simulation interface, Score Builder carousel, extends Credit Builder timeline |
-| 3g | Test hardening + Phase 3 integration verification | Docker 3.12 container, compliance coverage for paths/simulation, integration tests, patch step if needed |
+| Step | Scope |
+|---|---|
+| 3a | Clerk JWT middleware + CI/CD foundation |
+| 3b | Core user data model + score simulation engine |
+| 3c | Path data model + AI generation |
+| 3-patch | Stabilization (3a/3b/3c debt) |
+| 3d | Path sequencing + dependency enforcement |
+| 3e | Path recalculation + triggers |
+| 3f | Web integration (paths, simulation, Score Builder) |
+| 3f-patch | Frontend + integration stabilization |
+| 3g | Test hardening + guiding file updates + v0.3.0 tag |
+
+Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
 
 ### Existing infrastructure Phase 3 extends (not rebuilds)
 
@@ -148,23 +152,25 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 ## Current Position
 
 ```
-Phase 1: Foundation
+Phase 1: Foundation — COMPLETE ✅
   ✅ Step 1 — Next.js scaffold + Clerk auth + 2FA gate
   ⏭️ Step 2 — Componentize HTML prototype (skipped — dispute UI built in Phase 2)
   ✅ Step 3 — FastAPI backend (built during Phase 2)
   ✅ Step 4 — Core database schema with RLS (built during Phase 2)
-  ⏳ Step 5 — CI/CD pipeline (GitHub repo live + branch protection, workflows pending Step 3a)
+  ✅ Step 5 — CI/CD pipeline (GitHub Actions workflows + branch protection)
 
 Phase 2: Dispute Engine — COMPLETE ✅
   ✅ Steps 2a–2g + patches — 335 tests, clean build
   Tagged v0.2.0 on GitHub
 
-Phase 3: Credit Building Intelligence — NEXT
-  ⬜ Step 3a — Clerk JWT + CI/CD workflows
-  ⬜ Step 3b — Score simulation engine
+Phase 3: Credit Building Intelligence — IN PROGRESS
+  ✅ Step 3a — Clerk JWT + CI/CD workflows
+  ⬜ Step 3b — User data model + score simulation
   ⬜ Step 3c — Path data model + AI generation
+  ⬜ 3-patch — Stabilization
   ⬜ Step 3d — Path sequencing + dependencies
   ⬜ Step 3e — Path recalculation + triggers
   ⬜ Step 3f — Web integration
-  ⬜ Step 3g — Test hardening + integration verification
+  ⬜ 3f-patch — Stabilization
+  ⬜ Step 3g — Test hardening + v0.3.0 tag
 ```

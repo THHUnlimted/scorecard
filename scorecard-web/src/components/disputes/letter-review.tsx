@@ -48,6 +48,19 @@ export function LetterReview({ letters }: LetterReviewProps) {
     letter?.status === "exported" ||
     letter?.status === "sent";
 
+  async function handleDownload(letterId: string, format: "docx" | "pdf") {
+    const blob =
+      format === "docx"
+        ? await api.letters.downloadDocx(letterId)
+        : await api.letters.downloadPdf(letterId);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `letter.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="rounded-card bg-white p-6 shadow-lg">
       <div className="mb-4 flex items-center justify-between">
@@ -165,26 +178,24 @@ export function LetterReview({ letters }: LetterReviewProps) {
           </p>
           <div className="flex gap-3">
             {letter.docx_path && (
-              <a
-                href={api.letters.getDocxUrl(letter.letter_id)}
-                download
+              <button
+                onClick={() => handleDownload(letter.letter_id, "docx")}
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 aria-label="Download DOCX letter"
               >
                 <DocxIcon />
                 Download DOCX
-              </a>
+              </button>
             )}
             {letter.pdf_path && (
-              <a
-                href={api.letters.getPdfUrl(letter.letter_id)}
-                download
+              <button
+                onClick={() => handleDownload(letter.letter_id, "pdf")}
                 className="inline-flex items-center gap-2 rounded-lg bg-electric-blue px-4 py-2 text-sm font-medium text-white hover:bg-electric-blue-light transition-colors"
                 aria-label="Download PDF letter"
               >
                 <PdfIcon />
                 Download PDF
-              </a>
+              </button>
             )}
           </div>
         </div>

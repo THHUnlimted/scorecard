@@ -2,10 +2,33 @@
  * Typed API client for the Scorecard FastAPI backend.
  * All dispute API calls go through this client — no raw fetch in components.
  * Surfaces correlation_id and error codes from the backend's consistent error format.
+ *
+ * Authentication: All non-public requests include an Authorization header
+ * with a Clerk JWT. Call setAuthTokenProvider() once at app startup to
+ * supply the async getToken function from Clerk's useAuth() hook.
  */
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
+// ─── Auth token provider ───────────────────────────────────────
+
+/** Async function that returns a Clerk session JWT (or null). */
+type AuthTokenProvider = () => Promise<string | null>;
+
+let _getAuthToken: AuthTokenProvider | null = null;
+
+/**
+ * Register the Clerk getToken function so every request includes
+ * an Authorization header automatically.
+ *
+ * Call once from a top-level provider/layout:
+ *   const { getToken } = useAuth();
+ *   setAuthTokenProvider(getToken);
+ */
+export function setAuthTokenProvider(provider: AuthTokenProvider): void {
+  _getAuthToken = provider;
+}
 
 // ─── Error types ────────────────────────────────────────────────
 
@@ -40,10 +63,12 @@ interface RequestOptions {
   headers?: Record<string, string>;
   /** Query params appended to URL */
   params?: Record<string, string | undefined>;
+  /** Skip automatic auth header (for public endpoints) */
+  skipAuth?: boolean;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, headers = {}, params } = options;
+  const { method = "GET", body, headers = {}, params, skipAuth = false } = options;
 
   let url = `${API_BASE_URL}${path}`;
 
@@ -63,6 +88,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     ...headers,
   };
 
+  // Attach Clerk JWT unless this is a public endpoint
+  if (!skipAuth && _getAuthToken) {
+    const token = await _getAuthToken();
+    if (token) {
+      finalHeaders["Authorization"] = `Bearer ${token}`;
+    }
+  }
+
   const res = await fetch(url, {
     method,
     headers: finalHeaders,
@@ -80,6 +113,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         correlation_id: "unknown",
       };
     }
+
+    // Redirect to sign-in on authentication failure
+    if (res.status === 401 && typeof window !== "undefined") {
+      window.location.href = "/sign-in";
+      throw new ApiError(res.status, errorBody);
+    }
+
     throw new ApiError(res.status, errorBody);
   }
 
@@ -178,7 +218,6 @@ export interface TransitionHistoryResponse {
 export interface TransitionRequest {
   trigger: string;
   actor_type: string;
-  actor_id: string;
   metadata?: Record<string, unknown> | null;
   correlation_id: string;
 }
@@ -220,7 +259,6 @@ export interface GapRecommendationListResponse {
 
 export interface PreFillRequest {
   gap_recommendation_id: string;
-  actor_id: string;
   correlation_id?: string | null;
 }
 
@@ -284,14 +322,16 @@ export interface DisputeListResponse {
 
 export const api = {
   // ── Health ──
-  health: () => request<{ status: string; correlation_id: string; version: string }>("/api/v1/health"),
+  health: () =>
+    request<{ status: string; correlation_id: string; version: string }>(
+      "/api/v1/health",
+      { skipAuth: true },
+    ),
 
   // ── Disputes ──
   disputes: {
-    list: (userId: string) =>
-      request<DisputeListResponse>("/api/v1/disputes", {
-        params: { user_id: userId },
-      }),
+    list: () =>
+      request<DisputeListResponse>("/api/v1/disputes"),
 
     getState: (instanceId: string) =>
       request<DisputeInstanceResponse>(`/api/v1/disputes/${instanceId}/state`),
@@ -337,20 +377,42 @@ export const api = {
         body: { correlation_id: correlationId },
       }),
 
-    /** Download DOCX file directly */
-    getDocxUrl: (letterId: string) =>
-      `${API_BASE_URL}/api/v1/letters/${letterId}/download/docx`,
+    /** Download DOCX file — returns an authenticated URL */
+    downloadDocx: async (letterId: string): Promise<Blob> => {
+      const headers: Record<string, string> = {};
+      if (_getAuthToken) {
+        const token = await _getAuthToken();
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/letters/${letterId}/download/docx`,
+        { headers },
+      );
+      if (!res.ok) throw new ApiError(res.status, await res.json());
+      return res.blob();
+    },
 
-    /** Download PDF file directly */
-    getPdfUrl: (letterId: string) =>
-      `${API_BASE_URL}/api/v1/letters/${letterId}/download/pdf`,
+    /** Download PDF file — returns an authenticated Blob */
+    downloadPdf: async (letterId: string): Promise<Blob> => {
+      const headers: Record<string, string> = {};
+      if (_getAuthToken) {
+        const token = await _getAuthToken();
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/letters/${letterId}/download/pdf`,
+        { headers },
+      );
+      if (!res.ok) throw new ApiError(res.status, await res.json());
+      return res.blob();
+    },
   },
 
   // ── Gap recommendations ──
   gaps: {
-    list: (userId: string, status?: string) =>
+    list: (status?: string) =>
       request<GapRecommendationListResponse>("/api/v1/gaps", {
-        params: { user_id: userId, status },
+        params: { status },
       }),
 
     getDetail: (gapId: string) =>
@@ -362,10 +424,9 @@ export const api = {
         body: data,
       }),
 
-    dismiss: (gapId: string, userId: string) =>
+    dismiss: (gapId: string) =>
       request<GapRecommendation>(`/api/v1/gaps/${gapId}/dismiss`, {
         method: "PATCH",
-        params: { user_id: userId },
       }),
   },
 };

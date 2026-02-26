@@ -1,7 +1,7 @@
 """Gap recommendation API endpoints — /api/v1/gaps.
 
 Exposes gap recommendations and pre-fill actions for cross-bureau
-dispute follow-up.  All endpoints enforce RLS via user_id ownership.
+dispute follow-up.  All endpoints enforce RLS via verified JWT user_id.
 """
 
 import logging
@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db, set_rls_user
+from app.middleware.auth import get_current_user_id
 from app.models.gap import GapRecommendation, GapStatus
 from app.schemas.gaps import (
     GapRecommendationListResponse,
@@ -42,7 +43,7 @@ def _correlation_id(request: Request) -> str:
 )
 def list_gaps(
     request: Request,
-    user_id: str = Query(..., description="User ID for RLS filtering"),
+    user_id: str = Depends(get_current_user_id),
     status: Optional[str] = Query(
         None, description="Filter by status (pending, accepted, dismissed, prefilled)"
     ),
@@ -81,7 +82,7 @@ def list_gaps(
 def get_gap(
     gap_id: uuid.UUID,
     request: Request,
-    user_id: str = Query(..., description="User ID for RLS filtering"),
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> GapRecommendationResponse:
     """Get a single gap recommendation by ID."""
@@ -116,6 +117,7 @@ def get_gap(
 def create_prefilled_dispute(
     body: PreFillRequest,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> PreFillResponse:
     """Create a pre-filled follow-up dispute from a gap recommendation.
@@ -126,7 +128,7 @@ def create_prefilled_dispute(
     """
     cid = body.correlation_id or _correlation_id(request)
 
-    set_rls_user(db, body.actor_id)
+    set_rls_user(db, user_id)
 
     detection_service = GapDetectionService()
     gap = detection_service.get_gap_by_id(body.gap_recommendation_id, db)
@@ -141,7 +143,7 @@ def create_prefilled_dispute(
         )
 
     # Verify the requesting user owns this gap
-    if gap.user_id != body.actor_id:
+    if gap.user_id != user_id:
         raise HTTPException(
             status_code=403,
             detail={
@@ -193,7 +195,7 @@ def create_prefilled_dispute(
 def dismiss_gap(
     gap_id: uuid.UUID,
     request: Request,
-    user_id: str = Query(..., description="User ID for ownership verification"),
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> GapRecommendationResponse:
     """Dismiss a gap recommendation (user decides not to act on it)."""

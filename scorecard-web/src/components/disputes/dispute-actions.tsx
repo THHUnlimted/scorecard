@@ -25,7 +25,6 @@ export function DisputeActions({ instanceId, allowedTriggers }: DisputeActionsPr
     transition.mutate({
       trigger,
       actor_type: "user",
-      actor_id: user.id,
       correlation_id: crypto.randomUUID(),
     });
   }

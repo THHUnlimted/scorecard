@@ -38,7 +38,6 @@ class PreFillRequest(BaseModel):
     """Request to create a pre-filled follow-up dispute from a gap."""
 
     gap_recommendation_id: uuid.UUID
-    actor_id: str = Field(..., description="User ID of the requesting user")
     correlation_id: Optional[str] = None
 
 

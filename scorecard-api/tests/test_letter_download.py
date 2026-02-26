@@ -7,13 +7,13 @@ Covers: ownership verification, compliance_status gating, file-not-found
 handling, correct MIME types, and Content-Disposition headers.
 """
 
-import os
 import uuid
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+
+from tests.conftest import auth_headers_for
 
 
 @pytest.fixture()
@@ -168,7 +168,7 @@ class TestLetterDownloadDocx:
     def test_download_docx_success(self, client: TestClient, _seed_letter_with_files):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_with_files['letter_id']}/download/docx",
-            params={"user_id": _seed_letter_with_files["user_id"]},
+            headers=auth_headers_for(_seed_letter_with_files["user_id"]),
         )
         assert resp.status_code == 200
         assert "application/vnd.openxmlformats-officedocument" in resp.headers["content-type"]
@@ -176,14 +176,14 @@ class TestLetterDownloadDocx:
     def test_download_docx_not_found(self, client: TestClient, app):
         resp = client.get(
             f"/api/v1/letters/{uuid.uuid4()}/download/docx",
-            params={"user_id": "any_user"},
+            headers=auth_headers_for("any_user"),
         )
         assert resp.status_code == 404
 
     def test_download_docx_wrong_owner(self, client: TestClient, _seed_letter_with_files):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_with_files['letter_id']}/download/docx",
-            params={"user_id": "wrong_user_id"},
+            headers=auth_headers_for("wrong_user_id"),
         )
         assert resp.status_code == 403
 
@@ -192,7 +192,7 @@ class TestLetterDownloadDocx:
     ):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_draft['letter_id']}/download/docx",
-            params={"user_id": _seed_letter_draft["user_id"]},
+            headers=auth_headers_for(_seed_letter_draft["user_id"]),
         )
         assert resp.status_code == 422
 
@@ -201,16 +201,17 @@ class TestLetterDownloadDocx:
     ):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_no_file['letter_id']}/download/docx",
-            params={"user_id": _seed_letter_no_file["user_id"]},
+            headers=auth_headers_for(_seed_letter_no_file["user_id"]),
         )
         assert resp.status_code == 404
         assert resp.json()["error_code"] == "FILE_NOT_FOUND"
 
-    def test_download_docx_requires_user_id(self, client: TestClient, _seed_letter_with_files):
+    def test_download_docx_requires_auth(self, client: TestClient, _seed_letter_with_files):
+        """Missing Authorization header returns 401."""
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_with_files['letter_id']}/download/docx",
         )
-        assert resp.status_code == 422
+        assert resp.status_code == 401
 
 
 class TestLetterDownloadPdf:
@@ -219,7 +220,7 @@ class TestLetterDownloadPdf:
     def test_download_pdf_success(self, client: TestClient, _seed_letter_with_files):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_with_files['letter_id']}/download/pdf",
-            params={"user_id": _seed_letter_with_files["user_id"]},
+            headers=auth_headers_for(_seed_letter_with_files["user_id"]),
         )
         assert resp.status_code == 200
         assert "application/pdf" in resp.headers["content-type"]
@@ -227,14 +228,14 @@ class TestLetterDownloadPdf:
     def test_download_pdf_not_found(self, client: TestClient, app):
         resp = client.get(
             f"/api/v1/letters/{uuid.uuid4()}/download/pdf",
-            params={"user_id": "any_user"},
+            headers=auth_headers_for("any_user"),
         )
         assert resp.status_code == 404
 
     def test_download_pdf_wrong_owner(self, client: TestClient, _seed_letter_with_files):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_with_files['letter_id']}/download/pdf",
-            params={"user_id": "wrong_user_id"},
+            headers=auth_headers_for("wrong_user_id"),
         )
         assert resp.status_code == 403
 
@@ -243,7 +244,7 @@ class TestLetterDownloadPdf:
     ):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_draft['letter_id']}/download/pdf",
-            params={"user_id": _seed_letter_draft["user_id"]},
+            headers=auth_headers_for(_seed_letter_draft["user_id"]),
         )
         assert resp.status_code == 422
 
@@ -252,6 +253,6 @@ class TestLetterDownloadPdf:
     ):
         resp = client.get(
             f"/api/v1/letters/{_seed_letter_no_file['letter_id']}/download/pdf",
-            params={"user_id": _seed_letter_no_file["user_id"]},
+            headers=auth_headers_for(_seed_letter_no_file["user_id"]),
         )
         assert resp.status_code == 404

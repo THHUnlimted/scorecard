@@ -1,0 +1,77 @@
+name: Migration Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scorecard-api/alembic/**"
+      - "scorecard-api/app/models/**"
+      - ".github/workflows/migration-check.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scorecard-api/alembic/**"
+      - "scorecard-api/app/models/**"
+      - ".github/workflows/migration-check.yml"
+
+defaults:
+  run:
+    working-directory: scorecard-api
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scorecard
+          POSTGRES_PASSWORD: scorecard
+          POSTGRES_DB: scorecard_migration
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scorecard"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Verify single Alembic head
+        run: |
+          heads=$(alembic heads 2>/dev/null | wc -l)
+          if [ "$heads" -gt 1 ]; then
+            echo "ERROR: Multiple Alembic heads detected"
+            alembic heads
+            exit 1
+          fi
+          echo "Single head confirmed"
+
+      - name: Run migrations to head
+        env:
+          DATABASE_URL: "postgresql://scorecard:scorecard@localhost:5432/scorecard_migration"
+        run: alembic upgrade head
+
+      - name: Verify no pending migrations
+        env:
+          DATABASE_URL: "postgresql://scorecard:scorecard@localhost:5432/scorecard_migration"
+        run: |
+          current=$(alembic current 2>/dev/null | grep -oP '\w+' | head -1)
+          head=$(alembic heads 2>/dev/null | grep -oP '\w+' | head -1)
+          if [ "$current" != "$head" ]; then
+            echo "ERROR: Current revision ($current) does not match head ($head)"
+            exit 1
+          fi
+          echo "Migrations up to date: $current"

@@ -5,16 +5,17 @@ and the ability to advance disputes through the state machine.
 
 All error paths use ``raise HTTPException(...)`` with structured dict
 details — consistent with the global error handler pattern.
-Every transition endpoint verifies the requesting user owns the dispute.
+Every endpoint uses verified JWT user_id for ownership and RLS.
 """
 
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db, set_rls_user
+from app.middleware.auth import get_current_user_id
 from app.models.audit import ActorType
 from app.models.dispute import Dispute, DisputeInstance
 from app.schemas.workflow import (
@@ -51,7 +52,7 @@ def _correlation_id(request: Request) -> str:
 )
 def list_disputes(
     request: Request,
-    user_id: str = Query(..., description="User ID for RLS filtering"),
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> DisputeListResponse:
     """List all dispute instances for a user.
@@ -109,11 +110,14 @@ def list_disputes(
 def get_dispute_state(
     instance_id: uuid.UUID,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> DisputeInstanceResponse:
     """Get the current workflow state and allowed transitions for a dispute instance."""
     cid = _correlation_id(request)
+
+    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:
@@ -160,15 +164,18 @@ def apply_transition(
     instance_id: uuid.UUID,
     body: TransitionRequest,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> TransitionResponse:
     """Apply a state transition to a dispute instance.
 
     The requesting user must own the dispute. Invalid transitions are
-    rejected with a structured error.
+    rejected with a structured error. actor_id comes from verified JWT.
     """
     cid = body.correlation_id or _correlation_id(request)
+
+    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:
@@ -180,10 +187,8 @@ def apply_transition(
             },
         )
 
-    # Verify the requesting user owns this dispute
-    # TODO: In production, user_id comes from auth middleware.
-    # For now, actor_id from the request body serves as the user identity.
-    if instance.user_id != body.actor_id:
+    # Verify the requesting user owns this dispute (user_id from JWT)
+    if instance.user_id != user_id:
         raise HTTPException(
             status_code=403,
             detail={
@@ -197,7 +202,7 @@ def apply_transition(
             instance=instance,
             trigger=body.trigger,
             actor_type=ActorType(body.actor_type),
-            actor_id=body.actor_id,
+            actor_id=user_id,  # actor_id from verified JWT, not request body
             db=db,
             metadata=body.metadata,
         )
@@ -241,11 +246,14 @@ def apply_transition(
 def get_transition_history(
     instance_id: uuid.UUID,
     request: Request,
+    user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> TransitionHistoryResponse:
     """Get the full append-only transition history for a dispute instance."""
     cid = _correlation_id(request)
+
+    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:

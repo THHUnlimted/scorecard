@@ -54,30 +54,38 @@ Architecture must support SOC 2 certification via **configuration changes, not a
 
 ## Backend Authentication Status
 
-### Current State (Post-Phase 2) — CRITICAL GAP
+### Current State (Post-Step 3a) — IMPLEMENTED
 
-The **frontend** authenticates users via Clerk (MFA enforced, 2FA gate, protected routes). The **backend** does NOT verify Clerk tokens.
+Backend JWT verification is **fully implemented** as of Step 3a:
 
 **How it works now:**
-1. Frontend authenticates user via Clerk, gets `user.id` from `useUser()` hook
-2. Frontend passes `user_id` as a query parameter to all API calls
-3. Backend accepts the `user_id` parameter without verification
-4. Backend calls `set_rls_user(db, user_id)` with the unverified ID
-5. RLS filters data by whatever user_id was passed
+1. Frontend authenticates user via Clerk, gets session JWT via `useAuth().getToken()`
+2. `AuthTokenProvider` component registers the token getter on app mount
+3. API client (`src/lib/api-client.ts`) automatically attaches `Authorization: Bearer <JWT>` to all requests
+4. `JWTAuthMiddleware` (middleware-level, not dependency-level) validates every request before route handlers run
+5. Verified `user_id` extracted from JWT `sub` claim → stored in `request.state.user_id`
+6. `get_current_user_id()` FastAPI dependency provides the verified user_id to each endpoint
+7. Endpoints call `set_rls_user(db, user_id)` with the **verified** user_id from JWT
 
-**The vulnerability:** Any client (Postman, curl, browser devtools) can send any `user_id` and access that user's data. RLS provides defense-in-depth (it filters correctly by the passed ID), but the ID itself is attacker-controlled.
+**Security properties:**
+- A forgotten dependency decorator cannot bypass auth — middleware runs before any route handler
+- `user_id` query parameters removed from all 19 endpoints — no attacker-controlled identity
+- `actor_id` body fields removed from transition/prefill requests — actor identity comes from JWT
+- 401 responses use standard error format: `{"error_code": "UNAUTHORIZED", "message": "...", "correlation_id": "..."}`
+- Public paths exempted: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
 
-**Tracking:** Two `xfail(strict=True)` tests in `tests/test_auth_gap.py` document this vulnerability. They attempt requests with fabricated user IDs and assert rejection — currently they correctly xfail (the backend accepts fabricated IDs). When JWT verification is implemented, these tests will start passing, and `strict=True` will break the build, prompting removal of the xfail marker.
+### JWKS Caching Strategy
 
-### Required Fix (Phase 3 Step 3a) — Non-Negotiable Before User-Facing Deployment
+- PyJWT `PyJWKClient` with `cache_jwk_set=True, lifespan=3600` (1-hour cache TTL)
+- Module-level singleton, replaceable via `set_jwks_client()` for testing
+- Tests use `MockJWKSClient` with a session-scoped RSA key pair — no external Clerk calls during tests
+- First request initializes the JWKS client lazily (no startup penalty)
 
-1. **Frontend:** Add `Authorization: Bearer <session_token>` header to all API requests via Clerk's `useAuth().getToken()`
-2. **Backend:** Add FastAPI middleware that verifies the Clerk JWT, extracts `user_id` from the token's `sub` claim
-3. **Backend:** Pass the verified `user_id` to `get_db()` dependency and `set_rls_user()` — replace all query parameter `user_id` usage
-4. **Backend:** Remove `user_id` query parameters from all endpoint signatures
-5. **Test:** The two xfail tests in `test_auth_gap.py` must start passing (fabricated user_id rejected with 401/403)
+### Test Coverage
 
-This is the **#1 priority for Phase 3.** Without this, the system is CROA non-compliant — consumer financial data is accessible without authentication.
+- `tests/test_auth_gap.py` — previously xfail, now passes (401 on missing auth)
+- `tests/test_jwt_middleware.py` — 15 tests covering valid JWT, expired JWT, missing auth, malformed token, wrong signing key, public paths, structured error format
+- All existing endpoint tests updated with `auth_headers_for()` helper
 
 ---
 
@@ -106,8 +114,9 @@ This is the **#1 priority for Phase 3.** Without this, the system is CROA non-co
 - Real Clerk keys in `.env.local` (gitignored), placeholders in `.env` (committable)
 - `@clerk/nextjs@^6.12.0` — currently installed at 6.38.2
 
-### From Phase 2 (Backend)
-- No Clerk SDK is installed on the backend yet — JWT verification will require `pyjwt` or Clerk's Python SDK
-- The `get_db()` dependency in `app/database.py` manages RLS context via `after_begin` event listener — the JWT middleware should extract the verified user_id and pass it through the dependency injection chain
-- All 19 API endpoints currently accept `user_id` as a query/body parameter — these must all be updated when JWT verification is added
-- The `actor_id` field on state transitions should also come from the verified JWT, not from the request body
+### From Phase 2 → Phase 3 (Backend Auth)
+- `pyjwt[crypto]>=2.9.0` installed for JWKS verification (lighter than full Clerk Python SDK)
+- `JWTAuthMiddleware` in `app/middleware/auth.py` validates tokens at middleware level
+- `get_current_user_id()` dependency in `app/middleware/auth.py` provides verified user_id to endpoints
+- All 19 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
+- `actor_id` on transitions and prefill requests comes from JWT, not request body

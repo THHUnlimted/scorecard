@@ -59,6 +59,44 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 
 ---
 
+## Development Workflow
+
+### Prompt Package Paradigm
+
+Each phase has a **prompt package** — a document containing one self-contained prompt per step. The prompt package lives **outside the repo** (e.g., `C:/Users/micha/scorecard-prompts/`) and is never committed. It is Mike's working document that evolves (v1→v2→v3) as error reports come in after each step.
+
+**How it works:**
+1. Mike opens a Claude Code session
+2. Mike pastes **one step's prompt** (the content between the markdown fences for that step only)
+3. Claude Code reads the `docs/` files referenced in that prompt's "Context files" section
+4. Claude Code builds that step
+5. Mike reviews the output, writes an error report, patches the prompt package for the next step
+
+**Why it works this way:**
+- The guiding files in `docs/` carry the persistent context (what was built, conventions, constraints)
+- The prompt package carries the ephemeral step instructions (what to build next, specific pre-fixes)
+- Claude Code never sees all steps at once — it gets exactly one set of unambiguous instructions
+- `docs/PHASES.md` has a lightweight step table (scope only, no detailed instructions) to avoid conflicting with the prompt
+
+**If you're a Claude Code session reading this without a step prompt:** You have everything you need in the `docs/` files to understand the project, run tests, fix bugs, and answer questions. You should NOT try to execute a full phase step without a prompt — wait for Mike to paste one.
+
+### Error Report → Guiding File Flow
+
+After each step's error report:
+1. Mike asks: "Which guiding files need updating based on these findings?"
+2. Edits are made to the relevant `docs/` files **before** writing the next step's prompt
+3. The next step's prompt gains a "Pre-fix" block with numbered issues from the error report
+4. This breaks the rediscovery cycle — no issue should be found twice
+
+### Patch Step Cadence
+
+Patch steps are scheduled after every 3 implementation steps:
+- 3a → 3b → 3c → **3-patch** → 3d → 3e → 3f → **3f-patch** → 3g
+- Tight scope: numbered issue list with success criteria and diagnostic fallbacks
+- No new features — harden, fix, verify integration
+
+---
+
 ## Environment Assumptions
 
 These are known constraints and lessons from previous build steps. Follow them to avoid repeating resolved issues.
@@ -89,19 +127,29 @@ These are known constraints and lessons from previous build steps. Follow them t
 - The RLS context (`SET LOCAL app.current_user_id`) is transaction-scoped. After `db.commit()`, it's cleared. The `after_begin` event listener in `app/database.py` automatically re-sets it. Do not call `set_rls_user()` manually in endpoints — it's handled by the `get_db()` dependency.
 - `set_rls_user()` is dialect-aware: no-op on SQLite, enforced on PostgreSQL.
 
-### Known Security Gap (Pre-Phase 3)
-- Backend does **NOT** verify Clerk JWT tokens. User identity comes from `user_id` query parameters, which any client can fabricate.
-- RLS filters by the passed user_id, but the user_id itself is unverified — attacker-controlled.
-- Two xfail tests in `tests/test_auth_gap.py` document this gap (`strict=True` — will break build when auth is implemented).
-- **Phase 3 Step 3a must implement Clerk JWT verification middleware** before any user-facing deployment. This is non-negotiable for CROA compliance.
+### JWT Authentication (Implemented in Step 3a)
+- `JWTAuthMiddleware` in `app/middleware/auth.py` validates Clerk JWTs at the middleware level — a forgotten decorator cannot bypass auth
+- `get_current_user_id()` dependency extracts verified user_id from `request.state.user_id` (set by middleware)
+- All 19 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
+- JWKS keys cached for 1 hour via `PyJWKClient(cache_jwk_set=True, lifespan=3600)`
+- Tests use `MockJWKSClient` + RSA key pair in `conftest.py` — call `auth_headers_for(user_id)` in all endpoint tests
+- Public paths exempt from auth: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`
+- Frontend `AuthTokenProvider` component registers Clerk's `getToken()` so all API requests include `Authorization: Bearer <JWT>` automatically
 
 ### Testing
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test inventory: `tests/TEST_INVENTORY.md` (335 total: 313 pass + 2 xfail + 20 integration)
+- Test count: 331 pass + 1 xfail + 20 integration (post-Step 3a: added JWT middleware tests, removed auth gap xfails)
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
-- xfail tests: auth gap (2 tests) — intentional, must not be removed until JWT verification is implemented
+- All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
+
+### CI/CD (GitHub Actions — Implemented in Step 3a)
+- `.github/workflows/backend-tests.yml` — Python 3.12, Postgres 16, Redis 7; runs unit + integration tests on scorecard-api changes
+- `.github/workflows/frontend-build.yml` — Node 20, pnpm 9; type check + build on scorecard-web changes
+- `.github/workflows/migration-check.yml` — Verifies single Alembic head + migrations run clean on model changes
+- **Repository secrets needed:** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (for frontend build)
+- Path-scoped triggers: each workflow only runs when its project's files change
 
 ### General
 - TypeScript strict mode is enabled and must stay enabled
@@ -130,6 +178,7 @@ scorecard-api/
 │   │   ├── prompts/         # Versioned prompt templates (app/ai/prompts/disputes/v1/)
 │   │   └── services/        # CreditAIService ABC → ClaudeDisputeService
 │   ├── models/              # SQLAlchemy models with RLS, continuum versioning
+│   ├── middleware/           # Auth (JWT verification), correlation ID, error handlers
 │   ├── routers/             # FastAPI route modules (workflow, letters, gaps, health)
 │   ├── schemas/             # Pydantic v2 request/response models
 │   ├── services/            # Business logic (workflow, letters, gap_detection, encryption, compliance)
@@ -187,7 +236,7 @@ main
 - ✅ Restrict deletions
 - ✅ Require PR before merging
 - ✅ Block force pushes
-- ⬜ Require status checks to pass (enable after Step 3a CI/CD)
+- ⏳ Require status checks to pass (CI workflows created in Step 3a — enable after first successful PR merge)
 
 ---
 
@@ -213,16 +262,25 @@ Use these when available in the session:
 See `docs/PHASES.md` for full detail. Summary:
 
 ```
-Phase 1: Foundation
+Phase 1: Foundation — COMPLETE
   ✅ Step 1 — Next.js scaffold + Clerk auth + 2FA gate
   ⏭️ Step 2 — Componentize HTML prototype (skipped — dispute UI built in Phase 2)
   ✅ Step 3 — FastAPI backend (built during Phase 2)
   ✅ Step 4 — Core database schema with RLS (built during Phase 2)
-  ⏳ Step 5 — CI/CD pipeline (GitHub repo live + branch protection, workflows pending Step 3a)
+  ✅ Step 5 — CI/CD pipeline (GitHub Actions workflows + branch protection)
 
 Phase 2: Dispute Engine — COMPLETE
   ✅ Steps 2a–2g + patches — 335 tests, clean build
   Tagged v0.2.0 on GitHub
 
-Phase 3: Credit Building Intelligence — NEXT
+Phase 3: Credit Building Intelligence — IN PROGRESS
+  ✅ Step 3a — Clerk JWT + CI/CD workflows
+  ⬜ Step 3b — User data model + score simulation
+  ⬜ Step 3c — Path data model + AI generation
+  ⬜ 3-patch — Stabilization
+  ⬜ Step 3d — Path sequencing + dependencies
+  ⬜ Step 3e — Path recalculation + triggers
+  ⬜ Step 3f — Web integration
+  ⬜ 3f-patch — Stabilization
+  ⬜ Step 3g — Test hardening + v0.3.0 tag
 ```

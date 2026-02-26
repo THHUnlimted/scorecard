@@ -28,14 +28,13 @@ export function GapRecommendations({ recommendations }: GapRecommendationsProps)
     if (!user?.id) return;
     prefill.mutate({
       gap_recommendation_id: gapId,
-      actor_id: user.id,
       correlation_id: crypto.randomUUID(),
     });
   }
 
   function handleDismiss(gapId: string) {
     if (!user?.id) return;
-    dismiss.mutate({ gapId, userId: user.id });
+    dismiss.mutate(gapId);
   }
 
   const mutationError = prefill.error || dismiss.error;
