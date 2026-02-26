@@ -2,6 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: CROA provisions, guardrail implementation, prohibited actions, language filtering
+> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
 
 ---
 
@@ -67,14 +68,51 @@ Every recommendation, generated letter, predicted score range, and user action m
 
 ---
 
+## Implementation Notes (Phase 2)
+
+### CROAComplianceValidator
+
+**Location:** `app/services/compliance.py`
+**Interface:** `ComplianceValidator` ABC → `CROAComplianceValidator` concrete implementation
+
+**How it works:**
+1. YAML-configured prohibited phrase lists in `prohibited_phrases.yaml` — versioned alongside code
+2. Regex matching for guarantee language patterns ("will improve," "guaranteed to," etc.)
+3. Word boundary matching with special handling for abbreviations (e.g., "N.A.")
+4. Returns `ComplianceValidationResponse` with pass/fail status, list of violations with line numbers and matched phrases
+
+**Compliance gating:** Every `DisputeLetterDraft` has a `compliance_status` field:
+- `unvalidated` — default on creation
+- `COMPLIANCE_PASSED` — all checks passed
+- `COMPLIANCE_FAILED` — violations found
+
+**Enforcement:** All user-facing letter endpoints check `compliance_status`. Letters that haven't passed compliance cannot be:
+- Served to the user for review (blocked at router level)
+- Downloaded as DOCX or PDF (blocked at router level)
+- Used for export (blocked at router level)
+
+This is **router-level enforcement**, not just service-level — a compromised service layer cannot bypass the gate.
+
+### Phase 3 Extension Required
+
+The compliance validator currently covers **dispute letters only**. Phase 3 must extend it to cover:
+- Path recommendations ("This path will improve your score" → blocked)
+- Score simulation output ("Your score will increase by 25 points" → blocked)
+- Step descriptions in credit building paths
+- Any AI-generated guidance text
+
+The extension is additive — same validator interface, expanded phrase lists, applied to new content types. The `ComplianceValidator` ABC supports this without architectural changes.
+
+---
+
 ## Recommended Tools
 
-| Tool | Action | Purpose |
-|---|---|---|
-| Pydantic + pytest suite | ADD | Custom compliance models with full test coverage. Prohibited phrases list, guarantee language filter, action blacklist. Versioned and testable. |
-| OWASP ASVS | KEEP | Application Security Verification Standard — checklist for auth, storage, sensitive data |
-| OWASP Cheat Sheets | KEEP | Practical security implementation patterns |
-| ~~OPA~~ | DROP | Wrong tool for domain-specific compliance rules. Adds Rego complexity for no benefit. |
+| Tool | Action | Purpose | Status |
+|---|---|---|---|
+| Pydantic + pytest suite | ADD | Custom compliance models with full test coverage | ✅ In use |
+| OWASP ASVS | KEEP | Application Security Verification Standard | ⬜ Checklist reference |
+| OWASP Cheat Sheets | KEEP | Practical security implementation patterns | ⬜ Reference |
+| ~~OPA~~ | DROP | Wrong tool for domain-specific compliance rules | — |
 
 ---
 

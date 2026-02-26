@@ -2,6 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Letter generation, dispute state machine, bureau gap detection
+> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
 
 ---
 
@@ -43,14 +44,26 @@ Each has distinct legal framing, tone, and required content:
 
 ### Recommended Tools
 
-| Tool | Action | Purpose |
-|---|---|---|
-| docxtpl | KEEP | Lightweight Python docx templating |
-| python-docx | ADD | Granular document structure control |
-| Gotenberg | ADD | Containerized doc-to-PDF conversion, zero system dep headaches |
-| CFPB letter templates | ADD | Basis for template structure rather than inventing legal format |
-| ~~docassemble~~ | DROP | Full framework, redundant with FastAPI + Next.js |
-| ~~WeasyPrint~~ | DROP | Painful system deps for Docker containers |
+| Tool | Action | Purpose | Status |
+|---|---|---|---|
+| docxtpl | KEEP | Lightweight Python docx templating | ✅ In use |
+| python-docx | ADD | Granular document structure control | ✅ In use |
+| Gotenberg | ADD | Containerized doc-to-PDF conversion, zero system dep headaches | ✅ In use (Docker) |
+| CFPB letter templates | ADD | Basis for template structure rather than inventing legal format | ✅ Referenced |
+| ~~docassemble~~ | DROP | Full framework, redundant with FastAPI + Next.js | — |
+| ~~WeasyPrint~~ | DROP | Painful system deps for Docker containers | — |
+
+### Implementation Notes (Phase 2)
+
+**Letter generation pipeline:** Claude API receives structured context via `tool_use` → returns structured JSON sections (subject, recipient, content sections with legal citations, summary) → compliance validation gates output → structured sections stored in DB (JSONB) → frontend renders sections in-app → docxtpl generates DOCX → Gotenberg converts to PDF.
+
+**Template limitation:** docxtpl Jinja2 loops fail with complex nested structures. Templates use variable-only substitution (flattened body text). The in-app preview shows structured sections (rich), but downloaded DOCX/PDF has simplified formatting (flattened). The letter review UI includes a note: "Downloaded letter formatting may differ from preview."
+
+**Compliance gating:** Every letter draft has a `compliance_status` field. User-facing endpoints refuse to serve letters where `compliance_status != "COMPLIANCE_PASSED"`. This is enforced at the router level, not just the service level.
+
+**Download endpoints:** `GET /letters/{id}/download/docx` and `/pdf` serve files with `Content-Disposition: attachment`. Both verify ownership and compliance_status before serving.
+
+**PII encryption:** `sender_name`, `sender_address`, `recipient_address` are encrypted at rest via EncryptedString TypeDecorator (AES-256-GCM). See DATABASE.md.
 
 ---
 
@@ -58,17 +71,27 @@ Each has distinct legal framing, tone, and required content:
 
 ### States and Transitions
 
+The spec defined 9 high-level states. The implementation expanded to **17 states with 24 transitions** to handle intermediate workflow steps and parallel bureau tracking:
+
 | State | Trigger to Enter | Next Possible States |
 |---|---|---|
 | Identified | AI or user flags a disputable item | Evidence Gathering, Dismissed |
 | Evidence Gathering | User begins compiling documentation | Letter Drafted, Abandoned |
 | Letter Drafted | AI generates letter, user reviews | Letter Sent, Revision Requested |
+| Revision Requested | User requests changes | Letter Drafted |
 | Letter Sent | User confirms sending | Awaiting Response |
 | Awaiting Response | Dispatch confirmed | Response Received, Escalated (30-day timeout) |
 | Response Received | Creditor/bureau responds | Resolved Success, Resolved Denied, Under Review |
+| Under Review | Additional review needed | Resolved Success, Resolved Denied |
 | Escalated | No response after 30 days | CFPB Complaint Filed, Legal Referral |
+| CFPB Complaint Filed | Escalation to CFPB | Awaiting Response |
+| Legal Referral | Referred to legal | Resolved Success, Resolved Denied |
 | Resolved Success | Item removed or corrected | Cross-Bureau Check |
-| Cross-Bureau Check | Successful at one bureau | New Dispute (other bureaus), Fully Resolved |
+| Resolved Denied | Dispute denied | Evidence Gathering (refile), Dismissed |
+| Cross-Bureau Check | Successful at one bureau | Fully Resolved |
+| Fully Resolved | All bureaus resolved | (terminal) |
+| Dismissed | User dismisses | (terminal) |
+| Abandoned | User abandons | (terminal) |
 
 ### Implementation Guidelines
 
@@ -80,13 +103,23 @@ Each has distinct legal framing, tone, and required content:
 
 ### Recommended Tools
 
-| Tool | Action | Purpose |
-|---|---|---|
-| XState | KEEP | State machine visualization, frontend state, flow prototyping |
-| transitions (Python) | KEEP | Backend state machine, source of truth for dispute state |
-| sqlalchemy-continuum | KEEP | Model versioning, tracks all changes with previous/new values |
-| pgAudit | KEEP | Database-level audit logging for compliance |
-| ~~Temporal~~ | DROP | Enterprise scale, wrong for 10K users |
+| Tool | Action | Purpose | Status |
+|---|---|---|---|
+| XState | KEEP | State machine visualization, frontend state, flow prototyping | ⬜ Not yet used |
+| transitions (Python) | KEEP | Backend state machine, source of truth for dispute state | ✅ In use |
+| sqlalchemy-continuum | KEEP | Model versioning, tracks all changes with previous/new values | ✅ In use |
+| pgAudit | KEEP | Database-level audit logging for compliance | ⬜ Not yet configured |
+| ~~Temporal~~ | DROP | Enterprise scale, wrong for 10K users | — |
+
+### Implementation Notes (Phase 2)
+
+**State machine library:** `transitions` Python library. Model initialization on `DisputeInstance` with `initial` state from DB. 24 transition definitions with `before`/`after` callbacks for audit logging and side effects.
+
+**Hook system:** Extensible via `register_transition_hook(from_state, to_state, callback)`. Callback signature: `callback(instance, db, metadata)`. Used by gap detection to trigger cross-bureau check on `resolved_success → cross_bureau_check`.
+
+**FCRA timer:** Celery Beat scheduled task checks daily for dispute instances in `awaiting_response` state where `response_due_at` has passed. Auto-transitions to `escalated`. Duplicate escalation prevented by state check.
+
+**Hook failure resilience:** If a hook (e.g., gap detection Celery dispatch) fails, the transition still commits. Hook failure is logged. This prevents a downstream service failure from blocking the dispute workflow.
 
 ---
 
@@ -104,11 +137,23 @@ When a dispute succeeds at one bureau, it does not automatically carry to the ot
 
 ### Recommended Tools
 
-| Tool | Action | Purpose |
-|---|---|---|
-| Great Expectations | KEEP | Data quality expectation suites for gap detection |
-| thefuzz | ADD | Fuzzy creditor name matching across bureaus |
-| moov-io/metro2 | KEEP | Metro 2 format reference for normalization schema |
-| pandas | ADD | Structured comparison module with domain-specific matching rules |
-| ~~DataComPy~~ | DROP | Dev tool, not production comparison |
-| ~~data-diff~~ | DROP | Compares DB tables across environments, not credit data |
+| Tool | Action | Purpose | Status |
+|---|---|---|---|
+| Great Expectations | KEEP | Data quality expectation suites for gap detection | ✅ In use (3.12 only) |
+| thefuzz | ADD | Fuzzy creditor name matching across bureaus | ✅ In use (threshold 85) |
+| moov-io/metro2 | KEEP | Metro 2 format reference for normalization schema | ⬜ Reference only |
+| pandas | ADD | Structured comparison module with domain-specific matching rules | ⬜ Not yet needed |
+| ~~DataComPy~~ | DROP | Dev tool, not production comparison | — |
+| ~~data-diff~~ | DROP | Compares DB tables across environments, not credit data | — |
+
+### Implementation Notes (Phase 2)
+
+**Trigger:** Hook on `resolved_success → cross_bureau_check` dispatches a Celery task for gap detection. Async — does not block the transition.
+
+**Tradeline normalization:** `TradelineNormalizer` class produces canonical matching keys. Uses `thefuzz.fuzz.token_sort_ratio` with configurable threshold (default 85) for creditor name matching. Also matches on account number suffix and balance range.
+
+**Great Expectations:** Validation suites verify tradeline presence across bureaus and balance consistency. GE 0.18.22 works on Python 3.12 but NOT on 3.14 (uses removed `ast.Str`). Manual fallback validation runs when GE is unavailable. Both paths produce the same `SuiteValidationResult` output.
+
+**Gap recommendations:** Stored in `gap_recommendations` table with RLS. Includes match_score, priority, gap_type, source bureau, target bureau. Dismissable by user. Pre-fill creates a new dispute instance with cloned evidence metadata and adapted letter content.
+
+**Zero-balance exclusion:** Tradelines with $0 balance are excluded from balance-mismatch gap detection. This prevents false positives from paid-off accounts but means bureau reporting lag (one bureau shows $0, another still shows a balance) will not generate a gap recommendation. Documented in `app/services/gap_detection.py`.

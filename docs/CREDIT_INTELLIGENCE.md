@@ -2,6 +2,20 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation
+> Last updated: 2026-02-25 (Phase 2 infrastructure notes added, repo initialized)
+
+---
+
+## Existing Infrastructure (from Phase 2)
+
+Phase 3 builds on these established patterns — extend, do not rebuild:
+
+- **AI abstraction layer:** `CreditAIService` ABC with `calculate_paths()` and `simulate_score_impact()` stubs. `ClaudeDisputeService` pattern (tool_use for structured output, Pydantic validation, retry-with-context on failure, token usage logging) is the template for new implementations.
+- **Compliance validator:** `CROAComplianceValidator` with YAML phrase lists. Must be extended to cover path recommendations and score predictions (see COMPLIANCE.md).
+- **Credit Builder timeline:** React component with filled/progress/empty dots, expandable cards, pulsing live indicator. Reuse for path progress tracking UI.
+- **Test infrastructure:** Dockerfile.test (Python 3.12), Docker Postgres integration tests with savepoint-per-test isolation, `scorecard_app` role for RLS tests.
+- **RLS + encryption patterns:** All conventions established. New tables follow existing patterns.
+- **Celery Beat:** Already running for FCRA timers. Add path recalculation scheduled tasks.
 
 ---
 
@@ -18,6 +32,7 @@ Takes user's current credit profile + proposed action (pay down balance, open ac
 - **Confidence indicators.** Every prediction has a confidence level. Utilization changes = high confidence. Opening a new account = lower confidence (depends on interaction with age, mix, inquiries).
 - **Fallback heuristics.** Demo phase: rule-based simulator using known FICO factor relationships (utilization curves, inquiry decay, account age thresholds). Production: validated trained model. Abstraction layer makes the swap transparent.
 - **Disclaimer integration.** Every simulation result must include a visible disclaimer. Make it a required field in the response schema so it cannot be omitted in any UI rendering.
+- **Compliance requirement:** Every simulation output passes through the compliance validator before reaching the user. "Will increase" → blocked. "May increase by an estimated 15–25 points" → allowed.
 
 ### Recommended Tools
 
@@ -57,6 +72,7 @@ Paths must represent **genuinely different strategies**, not just different spee
 - **Financial constraint respect.** If user has $500 available, never suggest a $3,000 paydown.
 - **Multi-model optimization.** Mortgage readiness paths optimize for FICO 2, 4, and 5 (legacy mortgage scores), not just FICO 8. An action helping FICO 8 might be neutral or harmful under legacy models.
 - **Transparent tradeoffs.** Each path explicitly states what it trades off. Faster path: "Includes a hard inquiry that temporarily lowers score by 5-10 points but is offset within 60 days by utilization improvement."
+- **Compliance requirement:** Every path description, step description, and projected outcome passes through the compliance validator. No guarantee language anywhere in path output.
 
 ### Recommended Tools
 
@@ -76,6 +92,8 @@ Paths must represent **genuinely different strategies**, not just different spee
 ### UI Pattern
 
 Use the **same expandable card + vertical timeline pattern** from Credit Builder. Filled/progress/empty dot system, pulsing live indicator, step-by-step layout. Extend this pattern, do not invent a new one.
+
+**Note:** The Credit Builder timeline component was built in Phase 2 (`src/components/disputes/dispute-timeline.tsx`). Phase 3 should extract the shared timeline primitives (dots, connectors, expandable cards) into reusable components, then build path-specific variants alongside the existing dispute timeline.
 
 ### Guidelines
 

@@ -2,6 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Payment reminders, pre-approval matching, regulatory monitoring, notifications
+> Last updated: 2026-02-25 (infrastructure availability notes added, repo initialized)
 
 ---
 
@@ -30,6 +31,8 @@ This requires knowing or estimating each card's statement close date, not just t
 | Celery Beat | KEEP | Already in stack for recurring reminder jobs |
 | ~~APScheduler~~ | DROP | Redundant with Celery Beat |
 | ~~ntfy~~ | DROP | Redundant with Novu |
+
+**Infrastructure note:** Celery Beat is already running in the stack (Phase 2 — FCRA dispute timers). Adding reminder schedules is additive configuration, not new infrastructure.
 
 ---
 

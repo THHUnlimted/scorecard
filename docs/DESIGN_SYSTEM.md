@@ -2,6 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
+> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
 
 ---
 
@@ -63,4 +64,25 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 /loans      → Loans tab (personal loan offers)
 /cards/score-builder/:productId → Per-product Score Builder
 /credit-builder → Credit Builder timeline
+/disputes   → Disputes list (Phase 2)
+/disputes/[instanceId] → Dispute detail (Phase 2)
 ```
+
+---
+
+## Implementation Notes (Phase 2)
+
+### What was implemented
+- **Design tokens in Tailwind:** `tailwind.config.ts` updated with all color tokens (electric-blue, navy, amber-gold, scorecard-bg), card radius (22px), font families (display: Playfair Display, body: Inter), and `pulse-live` animation keyframe
+- **Global CSS:** Background set to `#E8E8EA`, dark mode media query removed (not in spec), default font set to Inter
+- **Credit Builder Timeline:** Vertical connector lines, filled/progress/empty dot system (3 variants), pulsing live indicator for active disputes, expandable transition cards, chronological history. Implemented as React component with typed props.
+- **UI Primitives:** `timeline-dot.tsx`, `loading-spinner.tsx` (with `role="status"`), `error-display.tsx` (ApiError-aware with correlation_id), `empty-state.tsx`
+- **Dispute Components:** `dispute-timeline.tsx`, `dispute-actions.tsx`, `letter-review.tsx`, `gap-recommendations.tsx`, `fcra-deadline.tsx`
+- **State display mapping:** All 17 dispute states mapped to UI labels, descriptions, dot variants, and terminal flags in `src/lib/dispute-states.ts`
+
+### What was NOT implemented (deferred)
+- **Font loading:** Playfair Display and Inter are declared in Tailwind config but not loaded via `next/font/google`. Browsers fall back to Geist fonts (from Next.js scaffold) then system fonts. **Action needed:** Add `next/font/google` imports for Inter (300–700) and Playfair Display (400/700/800/900) in the root layout.
+- **HTML prototype componentization:** The full component library (vortex cards, glassmorphism tabbar, bureau score strips, offer cards, factor gauges, approval badges) was not extracted from the HTML prototype. Phase 2 built dispute-specific components only. Phase 1 Step 2 (componentization) was skipped.
+- **Score Builder Carousel:** Phase 3/4 scope
+- **Vortex card animations, iridescent tabbar glow:** Not yet ported from HTML prototype
+- **Full WCAG 2.1 AA audit:** ARIA labels on interactive elements and `role` attributes on status/alert components are present. Full audit deferred.

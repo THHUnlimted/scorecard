@@ -7,8 +7,11 @@ Scorecard is a consumer fintech app for credit improvement: automated disputes, 
 ## Project Structure
 
 ```
-scorecard/                               ← GitHub repo root
+scorecard/                               ← GitHub repo root (C:/Users/micha/scorecard/)
 ├── CLAUDE.md                            ← You are here
+├── README.md                            ← Project overview + quickstart
+├── .gitignore                           ← Python, Node, env, IDE, Docker, test artifacts
+├── .gitattributes                       ← Enforces LF line endings
 ├── docs/                                ← Specifications and reference
 │   ├── ARCHITECTURE.md                  ← Stack, backend conventions, AI abstraction, iOS strategy
 │   ├── AUTH_SECURITY.md                 ← Clerk config, MFA, sessions, SOC 2 readiness
@@ -23,6 +26,9 @@ scorecard/                               ← GitHub repo root
 ├── scorecard-web/                       ← Next.js frontend (Clerk auth, dispute UI, React Query)
 └── scorecard-api/                       ← FastAPI backend (dispute engine, letters, gap detection)
 ```
+
+**GitHub repo:** `https://github.com/molatunji3/scorecard` (private)
+**Current tag:** `v0.2.0` (Phase 2 complete)
 
 ## Read Before You Build
 
@@ -104,6 +110,15 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Every AI-generated user-facing string must pass through the compliance language filter (see `docs/COMPLIANCE.md`)
 - Single error format on all API endpoints: `{"error_code": "...", "message": "...", "correlation_id": "..."}`
 
+### Local Development Environment (Windows)
+- Canonical working directory: `C:/Users/micha/scorecard/` (the git repo)
+- The old `Deliverables/` directory at `~/.claude/projects/Scorecard/` is archived — do not write code there
+- GitHub CLI (`gh`) installed at `C:\Program Files\GitHub CLI\gh.exe` — authenticated as `molatunji3`
+- Line endings: `.gitattributes` enforces LF everywhere. Windows CRLF warnings are cosmetic.
+- Docker Compose stack in `scorecard-api/`: PostgreSQL 16, Redis 7, Gotenberg 8
+- Branch strategy: `phase-3/step-3a` through `phase-3/step-3g`, merge to `main` after CI passes
+- Branch protection on `main`: require PRs, block force pushes, restrict deletions. Status checks added after Step 3a CI/CD setup.
+
 ---
 
 ## Backend Structure (As Built — Phase 2)
@@ -144,17 +159,50 @@ scorecard-api/
 
 ---
 
+## Version Control & GitHub
+
+**Repo:** `https://github.com/molatunji3/scorecard` (private)
+
+**Use the `gh` CLI for all GitHub operations** — committing, pushing, creating PRs, creating branches. The GitHub MCP server's write operations failed during repo initialization (token scope issue). Read operations are untested. Until the MCP is verified, `gh` is the standard tool.
+
+```bash
+# Common operations
+gh pr create --title "Step 3a: Clerk JWT + CI/CD" --body "..."
+gh pr list
+gh pr merge <number>
+```
+
+**Branch strategy:** One branch per step, merge to `main` via PR after CI passes.
+```
+main
+├── phase-3/step-3a
+├── phase-3/step-3b
+├── ...
+└── phase-3/patch
+```
+
+**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete.
+
+**Branch protection on `main`:**
+- ✅ Restrict deletions
+- ✅ Require PR before merging
+- ✅ Block force pushes
+- ⬜ Require status checks to pass (enable after Step 3a CI/CD)
+
+---
+
 ## MCP Servers
 
 Use these when available in the session:
 
-| Server | Use For |
-|---|---|
-| **GitHub** | Committing code, creating PRs, reading repo state |
-| **PostgreSQL** | Direct DB queries during development/debugging |
-| **Context7** | Looking up current Next.js, Clerk, FastAPI, and library APIs instead of relying on training data |
-| **Agent Browser** | End-to-end testing of auth flows and UI in a real browser session |
-| **Sequential Thinking** | Breaking down complex multi-step tasks before executing |
+| Server | Use For | Status |
+|---|---|---|
+| **PostgreSQL** | Direct DB queries during development/debugging | ✅ Active — `crystaldba/postgres-mcp` via Docker, connects as superuser (`scorecard`). Requires Docker Compose running. |
+| **Redis** | Inspect Celery broker state, queue debugging | ✅ Active — `redis-mcp-server` via uvx, `redis://localhost:6379/0` |
+| **Context7** | Looking up current Next.js, Clerk, FastAPI, and library APIs instead of relying on training data | Available |
+| **Agent Browser** | End-to-end testing of auth flows and UI in a real browser session | Available |
+| **Sequential Thinking** | Breaking down complex multi-step tasks before executing | Available |
+| ~~**GitHub**~~ | ~~Committing code, creating PRs, reading repo state~~ | **❌ Failed — use `gh` CLI instead** |
 
 **Prefer Context7 over training data** for any API usage questions (Clerk methods, Next.js App Router patterns, FastAPI decorators). Training data may be outdated.
 
@@ -170,10 +218,11 @@ Phase 1: Foundation
   ⏭️ Step 2 — Componentize HTML prototype (skipped — dispute UI built in Phase 2)
   ✅ Step 3 — FastAPI backend (built during Phase 2)
   ✅ Step 4 — Core database schema with RLS (built during Phase 2)
-  ⬜ Step 5 — CI/CD pipeline (Phase 3 Step 3a)
+  ⏳ Step 5 — CI/CD pipeline (GitHub repo live + branch protection, workflows pending Step 3a)
 
 Phase 2: Dispute Engine — COMPLETE
   ✅ Steps 2a–2g + patches — 335 tests, clean build
+  Tagged v0.2.0 on GitHub
 
 Phase 3: Credit Building Intelligence — NEXT
 ```

@@ -2,6 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
+> Last updated: 2026-02-25 (post-repo initialization — version control added)
 
 ---
 
@@ -9,22 +10,39 @@
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| Frontend | Next.js 14+ (React, TypeScript) | Componentizes existing UI; React Native bridge for iOS |
-| Backend | FastAPI (Python 3.11+) | AI-native; async; auto-generated OpenAPI docs |
+| Frontend | Next.js 14+ (React, TypeScript strict) | Componentizes existing UI; React Native bridge for iOS |
+| Backend | FastAPI (Python 3.12.x) | AI-native; async; auto-generated OpenAPI docs |
 | Database | PostgreSQL 16 + Redis 7 | ACID relational integrity for credit data; caching layer |
 | AI Layer | Anthropic Claude API (abstracted) | Structured output quality; swappable to self-hosted later |
 | Hosting (Demo) | Vercel (frontend) + Railway (backend, DB, Redis) | Fast deploy; handles 10K users; Docker-ready for AWS |
 | Hosting (Scale) | AWS ECS + RDS + ElastiCache | SOC 2 path; VPC isolation; fine-grained IAM |
 | Authentication | Clerk | MFA from day one; compliance documentation |
+| Version Control | GitHub (private) + `gh` CLI | Branch protection, PR workflow, tags at phase boundaries |
 | iOS Transition | React Native | Shares business logic with Next.js; 2-3 month port |
+
+**Python version note:** Target runtime is 3.12.x. Dev machine runs 3.14. Code must not use 3.13+ features. Final test runs happen inside a Python 3.12 Docker container (`Dockerfile.test`). Great Expectations 0.18.22 works on 3.12 but not 3.14.
+
+## Version Control
+
+**Repo:** `https://github.com/molatunji3/scorecard` (private)
+**Local:** `C:/Users/micha/scorecard/`
+**Tool:** `gh` CLI (GitHub MCP write operations failed — `gh` is the standard for all repo operations)
+
+**Branch strategy:** One branch per step (`phase-3/step-3a`, etc.), merged to `main` via PR. Tags at phase boundaries (`v0.2.0` = Phase 2, `v0.3.0` = Phase 3).
+
+**Branch protection on `main`:** Restrict deletions, require PRs, block force pushes. Status checks required after CI/CD setup (Phase 3 Step 3a).
+
+**Line endings:** `.gitattributes` enforces LF everywhere. The project runs in Docker/Linux containers — CRLF would break scripts and Dockerfiles.
 
 ## Frontend Architecture
 
-**App Router structure.** Each major tab (Profile, Home, Auto, Cards, Loans) is a route group. Score Builder and Credit Builder are nested routes. All components use TypeScript strict mode.
+**App Router structure.** Each major tab (Profile, Home, Auto, Cards, Loans) is a route group. Score Builder and Credit Builder are nested routes. Dispute pages under `(protected)/disputes/`. All components use TypeScript strict mode.
 
 **Component library.** Extract every reusable UI element into a shared library with typed props: vortex cards, glassmorphism tabbar, bureau score strips, offer cards, factor gauges, progress dots, notification cards.
 
-**State management.** Zustand for global state (user profile, active scores, dispute status). React Query (TanStack Query) for all server state, caching, and background refetching. No Redux.
+**State management.** Zustand for global state (user profile, active scores, dispute status). React Query v5 (TanStack Query) for all server state, caching, and background refetching. No Redux.
+
+**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success.
 
 **Styling.** Tailwind CSS with custom theme matching design tokens. CSS modules or Framer Motion for complex animations (vortex pulse, iridescent tabbar glow). Existing keyframe animations port directly.
 
@@ -40,23 +58,83 @@
 
 **Background tasks.** Celery with Redis broker for async operations: dispute letter generation, score recalculation, regulatory feed parsing, notification scheduling. Never block the API response cycle.
 
-**Error handling.** Structured error responses with error codes, human-readable messages, and correlation IDs. Financial operations never return generic 500 errors.
+**Error handling.** All endpoints return errors in a single consistent format:
+```json
+{"error_code": "string", "message": "string", "correlation_id": "uuid"}
+```
+No endpoint may return a different error shape. The global exception handler in `app/main.py` enforces this. All routers use `raise HTTPException(...)` — never direct `JSONResponse` for errors.
+
+### Backend Structure (As Built — Phase 2)
+
+```
+scorecard-api/
+├── app/
+│   ├── ai/                      # AI abstraction layer
+│   │   ├── prompts/             # Versioned prompt templates
+│   │   │   └── disputes/v1/    # Dispute letter prompts
+│   │   └── services/            # CreditAIService ABC → ClaudeDisputeService
+│   ├── models/                  # SQLAlchemy models (RLS, continuum versioning)
+│   ├── routers/                 # FastAPI route modules
+│   │   ├── health.py            # GET /api/v1/health
+│   │   ├── workflow.py          # Disputes list, state, transitions, history
+│   │   ├── letters.py           # Letter CRUD, validation, render, export, download
+│   │   └── gaps.py              # Gap recommendations, prefill, dismiss
+│   ├── schemas/                 # Pydantic v2 request/response models
+│   ├── services/                # Business logic
+│   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
+│   │   ├── letter_service.py    # Letter generation, docxtpl, Gotenberg PDF
+│   │   ├── gap_detection.py     # Cross-bureau matching, thefuzz, Great Expectations
+│   │   ├── encryption.py        # AES-256-GCM EncryptionService
+│   │   └── compliance.py        # CROAComplianceValidator (YAML phrase lists)
+│   └── database.py              # Session management, RLS context, after_begin listener
+├── migrations/                  # Alembic (5 migrations, single head)
+├── tests/
+│   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
+│   ├── test_*.py                # Unit tests (SQLite)
+│   ├── SQLITE_DEBT.md           # 6 documented SQLite workarounds
+│   └── TEST_INVENTORY.md        # Complete test reconciliation (335 total)
+├── Dockerfile.test              # Python 3.12 test container
+└── pyproject.toml               # requires-python >= 3.12
+```
+
+### API Endpoints (19 total — Phase 2)
+
+| Group | Endpoint | Method |
+|---|---|---|
+| Health | `/api/v1/health` | GET |
+| Disputes | `/api/v1/disputes` | GET (list by user) |
+| Workflow | `/api/v1/disputes/{id}/state` | GET |
+| | `/api/v1/disputes/{id}/transition` | POST |
+| | `/api/v1/disputes/{id}/history` | GET |
+| Letters | `/api/v1/letters/validate` | POST |
+| | `/api/v1/letters/render` | POST |
+| | `/api/v1/letters/{id}` | GET |
+| | `/api/v1/letters/instances/{id}/letters` | GET |
+| | `/api/v1/letters/{id}/export-pdf` | POST |
+| | `/api/v1/letters/{id}/download/docx` | GET |
+| | `/api/v1/letters/{id}/download/pdf` | GET |
+| Gaps | `/api/v1/gaps` | GET (list) |
+| | `/api/v1/gaps/{id}` | GET (detail) |
+| | `/api/v1/gaps/prefill` | POST |
+| | `/api/v1/gaps/{id}/dismiss` | PATCH |
 
 ## AI Abstraction Layer
 
 All AI interactions pass through a unified service interface decoupling business logic from any model provider.
 
-**Interface contract.** Define `CreditAIService` abstract class with methods:
-- `generate_dispute_letter()`
-- `calculate_paths()`
-- `simulate_score_impact()`
-- `generate_guidance()`
+**Interface contract.** `CreditAIService` abstract class with methods:
+- `generate_dispute_letter()` — ✅ Implemented (Phase 2)
+- `calculate_paths()` — stub (Phase 3)
+- `simulate_score_impact()` — stub (Phase 3)
+- `generate_guidance()` — stub (Phase 3+)
 
 Each method accepts structured input objects and returns structured output objects. The underlying model is a configuration choice.
 
-**Prompt management.** All prompts stored as versioned templates in a dedicated directory, not inline. Each prompt has a version number, changelog, and test cases. Prompt changes go through code review.
+**Prompt management.** All prompts stored as versioned templates in `app/ai/prompts/`, not inline. Each prompt has a version number. Prompt changes go through code review.
 
-**Output validation.** Every AI response validated against a Pydantic schema before use. Catch malformed JSON, hallucinated field names, out-of-range values. Retry or fall back gracefully.
+**Output validation.** Every AI response validated against a Pydantic schema before use. Catch malformed JSON, hallucinated field names, out-of-range values. Retry with context on failure (retry includes the error message so the model can self-correct).
+
+**Structured output.** Claude API `tool_use` feature used for structured output — more reliable than asking for JSON in the response body. The model calls a "tool" whose input schema matches the desired Pydantic model.
 
 **Cost tracking.** Log token usage per request per feature. Informs economic viability at scale and identifies prompt optimization targets.
 
