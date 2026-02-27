@@ -96,11 +96,11 @@
 | Step | Scope | Status |
 |---|---|---|
 | 3a | Clerk JWT middleware + CI/CD foundation | ✅ PR #1 merged |
-| 3b | Core user data model + score simulation engine | ✅ PR #2 merged |
-| 3c | Path data model + AI generation | ✅ Uncommitted |
+| 3b | Core user data model + score simulation engine | ✅ PR #3 merged |
+| 3c | Path data model + AI generation | ✅ PR #4 merged |
 | 3-patch | Stabilization (3a/3b/3c debt) | ✅ Folded into 3d pre-fixes |
-| 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ Committed on phase-3/step-3d |
-| 3e | Path recalculation + triggers | ✅ Committed |
+| 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ PR #5 merged |
+| 3e | Path recalculation + triggers | ✅ PR #6 merged |
 | 3f | Web integration (paths, simulation, Score Builder) |
 | 3f-patch | Frontend + integration stabilization |
 | 3g | Test hardening + guiding file updates + v0.3.0 tag |
