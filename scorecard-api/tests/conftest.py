@@ -106,10 +106,12 @@ def app():
 
     set_jwks_client(MockJWKSClient())
 
-    # Create tables on the test engine (SQLite) so endpoint tests work
+    # Drop + recreate tables on the test engine (SQLite) to eliminate
+    # stale schema from a previous test.db on disk
     from app.database import get_engine
     from app.models.base import Base
 
+    Base.metadata.drop_all(get_engine())
     Base.metadata.create_all(get_engine())
 
     return application

@@ -1,11 +1,12 @@
 """CreditPath and PathStep ORM models with related enums."""
 
 import enum
+import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import DateTime, Enum, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UserOwnedMixin, generate_uuid
@@ -30,6 +31,8 @@ class PathStatus(str, enum.Enum):
 
 
 class StepStatus(str, enum.Enum):
+    LOCKED = "locked"
+    AVAILABLE = "available"
     PENDING = "pending"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
@@ -162,4 +165,40 @@ class PathStep(Base, TimestampMixin, UserOwnedMixin):
 
     path: Mapped["CreditPath"] = relationship(
         "CreditPath", back_populates="steps"
+    )
+
+
+class PathStepTransition(Base, TimestampMixin):
+    """Append-only step transition log — tracks step workflow events.
+
+    INSERT-only: no UPDATE or DELETE operations are permitted.
+    No __versioned__ — this IS the audit trail.
+    """
+
+    __tablename__ = "path_step_transitions"
+    __table_args__ = (
+        Index("ix_path_step_transitions_step_created", "step_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    step_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("path_steps.id"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    from_status: Mapped[str] = mapped_column(String(50), nullable=False)
+    to_status: Mapped[str] = mapped_column(String(50), nullable=False)
+    trigger: Mapped[str] = mapped_column(String(100), nullable=False)
+    actor_type: Mapped[str] = mapped_column(
+        Enum(
+            "user", "system",
+            name="step_actor_type_enum",
+            create_constraint=False,
+        ),
+        nullable=False,
+    )
+    actor_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    metadata_: Mapped[Optional[dict]] = mapped_column(
+        "metadata", JSONB, nullable=True, default=dict
     )

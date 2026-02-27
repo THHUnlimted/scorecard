@@ -14,7 +14,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.audit import ActorType
 from app.models.dispute import Dispute, DisputeInstance
@@ -53,7 +53,7 @@ def _correlation_id(request: Request) -> str:
 def list_disputes(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> DisputeListResponse:
     """List all dispute instances for a user.
 
@@ -62,7 +62,6 @@ def list_disputes(
     """
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     instances = (
         db.query(DisputeInstance)
@@ -111,13 +110,12 @@ def get_dispute_state(
     instance_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> DisputeInstanceResponse:
     """Get the current workflow state and allowed transitions for a dispute instance."""
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:
@@ -165,7 +163,7 @@ def apply_transition(
     body: TransitionRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> TransitionResponse:
     """Apply a state transition to a dispute instance.
@@ -175,7 +173,6 @@ def apply_transition(
     """
     cid = body.correlation_id or _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:
@@ -247,13 +244,12 @@ def get_transition_history(
     instance_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: DisputeWorkflowService = Depends(_get_workflow_service),
 ) -> TransitionHistoryResponse:
     """Get the full append-only transition history for a dispute instance."""
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     instance = service.get_instance(instance_id, db)
     if instance is None:

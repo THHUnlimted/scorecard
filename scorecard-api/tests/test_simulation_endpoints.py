@@ -6,6 +6,7 @@ Tests full flow with mocked Claude, compliance gating, graceful degradation.
 import pytest
 from unittest.mock import patch, MagicMock
 
+from app.services.ai.claude_credit import AIGenerationResult
 from tests.conftest import auth_headers_for
 
 
@@ -71,9 +72,12 @@ class TestSimulationEndpoints:
             "app.routers.simulation.ClaudeCreditService"
         ) as MockClaude:
             mock_instance = MagicMock()
-            mock_instance.explain_simulation.return_value = (
-                "Paying down your balance could reduce your credit utilization, "
-                "which may positively impact your score."
+            mock_instance.explain_simulation.return_value = AIGenerationResult(
+                data=(
+                    "Paying down your balance could reduce your credit utilization, "
+                    "which may positively impact your score."
+                ),
+                cost_estimate=0.001,
             )
             MockClaude.return_value = mock_instance
 
@@ -140,8 +144,9 @@ class TestSimulationEndpoints:
         ) as MockClaude:
             mock_instance = MagicMock()
             # Return text that violates compliance
-            mock_instance.explain_simulation.return_value = (
-                "Your score will increase by exactly 50 points. This is a guaranteed improvement."
+            mock_instance.explain_simulation.return_value = AIGenerationResult(
+                data="Your score will increase by exactly 50 points. This is a guaranteed improvement.",
+                cost_estimate=0.001,
             )
             MockClaude.return_value = mock_instance
 

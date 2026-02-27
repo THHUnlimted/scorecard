@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-27 (Step 3c — path generation, DAG validation, AI path tool_use, 34 endpoints)
+> Last updated: 2026-02-27 (Step 3d — path sequencing engine, step state machine, 39 endpoints)
 
 ---
 
@@ -109,13 +109,15 @@ scorecard-api/
 │   │   │   └── validator.py     # CROAComplianceValidator (YAML phrase lists, simulation_language)
 │   │   ├── score_simulation.py  # Rule-based simulation engine (8 models, 6 action handlers)
 │   │   ├── path_service.py     # DAG validation (Kahn's algorithm), financial constraints, step order
+│   │   ├── step_workflow.py    # Step state machine (6 transitions, dependency resolution, contingency)
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
 │   │       └── claude_credit.py # ClaudeCreditService (simulation explanations + path generation)
+│   ├── dependencies.py          # get_authed_db — centralized RLS context FastAPI dependency
 │   ├── utils.py                 # Shared utilities (enum_val)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (7 migrations, single head at 0007)
+├── migrations/                  # Alembic (8 migrations, single head at 0008)
 ├── tests/
 │   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py                # Unit tests (SQLite)
@@ -126,7 +128,9 @@ scorecard-api/
 └── pyproject.toml               # requires-python >= 3.12
 ```
 
-### API Endpoints (34 total — through Step 3c)
+**Dual state machine pattern.** Dispute workflow uses `transitions` library (in-memory state). Step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails (`dispute_state_transitions` and `path_step_transitions`).
+
+### API Endpoints (39 total — through Step 3d)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -161,6 +165,11 @@ scorecard-api/
 | | `/api/v1/paths/{id}` | GET (detail with steps) | Step 3c |
 | | `/api/v1/paths/{id}/steps` | GET (list steps) | Step 3c |
 | | `/api/v1/paths/{id}/steps/{stepId}` | PATCH (update step status) | Step 3c |
+| Step Workflow | `/api/v1/paths/{id}/steps/{stepId}/start` | POST (start step) | Step 3d |
+| | `/api/v1/paths/{id}/steps/{stepId}/complete` | POST (complete step) | Step 3d |
+| | `/api/v1/paths/{id}/steps/{stepId}/fail` | POST (fail step + contingencies) | Step 3d |
+| | `/api/v1/paths/{id}/progress` | GET (path progress summary) | Step 3d |
+| | `/api/v1/paths/{id}/steps/{stepId}/contingency` | POST (apply contingency) | Step 3d |
 
 ## AI Abstraction Layer
 

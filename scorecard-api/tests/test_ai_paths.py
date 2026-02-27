@@ -88,7 +88,10 @@ class TestCalculatePaths:
             financial_constraints={"available_cash": 1000},
         )
         assert result is not None
-        assert len(result) == 3
+        assert len(result.data) == 3
+        assert result.cost_estimate is not None
+        assert result.input_tokens == 100
+        assert result.output_tokens == 200
 
     def test_returns_none_on_timeout(self):
         import anthropic
@@ -141,7 +144,7 @@ class TestCalculatePaths:
             financial_constraints={"available_cash": 1000},
         )
         assert result is not None
-        assert len(result) == 3
+        assert len(result.data) == 3
         assert service._client.messages.create.call_count == 2
 
     def test_returns_none_when_paths_count_wrong(self):

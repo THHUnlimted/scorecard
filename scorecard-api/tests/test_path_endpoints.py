@@ -4,8 +4,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.services.ai.claude_credit import AIGenerationResult
 from tests.conftest import auth_headers_for
 from tests.helpers import assert_error_response
+
+
+def _mock_ai_result(paths):
+    """Create a mock AIGenerationResult wrapping the given paths list."""
+    return AIGenerationResult(data=paths, cost_estimate=0.05, input_tokens=1000, output_tokens=500)
 
 # Standard mock response from Claude — 3 paths with steps
 MOCK_CLAUDE_PATHS = [
@@ -124,7 +130,7 @@ class TestGeneratePaths:
     def test_generate_success(self, mock_cls, client):
         _seed_user_and_score(client)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -240,7 +246,7 @@ class TestListPaths:
         user_id = "user_list_paths"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -269,7 +275,7 @@ class TestListPaths:
         user_id = "user_list_paths_filter"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -314,7 +320,7 @@ class TestGetPath:
         user_id = "user_get_path"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -357,7 +363,7 @@ class TestUpdateStepStatus:
         user_id = "user_step_update"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -379,7 +385,10 @@ class TestUpdateStepStatus:
         )
         step1 = rec_path["steps"][0]
 
-        # Transition: pending -> in_progress
+        # Step1 has no deps, so should start as 'available'
+        assert step1["status"] == "available"
+
+        # Transition: available -> in_progress
         resp = client.patch(
             f"/api/v1/paths/{rec_path['id']}/steps/{step1['id']}",
             json={"status": "in_progress"},
@@ -404,7 +413,7 @@ class TestUpdateStepStatus:
         user_id = "user_step_invalid"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -425,7 +434,7 @@ class TestUpdateStepStatus:
         )
         step1 = rec_path["steps"][0]
 
-        # Try pending -> completed (invalid)
+        # Try available -> completed (invalid — must go through in_progress)
         resp = client.patch(
             f"/api/v1/paths/{rec_path['id']}/steps/{step1['id']}",
             json={"status": "completed"},
@@ -439,7 +448,7 @@ class TestUpdateStepStatus:
         user_id = "user_step_deps"
         _seed_user_and_score(client, user_id)
         mock_instance = MagicMock()
-        mock_instance.calculate_paths.return_value = MOCK_CLAUDE_PATHS
+        mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"
         mock_cls.return_value = mock_instance
 
@@ -460,14 +469,14 @@ class TestUpdateStepStatus:
         )
         step2 = rec_path["steps"][1]  # depends on step 1
 
-        # Step2 depends on step1 — try to start step2 without completing step1
-        if step2.get("depends_on"):
-            resp = client.patch(
-                f"/api/v1/paths/{rec_path['id']}/steps/{step2['id']}",
-                json={"status": "in_progress"},
-                headers=auth_headers_for(user_id),
-            )
-            assert_error_response(resp, 422, "DEPENDENCIES_INCOMPLETE")
+        # Step2 depends on step1 — starts as 'locked', can't transition to in_progress
+        assert step2["status"] == "locked"
+        resp = client.patch(
+            f"/api/v1/paths/{rec_path['id']}/steps/{step2['id']}",
+            json={"status": "in_progress"},
+            headers=auth_headers_for(user_id),
+        )
+        assert_error_response(resp, 422, "INVALID_STATUS_TRANSITION")
 
     def test_step_not_found(self, client):
         resp = client.patch(

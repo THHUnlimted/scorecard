@@ -9,7 +9,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.user import User
 from app.schemas.users import UserProfileCreate, UserProfileResponse
@@ -24,10 +24,9 @@ def create_or_update_profile(
     body: UserProfileCreate,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> UserProfileResponse:
     """Create or update the authenticated user's profile (upsert)."""
-    set_rls_user(db, user_id)
 
     user = db.query(User).filter(User.user_id == user_id).first()
     if user is None:
@@ -58,10 +57,9 @@ def create_or_update_profile(
 def get_profile(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> UserProfileResponse:
     """Get the authenticated user's profile."""
-    set_rls_user(db, user_id)
 
     user = db.query(User).filter(User.user_id == user_id).first()
     if user is None:
