@@ -27,7 +27,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 └── scorecard-api/                       ← FastAPI backend (dispute engine, letters, gap detection)
 ```
 
-**GitHub repo:** `https://github.com/molatunji3/scorecard` (private)
+**GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
 **Current tag:** `v0.2.0` (Phase 2 complete)
 
 ## Read Before You Build
@@ -161,7 +161,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 ### Local Development Environment (Windows)
 - Canonical working directory: `C:/Users/micha/scorecard/` (the git repo)
 - The old `Deliverables/` directory at `~/.claude/projects/Scorecard/` is archived — do not write code there
-- GitHub CLI (`gh`) installed at `C:\Program Files\GitHub CLI\gh.exe` — authenticated as `molatunji3`
+- GitHub CLI (`gh`) installed at `C:\Program Files\GitHub CLI\gh.exe` — authenticated as `THHUnlimted`
 - Line endings: `.gitattributes` enforces LF everywhere. Windows CRLF warnings are cosmetic.
 - Docker Compose stack in `scorecard-api/`: PostgreSQL 16, Redis 7, Gotenberg 8
 - Branch strategy: `phase-3/step-3a` through `phase-3/step-3g`, merge to `main` after CI passes
@@ -210,7 +210,7 @@ scorecard-api/
 
 ## Version Control & GitHub
 
-**Repo:** `https://github.com/molatunji3/scorecard` (private)
+**Repo:** `https://github.com/THHUnlimted/scorecard` (private)
 
 **Use the `gh` CLI for all GitHub operations** — committing, pushing, creating PRs, creating branches. The GitHub MCP server's write operations failed during repo initialization (token scope issue). Read operations are untested. Until the MCP is verified, `gh` is the standard tool.
 
