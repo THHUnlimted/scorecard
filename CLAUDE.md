@@ -27,7 +27,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 └── scorecard-api/                       ← FastAPI backend (dispute engine, letters, gap detection)
 ```
 
-**GitHub repo:** `https://github.com/molatunji3/scorecard` (private)
+**GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
 **Current tag:** `v0.2.0` (Phase 2 complete)
 
 ## Read Before You Build
@@ -210,7 +210,7 @@ scorecard-api/
 
 ## Version Control & GitHub
 
-**Repo:** `https://github.com/molatunji3/scorecard` (private)
+**Repo:** `https://github.com/THHUnlimted/scorecard` (private)
 
 **Use the `gh` CLI for all GitHub operations** — committing, pushing, creating PRs, creating branches. The GitHub MCP server's write operations failed during repo initialization (token scope issue). Read operations are untested. Until the MCP is verified, `gh` is the standard tool.
 

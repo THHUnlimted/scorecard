@@ -24,7 +24,7 @@
 
 ## Version Control
 
-**Repo:** `https://github.com/molatunji3/scorecard` (private)
+**Repo:** `https://github.com/THHUnlimted/scorecard` (private)
 **Local:** `C:/Users/micha/scorecard/`
 **Tool:** `gh` CLI (GitHub MCP write operations failed — `gh` is the standard for all repo operations)
 

@@ -65,7 +65,7 @@
 
 1. ~~**Clerk JWT verification on FastAPI**~~ — ✅ Implemented in Step 3a. JWTAuthMiddleware validates all non-public requests. user_id comes from verified JWT sub claim. xfail tests removed.
 2. **Deploy with `scorecard_app` database role** — the `scorecard` role is a superuser that bypasses ALL RLS. Production DATABASE_URL must use `scorecard_app`. One-line config, catastrophic if missed.
-3. ~~**GitHub repo + CI/CD**~~ — ✅ Repo live at `github.com/molatunji3/scorecard` (private), tagged `v0.2.0`. Branch protection enabled. CI/CD workflows added in Step 3a (backend-tests, frontend-build, migration-check).
+3. ~~**GitHub repo + CI/CD**~~ — ✅ Repo live at `github.com/THHUnlimted/scorecard` (private), tagged `v0.2.0`. Branch protection enabled. CI/CD workflows added in Step 3a (backend-tests, frontend-build, migration-check).
 
 ### Known technical debt
 
