@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: CROA provisions, guardrail implementation, prohibited actions, language filtering
-> Last updated: 2026-02-26 (Step 3b — simulation language compliance added)
+> Last updated: 2026-02-27 (Step 3c — PATH_RECOMMENDATION content type added)
 
 ---
 
@@ -114,14 +114,22 @@ The compliance validator now covers **dispute letters and simulation output**.
 
 Verified by 15 tests in `tests/test_compliance_simulation.py` covering phrase blocking, pattern matching, content type routing, and backward compatibility with `validate_draft()`.
 
-### Phase 3 Extension Still Required
+### Phase 3 Extension: Path Recommendations (Step 3c)
 
-The compliance validator still needs to cover:
-- Path recommendations ("This path will improve your score" → blocked)
-- Step descriptions in credit building paths
-- Any AI-generated guidance text
+The compliance validator now covers **dispute letters, simulation output, and path recommendations**.
 
-The extension is additive — same validator interface, expanded phrase lists, applied to new content types. The `ComplianceValidator` ABC supports this without architectural changes.
+**What was added:**
+
+1. **`ContentType.PATH_RECOMMENDATION`** (`app/services/compliance/base.py`) — New content type for path and step text. Applies the same rule sets as `SIMULATION_LANGUAGE` (simulation_language phrases/patterns + guarantee_language phrases/patterns).
+
+2. **`PATH_RECOMMENDATION` branch in `validate_text()`** (`app/services/compliance/validator.py`) — Routes path recommendation text through simulation_language + guarantee_language checks. Catches: "guaranteed improvement", "will increase your score", "credit repair", and all other prohibited phrases.
+
+3. **Compliance gating in paths router** — Every path title, description, tradeoffs text, and step title/description is validated via `validate_text(text, ContentType.PATH_RECOMMENDATION)` before persistence. Failed compliance sets `compliance_status = "compliance_failed"` on the path/step record.
+
+**Allowed language (paths):** "could improve", "may result in", "estimated increase of 15-30 points", "potential improvement"
+**Blocked language (paths):** "will improve your score", "guaranteed increase", "credit repair service", "definitely raise"
+
+Verified by 6 tests in `tests/test_compliance_paths.py` covering hedging language (pass), guarantee language (fail), credit repair terminology (fail), educational language (pass), outcome promises (fail), and empty text (pass).
 
 ---
 

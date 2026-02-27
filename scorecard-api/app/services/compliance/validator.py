@@ -128,6 +128,20 @@ class CROAComplianceValidator(ComplianceValidator):
             violations.extend(
                 self._check_patterns(text, "guarantee_language", "Guarantee language pattern violation")
             )
+        elif content_type == ContentType.PATH_RECOMMENDATION:
+            # Path recommendations use same rules as simulation language
+            violations.extend(
+                self._check_phrases(text, "simulation_language", "Simulation language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "simulation_language", "Simulation language pattern violation")
+            )
+            violations.extend(
+                self._check_phrases(text, "guarantee_language", "Guarantee language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "guarantee_language", "Guarantee language pattern violation")
+            )
         elif content_type == ContentType.DISPUTE_LETTER:
             # Same checks as validate_draft but on raw text
             violations.extend(

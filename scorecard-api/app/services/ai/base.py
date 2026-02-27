@@ -48,6 +48,19 @@ class CreditAIService(ABC):
             "simulate_score_impact not implemented — use ClaudeCreditService"
         )
 
+    def calculate_paths(self, credit_profile: dict, goal_type: str, financial_constraints: dict) -> list[dict] | None:
+        """Generate credit improvement paths from a user's profile.
+
+        Not abstract — concrete implementation lives in ClaudeCreditService.
+        Subclasses that do not support path generation may leave this as-is.
+
+        Raises:
+            NotImplementedError: If the subclass does not override this method.
+        """
+        raise NotImplementedError(
+            "calculate_paths not implemented — use ClaudeCreditService"
+        )
+
 
 class AIServiceError(Exception):
     """Raised when the AI service fails after exhausting retries."""
