@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-26 (Step 3b — score simulation engine, new routers, ClaudeCreditService)
+> Last updated: 2026-02-27 (Step 3c — path generation, DAG validation, AI path tool_use, 34 endpoints)
 
 ---
 
@@ -84,7 +84,8 @@ scorecard-api/
 │   ├── ai/                      # AI abstraction layer
 │   │   ├── prompts/             # Versioned prompt templates
 │   │   │   ├── disputes/v1/    # Dispute letter prompts
-│   │   │   └── simulation/v1/  # Score simulation explanation prompts
+│   │   │   ├── simulation/v1/  # Score simulation explanation prompts
+│   │   │   └── paths/v1/       # Credit path generation prompts
 │   │   └── services/            # CreditAIService ABC → ClaudeDisputeService, ClaudeCreditService
 │   ├── models/                  # SQLAlchemy models (RLS, continuum versioning)
 │   ├── routers/                 # FastAPI route modules
@@ -95,7 +96,8 @@ scorecard-api/
 │   │   ├── users.py             # User profile create/update (upsert), get
 │   │   ├── accounts.py          # Credit account CRUD
 │   │   ├── scores.py            # Score recording (append-only), list, latest
-│   │   └── simulation.py        # Score simulation estimate, history
+│   │   ├── simulation.py        # Score simulation estimate, history
+│   │   └── paths.py             # Credit path generation, list, get, step updates
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
 │   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
@@ -106,22 +108,25 @@ scorecard-api/
 │   │   │   ├── base.py          # ComplianceValidator ABC, ContentType enum, ComplianceResult
 │   │   │   └── validator.py     # CROAComplianceValidator (YAML phrase lists, simulation_language)
 │   │   ├── score_simulation.py  # Rule-based simulation engine (8 models, 6 action handlers)
+│   │   ├── path_service.py     # DAG validation (Kahn's algorithm), financial constraints, step order
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
-│   │       └── claude_credit.py # ClaudeCreditService (simulation explanations)
+│   │       └── claude_credit.py # ClaudeCreditService (simulation explanations + path generation)
+│   ├── utils.py                 # Shared utilities (enum_val)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (6 migrations, single head)
+├── migrations/                  # Alembic (7 migrations, single head at 0007)
 ├── tests/
 │   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py                # Unit tests (SQLite)
+│   ├── helpers.py               # assert_error_response() test utility
 │   ├── SQLITE_DEBT.md           # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md        # Complete test reconciliation (465 total)
+│   └── TEST_INVENTORY.md        # Complete test reconciliation (537 total)
 ├── Dockerfile.test              # Python 3.12 test container
 └── pyproject.toml               # requires-python >= 3.12
 ```
 
-### API Endpoints (29 total — through Step 3b)
+### API Endpoints (34 total — through Step 3c)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -151,6 +156,11 @@ scorecard-api/
 | | `/api/v1/scores/latest` | GET (latest per bureau/model) | Step 3b |
 | Simulation | `/api/v1/simulation/estimate` | POST (run simulation) | Step 3b |
 | | `/api/v1/simulation/history` | GET | Step 3b |
+| Paths | `/api/v1/paths/generate` | POST (generate 3 paths) | Step 3c |
+| | `/api/v1/paths` | GET (list, filter by status/goal) | Step 3c |
+| | `/api/v1/paths/{id}` | GET (detail with steps) | Step 3c |
+| | `/api/v1/paths/{id}/steps` | GET (list steps) | Step 3c |
+| | `/api/v1/paths/{id}/steps/{stepId}` | PATCH (update step status) | Step 3c |
 
 ## AI Abstraction Layer
 
@@ -158,8 +168,8 @@ All AI interactions pass through a unified service interface decoupling business
 
 **Interface contract.** `CreditAIService` abstract class with methods:
 - `generate_dispute_letter()` — ✅ Implemented (Phase 2)
-- `calculate_paths()` — stub (Phase 3)
-- `simulate_score_impact()` — stub (Phase 3)
+- `simulate_score_impact()` — ✅ Non-abstract stub; concrete in ClaudeCreditService (Step 3b)
+- `calculate_paths()` — ✅ Non-abstract stub; concrete in ClaudeCreditService (Step 3c)
 - `generate_guidance()` — stub (Phase 3+)
 
 Each method accepts structured input objects and returns structured output objects. The underlying model is a configuration choice.

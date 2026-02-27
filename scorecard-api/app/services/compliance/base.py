@@ -21,6 +21,7 @@ class ContentType(str, enum.Enum):
 
     DISPUTE_LETTER = "dispute_letter"
     SIMULATION_LANGUAGE = "simulation_language"
+    PATH_RECOMMENDATION = "path_recommendation"
 
 
 class ComplianceResult(BaseModel):

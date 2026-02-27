@@ -91,6 +91,11 @@ def create_app() -> FastAPI:
     app.include_router(scores.router)
     app.include_router(simulation.router)
 
+    # Step 3c: credit improvement paths
+    from app.routers import paths  # noqa: E402
+
+    app.include_router(paths.router)
+
     # Import gap detection task module to register the
     # resolved_success → cross_bureau_check hook
     import importlib  # noqa: E402

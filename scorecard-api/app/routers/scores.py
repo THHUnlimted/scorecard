@@ -19,6 +19,7 @@ from app.schemas.scores import (
     ScoreListResponse,
     ScoreResponse,
 )
+from app.utils import enum_val
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +35,9 @@ def _score_to_response(s: Score) -> ScoreResponse:
         id=s.id,
         user_id=s.user_id,
         bureau=s.bureau,
-        scoring_model=s.scoring_model.value if hasattr(s.scoring_model, "value") else s.scoring_model,
+        scoring_model=enum_val(s.scoring_model),
         score_value=s.score_value,
-        source=s.source.value if hasattr(s.source, "value") else s.source,
+        source=enum_val(s.source),
         score_date=s.score_date,
         created_at=s.created_at,
     )
@@ -136,9 +137,7 @@ def get_latest_scores(
     seen: set[tuple[str, str]] = set()
     latest: list[Score] = []
     for s in all_scores:
-        bureau_val = s.bureau.value if hasattr(s.bureau, "value") else str(s.bureau)
-        model_val = s.scoring_model.value if hasattr(s.scoring_model, "value") else str(s.scoring_model)
-        key = (bureau_val, model_val)
+        key = (enum_val(s.bureau), enum_val(s.scoring_model))
         if key not in seen:
             seen.add(key)
             latest.append(s)

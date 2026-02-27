@@ -16,3 +16,12 @@ from app.models.score import (  # noqa: F401
     ScoreSource,
     SimulationActionType,
 )
+from app.models.path import (  # noqa: F401
+    CreditPath,
+    GoalType,
+    PathStatus,
+    PathStep,
+    PathStrategy,
+    StepStatus,
+    VerificationType,
+)

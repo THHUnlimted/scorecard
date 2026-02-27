@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation
-> Last updated: 2026-02-25 (Phase 2 infrastructure notes added, repo initialized)
+> Last updated: 2026-02-27 (Steps 3b + 3c — simulation engine + path generation implemented)
 
 ---
 
@@ -45,6 +45,30 @@ Takes user's current credit profile + proposed action (pay down balance, open ac
 | ~~scorecardpy~~ | DROP | Lender credit risk scoring — completely different problem |
 | ~~OptBinning~~ | DROP | Lender risk model binning — wrong framing |
 
+### Implementation Notes (Step 3b)
+
+**Score Simulation Engine** (`app/services/score_simulation.py`, ~500 lines):
+- Pure-function engine with no DB/API dependencies — trivially testable
+- `CreditProfile`, `AccountSnapshot`, `ScoreSnapshot`, `ModelScoreRange`, `SimulationOutput` dataclasses
+- `SCORING_MODEL_WEIGHTS` — distinct weight dicts for all 8 models (FICO 8/Auto 8/Bankcard 8/2/4/5/Vantage 3/4) with source citations
+- `UTILIZATION_BANDS` — 5-band non-linear curve (optimal ≤9%, good 10-29%, fair 30-49%, poor 50-74%, severe 75%+)
+- 6 action handlers: `pay_down_balance`, `open_account`, `close_account`, `dispute_item`, `become_authorized_user`, `request_credit_limit_increase`
+- Confidence levels: high (utilization changes), medium (account mix), low (dispute outcomes)
+
+**AI Explanation Service** (`app/services/ai/claude_credit.py`):
+- `ClaudeCreditService.explain_simulation()` — Claude tool_use with `submit_explanation` tool schema
+- Prompt template: `app/ai/prompts/simulation/v1/explain_impact.txt`
+- Retry with corrective context on schema failure
+- Graceful degradation: returns `None` on failure — simulation still returns computed numbers without explanation
+- Token usage and cost logging per request
+
+**Simulation Router** (`app/routers/simulation.py`):
+- `POST /api/v1/simulation/estimate` — assembles CreditProfile from DB → runs engine → calls Claude for explanation → validates compliance → persists → gates on compliance
+- `GET /api/v1/simulation/history` — returns user's simulation history
+- Compliance gating: failed compliance → HTTP 422, record stored for audit but explanation not returned
+
+**Test coverage:** ~50 simulation engine tests + 8 endpoint tests + 14 compliance tests. All action types, multi-model divergence, edge cases covered.
+
 ---
 
 ## 2. Personalized Credit Building Paths
@@ -84,6 +108,36 @@ Paths must represent **genuinely different strategies**, not just different spee
 | ~~OPA~~ | DROP | Requires Rego language + separate server, designed for K8s admission control |
 | ~~Cerbos~~ | DROP | Authorization engine, wrong tool category |
 | ~~OpenFisca~~ | DROP | Heavy rules-as-code framework, overkill for initial rule count |
+
+### Implementation Notes (Step 3c)
+
+**Data Models** (`app/models/path.py`):
+- `CreditPath` — AI-generated path with strategy (recommended/faster/risky), goal_type (mortgage_readiness/general_improvement/card_approval), estimated timeline/score impact, tradeoffs, financial_constraints (JSONB), compliance_status, AI model/cost tracking, generation_group_id. `__versioned__`, `UserOwnedMixin`.
+- `PathStep` — individual step within a path. step_order, title, description, action_type, action_params (JSONB), estimated_duration/score impact, depends_on (JSONB list of step IDs), status (pending/in_progress/completed/skipped/failed), verification_type (self_reported/score_check/account_update/document_upload), completed_at. `__versioned__`, `UserOwnedMixin`.
+- 5 enums: `GoalType`, `PathStrategy`, `PathStatus`, `StepStatus`, `VerificationType`
+- Migration 0007: 2 tables + RLS + GRANT + 2 version tables. Single Alembic head.
+
+**Path Service** (`app/services/path_service.py`):
+- `validate_step_dependencies(steps)` — Kahn's algorithm for topological sort / cycle detection. Catches cycles, self-references, unknown step references.
+- `validate_financial_constraints(steps, constraints)` — ensures no step suggests spending more than available_cash.
+- `validate_step_order(steps)` — verifies step_order values are contiguous from 1.
+
+**AI Path Generation** (`app/services/ai/claude_credit.py`):
+- `ClaudeCreditService.calculate_paths()` — Claude tool_use with `submit_credit_paths` tool schema
+- Tool schema enforces 3-path array, each with ordered steps using `depends_on_step_orders` (integer references, not UUIDs)
+- Prompt template: `app/ai/prompts/paths/v1/generate_paths.txt`
+- max_tokens=4096, retry with corrective context, graceful degradation (returns None on failure → 503)
+
+**Paths Router** (`app/routers/paths.py`, 5 endpoints):
+- `POST /generate` — assembles credit profile → calls Claude → validates compliance on all text → validates DAG + financial constraints + step order → translates depends_on_step_orders to step IDs → persists 3 CreditPath + all PathStep records → returns PathGenerateResponse
+- `GET /` — list user's paths with optional status/goal_type filters
+- `GET /{id}` — get path with all steps
+- `GET /{id}/steps` — list steps for a path
+- `PATCH /{id}/steps/{stepId}` — update step status with transition validation (pending→in_progress→completed/skipped/failed) and dependency completion check
+
+**Compliance:** `ContentType.PATH_RECOMMENDATION` added — applies simulation_language + guarantee_language rule sets. All path/step text fields validated before storage.
+
+**Test coverage:** 13 model tests + 16 service tests + 14 endpoint tests + 7 AI tests + 6 compliance tests + 4 RLS integration tests = 60 new tests.
 
 ---
 

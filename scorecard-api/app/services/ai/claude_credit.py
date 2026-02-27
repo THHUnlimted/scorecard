@@ -24,6 +24,14 @@ PROMPTS_DIR = (
     / "v1"
 )
 
+PATHS_PROMPTS_DIR = (
+    Path(__file__).resolve().parent.parent.parent
+    / "ai"
+    / "prompts"
+    / "paths"
+    / "v1"
+)
+
 EXPLAIN_TOOL = {
     "name": "submit_explanation",
     "description": "Submit a plain-language explanation of score simulation results.",
@@ -38,6 +46,83 @@ EXPLAIN_TOOL = {
         "required": ["explanation"],
     },
 }
+
+
+PATHS_TOOL = {
+    "name": "submit_credit_paths",
+    "description": "Submit 3 credit improvement paths with ordered steps.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "paths": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "strategy": {
+                            "type": "string",
+                            "enum": ["recommended", "faster", "risky"],
+                        },
+                        "title": {"type": "string"},
+                        "description": {"type": "string"},
+                        "estimated_timeline_days": {"type": "integer", "minimum": 1},
+                        "estimated_score_impact_low": {"type": "integer"},
+                        "estimated_score_impact_high": {"type": "integer"},
+                        "tradeoffs": {"type": "string"},
+                        "steps": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "step_order": {"type": "integer", "minimum": 1},
+                                    "title": {"type": "string"},
+                                    "description": {"type": "string"},
+                                    "action_type": {"type": "string"},
+                                    "action_params": {"type": "object"},
+                                    "estimated_duration_days": {"type": "integer", "minimum": 1},
+                                    "estimated_score_impact_low": {"type": "integer"},
+                                    "estimated_score_impact_high": {"type": "integer"},
+                                    "depends_on_step_orders": {
+                                        "type": "array",
+                                        "items": {"type": "integer"},
+                                    },
+                                    "verification_type": {
+                                        "type": "string",
+                                        "enum": ["self_reported", "score_check", "account_update", "document_upload"],
+                                    },
+                                },
+                                "required": [
+                                    "step_order", "title", "description", "action_type",
+                                    "estimated_duration_days", "estimated_score_impact_low",
+                                    "estimated_score_impact_high", "verification_type",
+                                ],
+                            },
+                        },
+                    },
+                    "required": [
+                        "strategy", "title", "description", "estimated_timeline_days",
+                        "estimated_score_impact_low", "estimated_score_impact_high",
+                        "tradeoffs", "steps",
+                    ],
+                },
+            },
+        },
+        "required": ["paths"],
+    },
+}
+
+
+def _load_paths_template() -> str:
+    template_path = PATHS_PROMPTS_DIR / "generate_paths.txt"
+    if not template_path.exists():
+        raise AIServiceError(
+            f"Prompt template not found: {template_path}",
+            error_code="PROMPT_TEMPLATE_MISSING",
+        )
+    return template_path.read_text(encoding="utf-8")
 
 
 def _load_explain_template() -> str:
@@ -172,6 +257,104 @@ class ClaudeCreditService:
         # Graceful degradation — return None, never crash
         logger.error(
             "Simulation explanation failed after %d attempts: %s",
+            1 + self._max_retries,
+            last_error,
+        )
+        return None
+
+    def calculate_paths(
+        self,
+        credit_profile: dict,
+        goal_type: str,
+        financial_constraints: dict,
+    ) -> list[dict] | None:
+        """Generate 3 credit improvement paths from the user's profile.
+
+        Returns None on failure (graceful degradation).
+        """
+        try:
+            template = _load_paths_template()
+            user_message = template.format(
+                goal_type=goal_type,
+                current_scores=json.dumps(credit_profile.get("scores", []), indent=2),
+                current_accounts=json.dumps(credit_profile.get("accounts", []), indent=2),
+                financial_constraints=json.dumps(financial_constraints, indent=2),
+                credit_profile=json.dumps(credit_profile, indent=2),
+            )
+        except Exception as e:
+            logger.warning("Failed to build prompt for path generation: %s", e)
+            return None
+
+        last_error: Exception | None = None
+        for attempt in range(1 + self._max_retries):
+            try:
+                messages = [{"role": "user", "content": user_message}]
+
+                if attempt > 0 and last_error is not None:
+                    messages.append({
+                        "role": "assistant",
+                        "content": "I'll try again with the correct format.",
+                    })
+                    messages.append({
+                        "role": "user",
+                        "content": f"Previous error: {last_error}. Please try again.",
+                    })
+
+                response = self._client.messages.create(
+                    model=self._model,
+                    max_tokens=4096,
+                    system=(
+                        "You are a consumer credit education assistant. "
+                        "Use hedging language (could, may, estimated). "
+                        "Never guarantee outcomes. Output via the provided tool."
+                    ),
+                    messages=messages,
+                    tools=[PATHS_TOOL],
+                    tool_choice={"type": "tool", "name": "submit_credit_paths"},
+                )
+
+                logger.info(
+                    "AI usage [path_generation]: model=%s input=%d output=%d cost=$%.4f attempt=%d",
+                    self._model,
+                    response.usage.input_tokens,
+                    response.usage.output_tokens,
+                    _estimate_cost(response.usage.input_tokens, response.usage.output_tokens),
+                    attempt + 1,
+                )
+
+                tool_use_block = next(
+                    (b for b in response.content if b.type == "tool_use"),
+                    None,
+                )
+                if tool_use_block is None:
+                    last_error = AIServiceError("No tool_use block in response")
+                    continue
+
+                paths = tool_use_block.input.get("paths")
+                if not paths or len(paths) != 3:
+                    last_error = AIServiceError(
+                        f"Expected 3 paths, got {len(paths) if paths else 0}"
+                    )
+                    continue
+
+                return paths
+
+            except anthropic.APITimeoutError:
+                logger.warning("Path generation timeout, attempt %d", attempt + 1)
+                last_error = AIServiceError("API timeout")
+                continue
+            except anthropic.APIError as e:
+                logger.warning("Path generation API error, attempt %d: %s", attempt + 1, e)
+                last_error = AIServiceError(f"API error: {e}")
+                continue
+            except Exception as e:
+                logger.warning("Path generation unexpected error, attempt %d: %s", attempt + 1, e)
+                last_error = e
+                continue
+
+        # Graceful degradation — return None, never crash
+        logger.error(
+            "Path generation failed after %d attempts: %s",
             1 + self._max_retries,
             last_error,
         )

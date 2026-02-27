@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-26 (Step 3b — users, accounts, scores, score_simulations tables added)
+> Last updated: 2026-02-27 (Step 3c — credit_paths, path_steps tables added)
 
 ---
 
@@ -31,6 +31,8 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 **Tables with RLS enabled (Phase 2):** disputes, dispute_instances, dispute_letters, dispute_evidence, gap_recommendations. All verified by 9 dedicated RLS integration tests covering isolation, joins, and aggregates.
 
 **Tables with RLS enabled (Step 3b):** users, accounts, scores, score_simulations. Verified by 8 dedicated RLS integration tests in `tests/integration/test_phase3b_rls.py`.
+
+**Tables with RLS enabled (Step 3c):** credit_paths, path_steps. Verified by 4 dedicated RLS integration tests in `tests/integration/test_phase3c_rls.py`.
 
 ## Audit Logging
 
@@ -82,7 +84,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (Phase 2)
 
-6 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+7 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -101,9 +103,11 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 - **score_simulations** — Simulation result records. UUID PK. Columns: `id`, `user_id`, `action_type` (6 types: pay_down_balance, open_account, close_account, dispute_item, become_authorized_user, request_credit_limit_increase), `action_params` (JSONB), `results` (JSONB — per-model score ranges), `explanation_text` (AI-generated, nullable), `disclaimer_text` (required), `compliance_status` (compliance_passed, compliance_failed, pending_review), `confidence_level` (high, medium, low), `factors` (JSONB), timestamps. RLS via UserOwnedMixin. Continuum versioned. Failed compliance simulations are stored for audit but return HTTP 422.
 - **Encryption (Step 3b):** `email` on users, `account_number_last4` on accounts. Verified by 2 integration tests in `tests/integration/test_phase3b_encryption.py`.
 
-### Not yet built (Phase 3+)
-- **paths** — Credit building paths with step sequences (Phase 3)
-- **path_steps** — Individual steps with dependencies, completion status, verification type (Phase 3)
+### Built (Step 3c)
+- **credit_paths** — AI-generated credit improvement paths. UUID PK. Columns: `id`, `user_id`, `goal_type` (mortgage_readiness, general_improvement, card_approval), `strategy` (recommended, faster, risky), `title`, `description`, `estimated_timeline_days`, `estimated_score_impact_low/high`, `tradeoffs`, `status` (active, completed, abandoned), `financial_constraints` (JSONB), `compliance_status`, `ai_model_used`, `ai_cost_estimate`, `generation_group_id`, timestamps. RLS via UserOwnedMixin. Continuum versioned. Three paths generated per request, linked by generation_group_id.
+- **path_steps** — Individual steps within credit paths. UUID PK. Columns: `id`, `user_id`, `path_id` (FK → credit_paths.id), `step_order`, `title`, `description`, `action_type`, `action_params` (JSONB), `estimated_duration_days`, `estimated_score_impact_low/high`, `depends_on` (JSONB list of step IDs — DAG), `status` (pending, in_progress, completed, skipped, failed), `verification_type` (self_reported, score_check, account_update, document_upload), `verification_notes`, `completed_at`, `compliance_status`, timestamps. RLS via UserOwnedMixin. Continuum versioned. Step dependencies validated via Kahn's algorithm (cycle detection).
+
+### Not yet built (Phase 4+)
 - **products** — Credit card/loan catalog with per-product approval criteria (Phase 4)
 - **notifications** — Multi-channel delivery tracking (Phase 4)
 - **regulatory_changes** — Monitored regulatory updates with impact classification (Phase 4)
