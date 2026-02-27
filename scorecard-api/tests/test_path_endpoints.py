@@ -105,8 +105,8 @@ def _seed_user_and_score(client, user_id=USER_ID):
     """Create a user profile and score so path generation can proceed."""
     headers = auth_headers_for(user_id)
     # Create user
-    client.put(
-        "/api/v1/users/me",
+    client.post(
+        "/api/v1/users/profile",
         json={"available_cash": 5000, "monthly_income": 4000},
         headers=headers,
     )
@@ -203,8 +203,8 @@ class TestGeneratePaths:
         user_id = "user_no_scores_path"
         headers = auth_headers_for(user_id)
         # Create user but no scores
-        client.put(
-            "/api/v1/users/me",
+        client.post(
+            "/api/v1/users/profile",
             json={"available_cash": 5000, "monthly_income": 4000},
             headers=headers,
         )

@@ -3,7 +3,8 @@
  * Each state has a defined visual treatment: dot color, label, description.
  */
 
-export type DotVariant = "filled" | "progress" | "empty";
+import type { DotVariant } from "@/components/shared/timeline/types";
+export type { DotVariant } from "@/components/shared/timeline/types";
 
 export interface StateDisplay {
   label: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import type { DotVariant } from "@/lib/dispute-states";
+import type { DotVariant } from "./types";
 
 interface TimelineDotProps {
   variant: DotVariant;
@@ -20,6 +20,7 @@ export function TimelineDot({ variant, colorClass, pulsing }: TimelineDotProps) 
     return (
       <div
         className={`h-3.5 w-3.5 rounded-full ${colorClass} shrink-0`}
+        role="listitem"
         aria-hidden="true"
       />
     );
@@ -27,7 +28,7 @@ export function TimelineDot({ variant, colorClass, pulsing }: TimelineDotProps) 
 
   if (variant === "progress") {
     return (
-      <div className="relative h-3.5 w-3.5 shrink-0" aria-hidden="true">
+      <div className="relative h-3.5 w-3.5 shrink-0" role="listitem" aria-hidden="true">
         <div
           className={`absolute inset-0 rounded-full border-2 ${colorClass.replace("bg-", "border-")}`}
         />
@@ -42,6 +43,7 @@ export function TimelineDot({ variant, colorClass, pulsing }: TimelineDotProps) 
   return (
     <div
       className="h-3.5 w-3.5 rounded-full border-2 border-gray-300 shrink-0"
+      role="listitem"
       aria-hidden="true"
     />
   );

@@ -4,7 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useDisputeList } from "@/hooks/use-disputes";
 import { getStateDisplay, formatBureau } from "@/lib/dispute-states";
-import { TimelineDot } from "@/components/ui/timeline-dot";
+import { TimelineDot } from "@/components/shared/timeline";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import { EmptyState } from "@/components/ui/empty-state";

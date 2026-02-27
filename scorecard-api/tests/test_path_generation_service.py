@@ -93,8 +93,8 @@ def _mock_ai_result(paths):
 
 def _seed_user_and_score(client, user_id=USER_ID):
     headers = auth_headers_for(user_id)
-    client.put(
-        "/api/v1/users/me",
+    client.post(
+        "/api/v1/users/profile",
         json={"available_cash": 5000, "monthly_income": 4000},
         headers=headers,
     )
@@ -177,8 +177,8 @@ class TestPathGenerationService:
         """Should raise PathGenerationError if user has no scores."""
         user_id = "user_pathgen_noscores"
         headers = auth_headers_for(user_id)
-        client.put(
-            "/api/v1/users/me",
+        client.post(
+            "/api/v1/users/profile",
             json={"available_cash": 5000, "monthly_income": 4000},
             headers=headers,
         )

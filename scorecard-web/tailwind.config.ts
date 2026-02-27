@@ -27,8 +27,8 @@ const config: Config = {
         card: "22px",
       },
       fontFamily: {
-        display: ["Playfair Display", "serif"],
-        body: ["Inter", "sans-serif"],
+        display: ["var(--font-playfair)", "serif"],
+        body: ["var(--font-inter)", "sans-serif"],
       },
       keyframes: {
         pulse: {

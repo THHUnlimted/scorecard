@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
+> Last updated: 2026-02-27 (Step 3f-patch — test framework, stabilization fixes)
 
 ---
 
@@ -81,8 +81,104 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - **State display mapping:** All 17 dispute states mapped to UI labels, descriptions, dot variants, and terminal flags in `src/lib/dispute-states.ts`
 
 ### What was NOT implemented (deferred)
-- **Font loading:** Playfair Display and Inter are declared in Tailwind config but not loaded via `next/font/google`. Browsers fall back to Geist fonts (from Next.js scaffold) then system fonts. **Action needed:** Add `next/font/google` imports for Inter (300–700) and Playfair Display (400/700/800/900) in the root layout.
+- ~~**Font loading:**~~ ✅ Resolved in Step 3f-infra. Inter (300–700) and Playfair Display (400/700/800/900) loaded via `next/font/google` with CSS variables (`--font-inter`, `--font-playfair`). Tailwind `fontFamily` updated to use CSS variables. Geist local fonts removed.
 - **HTML prototype componentization:** The full component library (vortex cards, glassmorphism tabbar, bureau score strips, offer cards, factor gauges, approval badges) was not extracted from the HTML prototype. Phase 2 built dispute-specific components only. Phase 1 Step 2 (componentization) was skipped.
 - **Score Builder Carousel:** Phase 3/4 scope
 - **Vortex card animations, iridescent tabbar glow:** Not yet ported from HTML prototype
 - **Full WCAG 2.1 AA audit:** ARIA labels on interactive elements and `role` attributes on status/alert components are present. Full audit deferred.
+
+---
+
+## Implementation Notes (Step 3f-infra)
+
+### Fonts
+- **Inter** loaded via `next/font/google` with weights 300–700, CSS variable `--font-inter`
+- **Playfair Display** loaded via `next/font/google` with weights 400/700/800/900, CSS variable `--font-playfair`
+- Tailwind `fontFamily.display` and `fontFamily.body` reference CSS variables for proper font loading
+- Geist local fonts (`GeistVF.woff`, `GeistMonoVF.woff`) removed
+
+### Shared Timeline
+- `src/components/shared/timeline/` — reusable timeline primitives extracted from dispute-specific code
+- Components: `TimelineDot`, `TimelineConnector`, `TimelineItem`, `TimelineContainer`
+- Types: `DotVariant`, `TimelineItemData`
+- `dispute-timeline.tsx` refactored to use shared components (no visual changes)
+- `src/components/ui/timeline-dot.tsx` preserved as re-export for backward compatibility
+
+### React Query Hooks
+- 6 new hook files: `use-users.ts`, `use-accounts.ts`, `use-scores.ts`, `use-simulation.ts`, `use-paths.ts`, `use-recalculations.ts`
+- Key factories follow established pattern from `use-disputes.ts`
+- All mutations use toast.success/toast.error pattern with ApiError-aware messaging
+
+### Zustand Stores
+- `use-path-store.ts` — tracks `activePathId` for path detail navigation
+- `use-simulation-store.ts` — tracks simulation form state (`selectedAction`, `selectedAccounts`)
+
+### API Client
+- 23 new TypeScript interfaces matching backend Pydantic schemas
+- 6 new API namespaces: `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`
+- All endpoints use existing `request<T>()` helper with automatic auth headers
+
+---
+
+## Implementation Notes (Step 3f-pages)
+
+### Credit Builder Components (`src/components/credit-builder/`)
+- **progress-bar.tsx** — Horizontal progress bar with percent label, used on path detail
+- **recalculation-banner.tsx** — Dismissible amber banner showing path update diffs, localStorage persistence
+- **step-card.tsx** — Individual step card for timeline, shows action type/duration/impact, "next available" ring highlight
+- **step-actions.tsx** — Action buttons per step status (Start, Complete, Report Issue, etc.)
+- **step-verification.tsx** — Verification type display with auto-verification note
+- **step-contingencies.tsx** — Failed step contingency options with Apply buttons
+- **score-range-bar.tsx** — Per-model horizontal range bar (current score, estimated range, change indicator)
+- **simulation-disclaimer.tsx** — CROA-compliant disclaimer: min 14px, non-collapsible, high contrast amber background
+- **action-params-form.tsx** — Dynamic form fields per simulation action type
+
+### Score Builder Components (`src/components/score-builder/`)
+- **hero-card.tsx** — Vortex background gradient hero with approval badge and "View Offer" CTA
+- **score-goal.tsx** — Current→target score strip with gradient progress bar
+- **factor-carousel.tsx** — Horizontal scroll carousel with snap, dot navigation (pill-style active)
+- **factor-card.tsx** — Individual factor with status badge, gauge, percentile bar
+- **factor-gauge.tsx** — Horizontal track (red→yellow→green gradient), pin indicator, dashed approval zone
+- **percentile-bar.tsx** — 10-block percentile indicator with descriptive text
+- **tip-card.tsx** — Amber gradient tip card (last in carousel)
+- **approval-badge.tsx** — Outstanding/VeryGood/Good/Fair badge with color coding
+
+### Helpers
+- **`src/lib/path-helpers.ts`** — Strategy display (label, color, icon), step status display (dot variant, color), action type labels, verification labels
+- **`src/lib/score-builder-data.ts`** — Static mock data for 2 products (Capital One Venture, Chase Sapphire Preferred) with factors, thresholds, percentiles
+
+### Pages Built
+- **Path Selection** (`/credit-builder/paths`) — 3 strategy cards, activate button, Zustand-managed active path
+- **Path Detail** (`/credit-builder/paths/[pathId]`) — Progress bar, recalculation banner, step timeline with shared TimelineContainer/TimelineItem
+- **Step Detail** (`/credit-builder/paths/[pathId]/steps/[stepId]`) — Instructions, dependencies, action buttons, verification, contingencies
+- **Simulation** (`/credit-builder/simulate`) — Action selector, account selector, range bars, disclaimer, history
+- **Score Builder** (`/cards/score-builder/[productId]`) — Hero card, score goal strip, factor carousel
+
+### Navigation
+- Credit Builder layout (`src/app/(protected)/credit-builder/layout.tsx`) with Paths/Simulate nav
+- Path Selection → Path Detail → Step Detail with back links
+- All inter-page navigation uses Next.js `<Link>` and `useRouter`
+
+### Patterns
+- `ui/timeline-dot.tsx` re-export stub deleted; disputes page imports from `@/components/shared/timeline` directly
+- All pages follow existing pattern: loading spinner, error display with retry, empty state
+- Dynamic `[params]` use `use(params)` hook per Next.js 14 convention
+
+---
+
+## Implementation Notes (Step 3f-patch)
+
+### Frontend Test Framework
+- **Vitest** + **@testing-library/react** + **jsdom** for component testing
+- Config: `vitest.config.ts` with `@vitejs/plugin-react` for JSX transform, `@` path alias
+- Setup: `src/test/setup.tsx` — jest-dom matchers, next/navigation mock, next/link mock
+- Utils: `src/test/test-utils.tsx` — `renderWithProviders()` with QueryClientProvider
+- Scripts: `pnpm test` (watch), `pnpm test:run` (CI)
+- **69 tests** across 19 files: 9 credit-builder, 8 score-builder, 2 store tests
+
+### Stabilization Fixes
+- **Contingency callback**: `StepActions.onFailed` now receives `ContingencyOption[]` directly from mutation response (no closure read)
+- **Zustand persist**: `usePathStore` wrapped with `persist` middleware, key `scorecard-active-path`
+- **Score Builder disclaimer**: `SimulationDisclaimer` added at top of Score Builder page for sample data warning
+- **Phantom endpoints**: 6 `client.put("/api/v1/users/me", ...)` calls in backend tests fixed to `client.post("/api/v1/users/profile", ...)`
+- **localStorage TODO**: Phase 4 cleanup note added to `recalculation-banner.tsx`

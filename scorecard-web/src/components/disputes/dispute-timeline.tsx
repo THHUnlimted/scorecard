@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { TransitionRecord } from "@/lib/api-client";
 import { getStateDisplay } from "@/lib/dispute-states";
-import { TimelineDot } from "@/components/ui/timeline-dot";
+import { formatDate } from "@/lib/format";
+import { TimelineDot, TimelineConnector, TimelineContainer } from "@/components/shared/timeline";
 
 interface DisputeTimelineProps {
   transitions: TransitionRecord[];
@@ -64,7 +65,7 @@ export function DisputeTimeline({ transitions, currentState }: DisputeTimelinePr
           No transitions recorded yet
         </p>
       ) : (
-        <ol className="relative ml-1.5" aria-label="Dispute transition history">
+        <TimelineContainer aria-label="Dispute transition history">
           {transitions.map((transition, index) => {
             const isLast = index === transitions.length - 1;
             const toDisplay = getStateDisplay(transition.to_state);
@@ -73,9 +74,7 @@ export function DisputeTimeline({ transitions, currentState }: DisputeTimelinePr
             return (
               <li key={transition.id} className="relative pb-6 last:pb-0">
                 {/* Vertical connector line */}
-                {!isLast && (
-                  <div className="absolute left-[6px] top-5 bottom-0 w-0.5 bg-gray-200" />
-                )}
+                {!isLast && <TimelineConnector />}
 
                 <button
                   className="flex w-full items-start gap-3 text-left"
@@ -143,23 +142,8 @@ export function DisputeTimeline({ transitions, currentState }: DisputeTimelinePr
               </li>
             );
           })}
-        </ol>
+        </TimelineContainer>
       )}
     </div>
   );
-}
-
-function formatDate(isoString: string): string {
-  try {
-    const date = new Date(isoString);
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return isoString;
-  }
 }

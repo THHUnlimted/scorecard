@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-02-27 (Step 3e complete — path recalculation triggers, diff-based update pipeline)
+> Last updated: 2026-02-27 (Step 3f-patch complete — stabilization, Vitest framework, 69 frontend tests)
 
 ---
 
@@ -59,7 +59,7 @@
 - Gap recommendation cards: prefill and dismiss actions, priority display
 - FCRA 30-day countdown with color-coded urgency
 - Loading, error, and empty states on every data-fetching page
-- Design tokens configured in Tailwind (fonts not loaded — deferred to componentization)
+- Design tokens configured in Tailwind (fonts loaded in Step 3f-infra via `next/font/google`)
 
 ### Phase 2 critical items for Phase 3
 
@@ -71,7 +71,7 @@
 
 - 6 SQLite test workarounds documented in tests/SQLITE_DEBT.md
 - Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
-- Fonts (Playfair Display, Inter) referenced in Tailwind config but not loaded — deferred to componentization step
+- ~~Fonts (Playfair Display, Inter)~~ ✅ Loaded via `next/font/google` in Step 3f-infra
 - No pagination on disputes list endpoint
 - No rate limiting on any endpoint
 - Clerk test keys rotated ✅. Redis credentials still pending rotation before deployment.
@@ -101,8 +101,9 @@
 | 3-patch | Stabilization (3a/3b/3c debt) | ✅ Folded into 3d pre-fixes |
 | 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ PR #5 merged |
 | 3e | Path recalculation + triggers | ✅ PR #6 merged |
-| 3f | Web integration (paths, simulation, Score Builder) |
-| 3f-patch | Frontend + integration stabilization |
+| 3f-infra | Frontend infrastructure (fonts, API client, hooks, stores) | ✅ PR pending |
+| 3f-pages | Web integration pages (paths, simulation, Score Builder) | ✅ PR pending |
+| 3f-patch | Frontend + integration stabilization | ✅ |
 | 3g | Test hardening + guiding file updates + v0.3.0 tag |
 
 Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
@@ -170,7 +171,8 @@ Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ 3-patch — Stabilization (folded into 3d pre-fixes)
   ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
   ✅ Step 3e — Path recalculation + triggers (607 tests, migration 0009)
-  ⬜ Step 3f — Web integration
-  ⬜ 3f-patch — Stabilization
+  ✅ Step 3f-infra — Frontend infrastructure (fonts, API client, hooks, stores)
+  ✅ Step 3f-pages — Web integration pages (5 pages, 17 components, path-helpers, score-builder-data)
+  ✅ 3f-patch — Stabilization (69 frontend tests, phantom endpoint fix, Zustand persist, disclaimer)
   ⬜ Step 3g — Test hardening + v0.3.0 tag
 ```
