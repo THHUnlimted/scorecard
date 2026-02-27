@@ -43,6 +43,45 @@ def _score_to_response(s: Score) -> ScoreResponse:
     )
 
 
+def _check_score_change_trigger(new_score: Score, user_id: str, db: Session) -> None:
+    """Check if the new score triggers a path recalculation."""
+    try:
+        from app.services.recalculation import detect_score_change, get_user_active_path
+        from app.tasks.path_recalculation import recalculate_path_task
+
+        # Find previous score for same bureau/model (excluding the new one)
+        prev_score = (
+            db.query(Score)
+            .filter(
+                Score.user_id == user_id,
+                Score.bureau == new_score.bureau,
+                Score.scoring_model == new_score.scoring_model,
+                Score.id != new_score.id,
+            )
+            .order_by(Score.created_at.desc())
+            .first()
+        )
+        if not prev_score:
+            return
+
+        # Check if user has an active path
+        active_path = get_user_active_path(user_id, db)
+        if not active_path:
+            return
+
+        triggered, trigger_data = detect_score_change(
+            prev_score.score_value, new_score.score_value
+        )
+        if triggered:
+            recalculate_path_task.delay(
+                user_id=user_id,
+                trigger_type="score_change",
+                trigger_data=trigger_data,
+            )
+    except Exception:
+        logger.exception("Error checking score change trigger")
+
+
 @router.post("", response_model=ScoreResponse, status_code=201)
 def record_score(
     body: ScoreCreate,
@@ -88,6 +127,9 @@ def record_score(
     db.add(score)
     db.commit()
     db.refresh(score)
+
+    # Check for score change trigger
+    _check_score_change_trigger(score, user_id, db)
 
     return _score_to_response(score)
 

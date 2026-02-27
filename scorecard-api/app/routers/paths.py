@@ -2,6 +2,9 @@
 
 POST /generate — generate 3 paths from profile + goal + constraints
 GET / — list user's paths
+GET /recalculations — list recalculation records
+GET /recalculations/{id} — get recalculation detail
+POST /recalculate — trigger manual recalculation
 GET /{path_id} — get path with all steps
 GET /{path_id}/steps — list steps for a path
 PATCH /{path_id}/steps/{step_id} — update step status (legacy)
@@ -20,17 +23,17 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.account import Account
-from app.models.base import generate_uuid
 from app.models.path import (
     CreditPath,
     GoalType,
+    PathRecalculation,
     PathStatus,
     PathStep,
+    RecalculationStatus,
     StepStatus,
+    TriggerType,
 )
-from app.models.score import ComplianceStatus, Score
-from app.models.user import User
+from app.models.base import generate_uuid
 from app.models.audit import ActorType
 from app.schemas.paths import (
     ContingencyOption,
@@ -47,14 +50,16 @@ from app.schemas.paths import (
     StepResponse,
     StepStatusUpdate,
 )
-from app.services.ai.claude_credit import AIGenerationResult, ClaudeCreditService
-from app.services.compliance.base import ContentType
-from app.services.compliance.validator import CROAComplianceValidator
-from app.services.path_service import (
-    validate_financial_constraints,
-    validate_step_dependencies,
-    validate_step_order,
+from app.schemas.recalculations import (
+    ManualRecalculateResponse,
+    RecalculationListResponse,
+    RecalculationResponse,
 )
+from app.services.path_generation import (
+    PathGenerationError,
+    generate_paths_for_user,
+)
+from app.services.recalculation import check_recalculation_cap, get_user_active_path
 from app.services.step_workflow import StepWorkflowError, StepWorkflowService
 from app.utils import enum_val
 
@@ -164,182 +169,32 @@ def generate_paths(
             },
         )
 
-    # Fetch user profile, accounts, scores
-    user = db.query(User).filter(User.user_id == user_id).first()
-    accounts = db.query(Account).filter(Account.user_id == user_id).all()
-    scores = (
-        db.query(Score)
-        .filter(Score.user_id == user_id)
-        .order_by(Score.created_at.desc())
-        .all()
-    )
-
-    if not scores:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "NO_SCORES",
-                "message": "At least one score is required to generate paths. Record scores first via POST /api/v1/scores.",
-            },
-        )
-
-    # Build credit profile for AI
-    credit_profile = {
-        "scores": [
-            {
-                "bureau": s.bureau,
-                "scoring_model": enum_val(s.scoring_model),
-                "score_value": s.score_value,
-            }
-            for s in scores
-        ],
-        "accounts": [
-            {
-                "id": a.id,
-                "creditor_name": a.creditor_name,
-                "account_type": enum_val(a.account_type),
-                "current_balance": a.current_balance or 0.0,
-                "credit_limit": a.credit_limit or 0.0,
-                "monthly_payment": a.monthly_payment or 0.0,
-                "payment_status": enum_val(a.payment_status) if a.payment_status else "current",
-            }
-            for a in accounts
-        ],
-        "available_cash": user.available_cash or 0.0 if user else 0.0,
-        "monthly_income": user.monthly_income or 0.0 if user else 0.0,
-    }
-
     financial_constraints = body.financial_constraints.model_dump()
 
-    # Call Claude
-    ai_result: AIGenerationResult | None = None
     try:
-        claude_service = ClaudeCreditService()
-        ai_result = claude_service.calculate_paths(
-            credit_profile=credit_profile,
+        result = generate_paths_for_user(
+            user_id=user_id,
             goal_type=body.goal_type,
             financial_constraints=financial_constraints,
+            db=db,
         )
-    except Exception as e:
-        logger.warning("Claude path generation failed (graceful degradation): %s", e)
-
-    if ai_result is None:
+    except PathGenerationError as exc:
+        status_map = {
+            "NO_SCORES": 422,
+            "AI_UNAVAILABLE": 503,
+        }
         raise HTTPException(
-            status_code=503,
+            status_code=status_map.get(exc.error_code, 500),
             detail={
-                "error_code": "AI_UNAVAILABLE",
-                "message": "AI path generation is temporarily unavailable. Please try again later.",
+                "error_code": exc.error_code,
+                "message": exc.message,
             },
         )
 
-    raw_paths = ai_result.data
-    per_path_cost = (ai_result.cost_estimate / len(raw_paths)) if ai_result.cost_estimate else None
-    generation_group_id = generate_uuid()
-    validator = CROAComplianceValidator()
-    created_paths = []
-
-    for raw_path in raw_paths:
-        # Validate compliance on path text fields
-        path_text = f"{raw_path['title']} {raw_path['description']} {raw_path.get('tradeoffs', '')}"
-        path_compliance = validator.validate_text(path_text, ContentType.PATH_RECOMMENDATION)
-        path_compliance_status = (
-            ComplianceStatus.COMPLIANCE_PASSED.value
-            if path_compliance.passed
-            else ComplianceStatus.COMPLIANCE_FAILED.value
-        )
-
-        if not path_compliance.passed:
-            logger.warning("Path compliance failed: %s", path_compliance.violations)
-
-        # Validate steps
-        raw_steps = raw_path.get("steps", [])
-
-        # Validate step order
-        step_order_valid, step_order_err = validate_step_order(raw_steps)
-        if not step_order_valid:
-            logger.warning("Step order validation failed: %s", step_order_err)
-
-        # Validate DAG
-        dag_valid, dag_err = validate_step_dependencies(raw_steps)
-        if not dag_valid:
-            logger.warning("Step dependency validation failed: %s", dag_err)
-
-        # Validate financial constraints
-        fin_valid, fin_err = validate_financial_constraints(raw_steps, financial_constraints)
-        if not fin_valid:
-            logger.warning("Financial constraint validation failed: %s", fin_err)
-
-        # Persist path
-        credit_path = CreditPath(
-            user_id=user_id,
-            goal_type=body.goal_type,
-            strategy=raw_path["strategy"],
-            title=raw_path["title"],
-            description=raw_path["description"],
-            estimated_timeline_days=raw_path["estimated_timeline_days"],
-            estimated_score_impact_low=raw_path["estimated_score_impact_low"],
-            estimated_score_impact_high=raw_path["estimated_score_impact_high"],
-            tradeoffs=raw_path.get("tradeoffs"),
-            status=PathStatus.ACTIVE.value,
-            financial_constraints=financial_constraints,
-            compliance_status=path_compliance_status,
-            ai_model_used=claude_service._model,
-            ai_cost_estimate=per_path_cost,
-            generation_group_id=generation_group_id,
-        )
-        db.add(credit_path)
-        db.flush()  # Get the path ID for step FK
-
-        # Create step ID mapping (step_order -> step_id) for depends_on translation
-        step_id_map: dict[int, str] = {}
-
-        for raw_step in raw_steps:
-            step_id = generate_uuid()
-            step_id_map[raw_step["step_order"]] = step_id
-
-        for raw_step in raw_steps:
-            # Translate depends_on_step_orders to step IDs
-            depends_on_orders = raw_step.get("depends_on_step_orders") or []
-            depends_on_ids = [step_id_map[o] for o in depends_on_orders if o in step_id_map]
-
-            # Validate step text compliance
-            step_text = f"{raw_step['title']} {raw_step['description']}"
-            step_compliance = validator.validate_text(step_text, ContentType.PATH_RECOMMENDATION)
-            step_compliance_status = (
-                ComplianceStatus.COMPLIANCE_PASSED.value
-                if step_compliance.passed
-                else ComplianceStatus.COMPLIANCE_FAILED.value
-            )
-
-            step = PathStep(
-                id=step_id_map[raw_step["step_order"]],
-                user_id=user_id,
-                path_id=credit_path.id,
-                step_order=raw_step["step_order"],
-                title=raw_step["title"],
-                description=raw_step["description"],
-                action_type=raw_step["action_type"],
-                action_params=raw_step.get("action_params"),
-                estimated_duration_days=raw_step["estimated_duration_days"],
-                estimated_score_impact_low=raw_step["estimated_score_impact_low"],
-                estimated_score_impact_high=raw_step["estimated_score_impact_high"],
-                depends_on=depends_on_ids if depends_on_ids else None,
-                status=StepStatus.LOCKED.value if depends_on_ids else StepStatus.AVAILABLE.value,
-                verification_type=raw_step.get("verification_type"),
-                compliance_status=step_compliance_status,
-            )
-            db.add(step)
-
-        created_paths.append(credit_path)
-
-    db.commit()
-    for p in created_paths:
-        db.refresh(p)
-
     return PathGenerateResponse(
-        paths=[_path_to_response(p) for p in created_paths],
-        generation_group_id=generation_group_id,
-        total=len(created_paths),
+        paths=[_path_to_response(p) for p in result.paths],
+        generation_group_id=result.generation_group_id,
+        total=len(result.paths),
     )
 
 
@@ -365,6 +220,134 @@ def list_paths(
     return PathListResponse(
         paths=[_path_to_response(p) for p in paths],
         total=len(paths),
+    )
+
+
+# ------------------------------------------------------------------
+# Recalculation endpoints — MUST be before /{path_id} to avoid
+# "recalculations" matching as a path_id
+# ------------------------------------------------------------------
+
+
+def _recalculation_to_response(r: PathRecalculation) -> RecalculationResponse:
+    return RecalculationResponse(
+        id=r.id,
+        user_id=r.user_id,
+        trigger_type=enum_val(r.trigger_type),
+        trigger_data=r.trigger_data,
+        old_path_id=r.old_path_id,
+        new_path_id=r.new_path_id,
+        diff_summary=r.diff_summary,
+        status=enum_val(r.status),
+        error_message=r.error_message,
+        created_at=r.created_at,
+    )
+
+
+@router.get("/recalculations", response_model=RecalculationListResponse)
+def list_recalculations(
+    request: Request,
+    trigger_type: str | None = None,
+    status: str | None = None,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+) -> RecalculationListResponse:
+    """List recalculation records for the authenticated user."""
+    query = db.query(PathRecalculation).filter(
+        PathRecalculation.user_id == user_id
+    )
+
+    if trigger_type:
+        query = query.filter(PathRecalculation.trigger_type == trigger_type)
+    if status:
+        query = query.filter(PathRecalculation.status == status)
+
+    recalculations = query.order_by(PathRecalculation.created_at.desc()).all()
+
+    return RecalculationListResponse(
+        recalculations=[_recalculation_to_response(r) for r in recalculations],
+        total=len(recalculations),
+    )
+
+
+@router.get("/recalculations/{recalculation_id}", response_model=RecalculationResponse)
+def get_recalculation(
+    recalculation_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+) -> RecalculationResponse:
+    """Get a recalculation record by ID."""
+    recalc = (
+        db.query(PathRecalculation)
+        .filter(
+            PathRecalculation.id == recalculation_id,
+            PathRecalculation.user_id == user_id,
+        )
+        .first()
+    )
+    if not recalc:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "error_code": "RECALCULATION_NOT_FOUND",
+                "message": f"Recalculation {recalculation_id} not found",
+            },
+        )
+    return _recalculation_to_response(recalc)
+
+
+@router.post("/recalculate", response_model=ManualRecalculateResponse, status_code=202)
+def manual_recalculate(
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+) -> ManualRecalculateResponse:
+    """Manually trigger a path recalculation."""
+    from app.tasks.path_recalculation import recalculate_path_task
+
+    # Validate active path exists
+    active_path = get_user_active_path(user_id, db)
+    if not active_path:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "NO_ACTIVE_PATH",
+                "message": "No active path found. Generate a path first.",
+            },
+        )
+
+    # Check 24hr cap
+    if check_recalculation_cap(user_id, db):
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error_code": "RECALCULATION_CAP_EXCEEDED",
+                "message": "Recalculation is limited to once per 24 hours.",
+            },
+        )
+
+    # Create the record synchronously
+    recalc = PathRecalculation(
+        id=generate_uuid(),
+        user_id=user_id,
+        trigger_type=TriggerType.MANUAL.value,
+        status=RecalculationStatus.PENDING.value,
+    )
+    db.add(recalc)
+    db.commit()
+
+    # Dispatch Celery task
+    recalculate_path_task.delay(
+        user_id=user_id,
+        trigger_type="manual",
+        recalculation_id=recalc.id,
+    )
+
+    return ManualRecalculateResponse(
+        recalculation_id=recalc.id,
+        status="pending",
+        message="Recalculation has been queued.",
     )
 
 

@@ -121,7 +121,7 @@ def _seed_and_generate(client, user_id):
         headers=headers,
     )
 
-    with patch("app.routers.paths.ClaudeCreditService") as mock_cls:
+    with patch("app.services.path_generation.ClaudeCreditService") as mock_cls:
         mock_instance = MagicMock()
         mock_instance.calculate_paths.return_value = _mock_ai_result(MOCK_CLAUDE_PATHS)
         mock_instance._model = "test-model"

@@ -28,6 +28,22 @@ class PathStatus(str, enum.Enum):
     ACTIVE = "active"
     COMPLETED = "completed"
     ABANDONED = "abandoned"
+    SUPERSEDED = "superseded"
+
+
+class TriggerType(str, enum.Enum):
+    SCORE_CHANGE = "score_change"
+    UTILIZATION_CHANGE = "utilization_change"
+    NEW_ACCOUNT = "new_account"
+    DISPUTE_RESOLVED = "dispute_resolved"
+    MANUAL = "manual"
+
+
+class RecalculationStatus(str, enum.Enum):
+    PENDING = "pending"
+    COMPLETED = "completed"
+    SKIPPED = "skipped"
+    FAILED = "failed"
 
 
 class StepStatus(str, enum.Enum):
@@ -201,4 +217,46 @@ class PathStepTransition(Base, TimestampMixin):
     actor_id: Mapped[str] = mapped_column(String(255), nullable=False)
     metadata_: Mapped[Optional[dict]] = mapped_column(
         "metadata", JSONB, nullable=True, default=dict
+    )
+
+
+class PathRecalculation(Base, TimestampMixin, UserOwnedMixin):
+    """Tracks path recalculation events triggered by credit profile changes.
+
+    Each record captures the trigger, old/new paths, diff summary, and status.
+    RLS via UserOwnedMixin.
+    """
+
+    __tablename__ = "path_recalculations"
+    __table_args__ = (
+        Index("ix_path_recalculations_user_created", "user_id", "created_at"),
+        Index("ix_path_recalculations_user_status", "user_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=generate_uuid
+    )
+    trigger_type: Mapped[str] = mapped_column(
+        Enum(TriggerType, name="trigger_type_enum", create_constraint=False),
+        nullable=False,
+    )
+    trigger_data: Mapped[Optional[dict]] = mapped_column(
+        JSONB, nullable=True
+    )
+    old_path_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("credit_paths.id"), nullable=True
+    )
+    new_path_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("credit_paths.id"), nullable=True
+    )
+    diff_summary: Mapped[Optional[dict]] = mapped_column(
+        JSONB, nullable=True
+    )
+    status: Mapped[str] = mapped_column(
+        Enum(RecalculationStatus, name="recalculation_status_enum", create_constraint=False),
+        nullable=False,
+        default=RecalculationStatus.PENDING,
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
     )

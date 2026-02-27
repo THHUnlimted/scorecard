@@ -28,7 +28,7 @@ celery_app.conf.update(
     # Retry connection on startup so worker doesn't crash if Redis is slow
     broker_connection_retry_on_startup=True,
     # Autodiscover tasks in app.tasks modules
-    include=["app.tasks.scheduled", "app.tasks.gap_detection", "app.tasks.step_verification"],
+    include=["app.tasks.scheduled", "app.tasks.gap_detection", "app.tasks.step_verification", "app.tasks.path_recalculation"],
 )
 
 # Celery Beat schedule — placeholder for Phase 2 timer tasks (Step 2d)

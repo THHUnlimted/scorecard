@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation
-> Last updated: 2026-02-27 (Step 3d — path sequencing engine, step state machine, dependency resolution)
+> Last updated: 2026-02-27 (Step 3e — path recalculation triggers, diff-based update pipeline)
 
 ---
 
@@ -241,3 +241,45 @@ Not every data change warrants recalculation. Only these trigger it:
 | Celery | ADD | Already in stack — trigger via DB signals or webhook events |
 | Prefect | KEEP (ref) | Pattern reference for idempotent, retryable computation |
 | ~~Temporal~~ | DROP | Third appearance, same verdict |
+
+### Implementation Notes (Step 3e)
+
+**Data Model** (`app/models/path.py`):
+- `TriggerType` enum: `score_change`, `utilization_change`, `new_account`, `dispute_resolved`, `manual`
+- `RecalculationStatus` enum: `pending`, `completed`, `skipped`, `failed`
+- `PathRecalculation` model: tracks trigger, old/new path IDs, diff summary, status, error message
+- `PathStatus.SUPERSEDED` added — distinguishes system-replaced paths from user-abandoned
+- `User.last_recalculation_at` — 24hr cap enforcement
+- Migration `0009`: `path_recalculations` table with RLS, indexes on `(user_id, created_at)` and `(user_id, status)`
+
+**Service Extraction** (`app/services/path_generation.py`):
+- `generate_paths_for_user()` extracted from `paths.py` router — callable from both HTTP and Celery
+- `PathGenerationResult` dataclass (paths + generation_group_id)
+- `PathGenerationError` replaces `HTTPException` — router translates to appropriate HTTP status
+- Router is now a thin wrapper: validates goal_type, calls service, catches errors
+
+**Change Detection** (`app/services/recalculation.py`):
+- `detect_score_change(old, new, threshold=10)` — absolute delta comparison
+- `detect_utilization_change(old_bal, old_lim, new_bal, new_lim, threshold_pp=5.0)` — percentage point delta
+- `compute_path_diff(old_steps, new_steps)` — identity matching by `(action_type, account_reference, target_criteria)`, same tuple as `carry_over_progress()`
+- `get_user_active_path()` — latest active path by created_at desc
+- `check_recalculation_cap()` — True if blocked (within 24h OR pending recalculation exists)
+
+**Celery Task** (`app/tasks/path_recalculation.py`):
+- `recalculate_path_task`: bind=True, max_retries=3, default_retry_delay=60
+- Flow: cap check → find active path → generate new paths → compute diff → carry over → supersede old → update timestamp
+- 4 dispute resolution hooks via `register_transition_hook()`: response_received/under_review → resolved_success/resolved_denied
+
+**Trigger Wiring** (routers):
+- `scores.py` POST /scores: after commit, find previous score for same bureau/model, detect 10pt+ change
+- `accounts.py` PUT /{id}: snapshot old balance/limit before update, detect 5pp+ utilization change after commit
+- `accounts.py` POST /: new account with active path dispatches task
+- All triggers are wrapped in try/except to avoid disrupting the primary endpoint
+
+**API Endpoints** (3 new, 42 total):
+- `GET /api/v1/paths/recalculations` — list with trigger_type/status filters
+- `GET /api/v1/paths/recalculations/{id}` — detail, 404 if not found
+- `POST /api/v1/paths/recalculate` — manual trigger, 202 Accepted, validates active path (422) and 24hr cap (429)
+- Route ordering: recalculation endpoints registered before `/{path_id}` to prevent "recalculations" matching as path_id
+
+**Test coverage:** 76 new tests (8 path generation service + 37 recalculation service + 31 endpoint/trigger/task). Total: 607 pass + 1 xfail.
