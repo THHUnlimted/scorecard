@@ -128,6 +128,8 @@ scorecard-api/
 └── pyproject.toml               # requires-python >= 3.12
 ```
 
+**Dual state machine pattern.** Dispute workflow uses `transitions` library (in-memory state). Step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails (`dispute_state_transitions` and `path_step_transitions`).
+
 ### API Endpoints (39 total — through Step 3d)
 
 | Group | Endpoint | Method | Added |

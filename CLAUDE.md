@@ -158,6 +158,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - No raw SQL in application code — use Alembic for migrations, SQLAlchemy for queries
 - Every AI-generated user-facing string must pass through the compliance language filter (see `docs/COMPLIANCE.md`)
 - Single error format on all API endpoints: `{"error_code": "...", "message": "...", "correlation_id": "..."}`
+- Dual state machine pattern: dispute workflow uses `transitions` library (in-memory state); step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails.
 
 ### Local Development Environment (Windows)
 - Canonical working directory: `C:/Users/micha/scorecard/` (the git repo)

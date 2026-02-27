@@ -99,7 +99,7 @@
 | 3b | Core user data model + score simulation engine | ✅ PR #2 merged |
 | 3c | Path data model + AI generation | ✅ Uncommitted |
 | 3-patch | Stabilization (3a/3b/3c debt) | ✅ Folded into 3d pre-fixes |
-| 3d | Path sequencing + dependency enforcement | ✅ Uncommitted |
+| 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ Committed on phase-3/step-3d |
 | 3e | Path recalculation + triggers |
 | 3f | Web integration (paths, simulation, Score Builder) |
 | 3f-patch | Frontend + integration stabilization |
