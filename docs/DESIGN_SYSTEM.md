@@ -81,8 +81,39 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - **State display mapping:** All 17 dispute states mapped to UI labels, descriptions, dot variants, and terminal flags in `src/lib/dispute-states.ts`
 
 ### What was NOT implemented (deferred)
-- **Font loading:** Playfair Display and Inter are declared in Tailwind config but not loaded via `next/font/google`. Browsers fall back to Geist fonts (from Next.js scaffold) then system fonts. **Action needed:** Add `next/font/google` imports for Inter (300–700) and Playfair Display (400/700/800/900) in the root layout.
+- ~~**Font loading:**~~ ✅ Resolved in Step 3f-infra. Inter (300–700) and Playfair Display (400/700/800/900) loaded via `next/font/google` with CSS variables (`--font-inter`, `--font-playfair`). Tailwind `fontFamily` updated to use CSS variables. Geist local fonts removed.
 - **HTML prototype componentization:** The full component library (vortex cards, glassmorphism tabbar, bureau score strips, offer cards, factor gauges, approval badges) was not extracted from the HTML prototype. Phase 2 built dispute-specific components only. Phase 1 Step 2 (componentization) was skipped.
 - **Score Builder Carousel:** Phase 3/4 scope
 - **Vortex card animations, iridescent tabbar glow:** Not yet ported from HTML prototype
 - **Full WCAG 2.1 AA audit:** ARIA labels on interactive elements and `role` attributes on status/alert components are present. Full audit deferred.
+
+---
+
+## Implementation Notes (Step 3f-infra)
+
+### Fonts
+- **Inter** loaded via `next/font/google` with weights 300–700, CSS variable `--font-inter`
+- **Playfair Display** loaded via `next/font/google` with weights 400/700/800/900, CSS variable `--font-playfair`
+- Tailwind `fontFamily.display` and `fontFamily.body` reference CSS variables for proper font loading
+- Geist local fonts (`GeistVF.woff`, `GeistMonoVF.woff`) removed
+
+### Shared Timeline
+- `src/components/shared/timeline/` — reusable timeline primitives extracted from dispute-specific code
+- Components: `TimelineDot`, `TimelineConnector`, `TimelineItem`, `TimelineContainer`
+- Types: `DotVariant`, `TimelineItemData`
+- `dispute-timeline.tsx` refactored to use shared components (no visual changes)
+- `src/components/ui/timeline-dot.tsx` preserved as re-export for backward compatibility
+
+### React Query Hooks
+- 6 new hook files: `use-users.ts`, `use-accounts.ts`, `use-scores.ts`, `use-simulation.ts`, `use-paths.ts`, `use-recalculations.ts`
+- Key factories follow established pattern from `use-disputes.ts`
+- All mutations use toast.success/toast.error pattern with ApiError-aware messaging
+
+### Zustand Stores
+- `use-path-store.ts` — tracks `activePathId` for path detail navigation
+- `use-simulation-store.ts` — tracks simulation form state (`selectedAction`, `selectedAccounts`)
+
+### API Client
+- 23 new TypeScript interfaces matching backend Pydantic schemas
+- 6 new API namespaces: `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`
+- All endpoints use existing `request<T>()` helper with automatic auth headers

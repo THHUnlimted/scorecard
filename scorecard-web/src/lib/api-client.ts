@@ -318,6 +318,291 @@ export interface DisputeListResponse {
   correlation_id: string;
 }
 
+// ─── Phase 3 type definitions ───────────────────────────────────
+
+// Users
+export interface UserProfileCreate {
+  email?: string | null;
+  display_name?: string | null;
+  available_cash?: number | null;
+  monthly_income?: number | null;
+  preferences?: Record<string, unknown> | null;
+}
+
+export interface UserProfileResponse {
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  available_cash: number | null;
+  monthly_income: number | null;
+  preferences: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// Accounts
+export interface AccountCreate {
+  creditor_name: string;
+  account_type: string;
+  account_number_last4?: string | null;
+  current_balance?: number | null;
+  credit_limit?: number | null;
+  monthly_payment?: number | null;
+  payment_status?: string | null;
+  date_opened?: string | null;
+  date_closed?: string | null;
+  last_payment_date?: string | null;
+  late_payments_30?: number;
+  late_payments_60?: number;
+  late_payments_90?: number;
+  is_authorized_user?: boolean;
+  bureau?: string | null;
+}
+
+export interface AccountUpdate {
+  creditor_name?: string | null;
+  account_type?: string | null;
+  account_number_last4?: string | null;
+  current_balance?: number | null;
+  credit_limit?: number | null;
+  monthly_payment?: number | null;
+  payment_status?: string | null;
+  date_opened?: string | null;
+  date_closed?: string | null;
+  last_payment_date?: string | null;
+  late_payments_30?: number | null;
+  late_payments_60?: number | null;
+  late_payments_90?: number | null;
+  is_authorized_user?: boolean | null;
+  bureau?: string | null;
+}
+
+export interface AccountResponse {
+  id: string;
+  user_id: string;
+  creditor_name: string;
+  account_type: string;
+  account_number_last4: string | null;
+  current_balance: number | null;
+  credit_limit: number | null;
+  monthly_payment: number | null;
+  payment_status: string | null;
+  date_opened: string | null;
+  date_closed: string | null;
+  last_payment_date: string | null;
+  late_payments_30: number;
+  late_payments_60: number;
+  late_payments_90: number;
+  is_authorized_user: boolean;
+  bureau: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountListResponse {
+  accounts: AccountResponse[];
+  total: number;
+}
+
+// Scores
+export interface ScoreCreate {
+  bureau: string;
+  scoring_model: string;
+  score_value: number;
+  source: string;
+  score_date?: string | null;
+}
+
+export interface ScoreResponse {
+  id: string;
+  user_id: string;
+  bureau: string;
+  scoring_model: string;
+  score_value: number;
+  source: string;
+  score_date: string | null;
+  created_at: string;
+}
+
+export interface ScoreListResponse {
+  scores: ScoreResponse[];
+  total: number;
+}
+
+export interface LatestScoreResponse {
+  scores: ScoreResponse[];
+  total: number;
+}
+
+// Simulation
+export interface SimulationRequest {
+  action_type: string;
+  action_params: Record<string, unknown>;
+}
+
+export interface ScoreRange {
+  scoring_model: string;
+  current_score: number;
+  estimated_low: number;
+  estimated_high: number;
+  change_low: number;
+  change_high: number;
+}
+
+export interface SimulationResult {
+  simulation_id: string;
+  action_type: string;
+  action_params: Record<string, unknown>;
+  score_ranges: ScoreRange[];
+  explanation_text: string | null;
+  disclaimer_text: string;
+  compliance_status: string;
+  confidence_level: string;
+  factors: string[];
+  created_at: string;
+}
+
+export interface SimulationHistoryResponse {
+  simulations: SimulationResult[];
+  total: number;
+}
+
+// Paths
+export interface FinancialConstraints {
+  available_cash: number;
+  monthly_income: number;
+  max_monthly_payment: number;
+  willing_to_open_new_accounts?: boolean;
+  willing_to_take_on_debt?: boolean;
+}
+
+export interface PathGenerateRequest {
+  goal_type: string;
+  financial_constraints: FinancialConstraints;
+}
+
+export interface StepResponse {
+  id: string;
+  path_id: string;
+  step_order: number;
+  title: string;
+  description: string;
+  action_type: string;
+  action_params: Record<string, unknown> | null;
+  estimated_duration_days: number;
+  estimated_score_impact_low: number;
+  estimated_score_impact_high: number;
+  depends_on: string[] | null;
+  status: string;
+  verification_type: string | null;
+  verification_notes: string | null;
+  completed_at: string | null;
+  compliance_status: string;
+  created_at: string;
+}
+
+export interface StepStatusUpdate {
+  status: string;
+  verification_notes?: string | null;
+}
+
+export interface PathResponse {
+  id: string;
+  user_id: string;
+  goal_type: string;
+  strategy: string;
+  title: string;
+  description: string;
+  estimated_timeline_days: number;
+  estimated_score_impact_low: number;
+  estimated_score_impact_high: number;
+  tradeoffs: string | null;
+  status: string;
+  financial_constraints: Record<string, unknown> | null;
+  compliance_status: string;
+  ai_model_used: string | null;
+  ai_cost_estimate: number | null;
+  generation_group_id: string;
+  steps: StepResponse[];
+  created_at: string;
+}
+
+export interface PathListResponse {
+  paths: PathResponse[];
+  total: number;
+}
+
+export interface PathGenerateResponse {
+  paths: PathResponse[];
+  generation_group_id: string;
+  total: number;
+}
+
+export interface StepListResponse {
+  steps: StepResponse[];
+  total: number;
+}
+
+export interface StepCompleteRequest {
+  verification_notes?: string | null;
+}
+
+export interface StepFailRequest {
+  reason?: string | null;
+}
+
+export interface ContingencyOption {
+  id: string;
+  title: string;
+  description: string | null;
+}
+
+export interface StepFailResponse {
+  step: StepResponse;
+  contingencies: ContingencyOption[] | null;
+}
+
+export interface ContingencyRequest {
+  contingency_id: string;
+}
+
+export interface PathProgressResponse {
+  total_steps: number;
+  completed: number;
+  in_progress: number;
+  failed: number;
+  skipped: number;
+  locked: number;
+  available: number;
+  pending: number;
+  percent_complete: number;
+}
+
+// Recalculations
+export interface RecalculationResponse {
+  id: string;
+  user_id: string;
+  trigger_type: string;
+  trigger_data: Record<string, unknown> | null;
+  old_path_id: string | null;
+  new_path_id: string | null;
+  diff_summary: Record<string, unknown> | null;
+  status: string;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface RecalculationListResponse {
+  recalculations: RecalculationResponse[];
+  total: number;
+}
+
+export interface ManualRecalculateResponse {
+  recalculation_id: string;
+  status: string;
+  message: string;
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -427,6 +712,131 @@ export const api = {
     dismiss: (gapId: string) =>
       request<GapRecommendation>(`/api/v1/gaps/${gapId}/dismiss`, {
         method: "PATCH",
+      }),
+  },
+
+  // ── Users ──
+  users: {
+    createProfile: (data: UserProfileCreate) =>
+      request<UserProfileResponse>("/api/v1/users/profile", {
+        method: "POST",
+        body: data,
+      }),
+
+    getProfile: () =>
+      request<UserProfileResponse>("/api/v1/users/profile"),
+  },
+
+  // ── Accounts ──
+  accounts: {
+    create: (data: AccountCreate) =>
+      request<AccountResponse>("/api/v1/accounts", {
+        method: "POST",
+        body: data,
+      }),
+
+    list: () =>
+      request<AccountListResponse>("/api/v1/accounts"),
+
+    update: (accountId: string, data: AccountUpdate) =>
+      request<AccountResponse>(`/api/v1/accounts/${accountId}`, {
+        method: "PUT",
+        body: data,
+      }),
+  },
+
+  // ── Scores ──
+  scores: {
+    create: (data: ScoreCreate) =>
+      request<ScoreResponse>("/api/v1/scores", {
+        method: "POST",
+        body: data,
+      }),
+
+    list: () =>
+      request<ScoreListResponse>("/api/v1/scores"),
+
+    latest: () =>
+      request<LatestScoreResponse>("/api/v1/scores/latest"),
+  },
+
+  // ── Simulation ──
+  simulation: {
+    estimate: (data: SimulationRequest) =>
+      request<SimulationResult>("/api/v1/simulation/estimate", {
+        method: "POST",
+        body: data,
+      }),
+
+    history: () =>
+      request<SimulationHistoryResponse>("/api/v1/simulation/history"),
+  },
+
+  // ── Paths ──
+  paths: {
+    generate: (data: PathGenerateRequest) =>
+      request<PathGenerateResponse>("/api/v1/paths/generate", {
+        method: "POST",
+        body: data,
+      }),
+
+    list: (status?: string, goalType?: string) =>
+      request<PathListResponse>("/api/v1/paths", {
+        params: { status, goal_type: goalType },
+      }),
+
+    getDetail: (pathId: string) =>
+      request<PathResponse>(`/api/v1/paths/${pathId}`),
+
+    getSteps: (pathId: string) =>
+      request<StepListResponse>(`/api/v1/paths/${pathId}/steps`),
+
+    updateStep: (pathId: string, stepId: string, data: StepStatusUpdate) =>
+      request<StepResponse>(`/api/v1/paths/${pathId}/steps/${stepId}`, {
+        method: "PATCH",
+        body: data,
+      }),
+
+    startStep: (pathId: string, stepId: string) =>
+      request<StepResponse>(`/api/v1/paths/${pathId}/steps/${stepId}/start`, {
+        method: "POST",
+      }),
+
+    completeStep: (pathId: string, stepId: string, data?: StepCompleteRequest) =>
+      request<StepResponse>(`/api/v1/paths/${pathId}/steps/${stepId}/complete`, {
+        method: "POST",
+        body: data,
+      }),
+
+    failStep: (pathId: string, stepId: string, data?: StepFailRequest) =>
+      request<StepFailResponse>(`/api/v1/paths/${pathId}/steps/${stepId}/fail`, {
+        method: "POST",
+        body: data,
+      }),
+
+    getProgress: (pathId: string) =>
+      request<PathProgressResponse>(`/api/v1/paths/${pathId}/progress`),
+
+    applyContingency: (pathId: string, stepId: string, data: ContingencyRequest) =>
+      request<StepListResponse>(`/api/v1/paths/${pathId}/steps/${stepId}/contingency`, {
+        method: "POST",
+        body: data,
+      }),
+  },
+
+  // ── Recalculations ──
+  recalculations: {
+    list: (triggerType?: string, status?: string) =>
+      request<RecalculationListResponse>("/api/v1/paths/recalculations", {
+        params: { trigger_type: triggerType, status },
+      }),
+
+    getDetail: (id: string) =>
+      request<RecalculationResponse>(`/api/v1/paths/recalculations/${id}`),
+
+    trigger: () =>
+      request<ManualRecalculateResponse>("/api/v1/paths/recalculate", {
+        method: "POST",
       }),
   },
 };
