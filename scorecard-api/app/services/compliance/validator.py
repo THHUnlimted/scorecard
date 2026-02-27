@@ -13,7 +13,7 @@ from typing import Union
 import yaml
 
 from app.schemas.ai import DisputeLetterDraft
-from app.services.compliance.base import ComplianceResult, ComplianceValidator
+from app.services.compliance.base import ComplianceResult, ComplianceValidator, ContentType
 
 _DEFAULT_CONFIG_PATH = Path(__file__).parent / "prohibited_phrases.yaml"
 
@@ -46,7 +46,7 @@ class CROAComplianceValidator(ComplianceValidator):
     def _compile_patterns(self) -> dict[str, list[re.Pattern[str]]]:
         """Pre-compile all regex patterns for performance."""
         compiled: dict[str, list[re.Pattern[str]]] = {}
-        for category in ("guarantee_language", "prohibited_actions"):
+        for category in ("guarantee_language", "prohibited_actions", "simulation_language"):
             patterns = self._config.get(category, {}).get("patterns", [])
             compiled[category] = [
                 re.compile(p, re.IGNORECASE) for p in patterns
@@ -105,6 +105,45 @@ class CROAComplianceValidator(ComplianceValidator):
 
         passed = len(violations) == 0
         return ComplianceResult(passed=passed, violations=violations)
+
+    def validate_text(self, text: str, content_type: ContentType) -> ComplianceResult:
+        """Validate free-form text against compliance rules.
+
+        Routes to the appropriate rule set based on content_type.
+        """
+        violations: list[str] = []
+
+        if content_type == ContentType.SIMULATION_LANGUAGE:
+            # Check simulation-specific language
+            violations.extend(
+                self._check_phrases(text, "simulation_language", "Simulation language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "simulation_language", "Simulation language pattern violation")
+            )
+            # Also check guarantee language (applies to all content types)
+            violations.extend(
+                self._check_phrases(text, "guarantee_language", "Guarantee language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "guarantee_language", "Guarantee language pattern violation")
+            )
+        elif content_type == ContentType.DISPUTE_LETTER:
+            # Same checks as validate_draft but on raw text
+            violations.extend(
+                self._check_phrases(text, "guarantee_language", "Guarantee language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "guarantee_language", "Guarantee language pattern violation")
+            )
+            violations.extend(
+                self._check_phrases(text, "prohibited_phrases", "Prohibited phrase")
+            )
+            violations.extend(
+                self._check_patterns(text, "prohibited_actions", "Prohibited action reference")
+            )
+
+        return ComplianceResult(passed=len(violations) == 0, violations=violations)
 
     # ------------------------------------------------------------------
     # Internal helpers

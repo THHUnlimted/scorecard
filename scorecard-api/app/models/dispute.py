@@ -13,14 +13,8 @@ from sqlalchemy import DateTime, Enum, Float, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, TimestampMixin, UserOwnedMixin
+from app.models.base import Base, Bureau, TimestampMixin, UserOwnedMixin  # noqa: F401 — Bureau re-exported
 from app.services.encryption import EncryptedString
-
-
-class Bureau(str, enum.Enum):
-    EXPERIAN = "experian"
-    EQUIFAX = "equifax"
-    TRANSUNION = "transunion"
 
 
 class DisputeStatus(str, enum.Enum):

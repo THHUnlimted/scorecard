@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
+> Last updated: 2026-02-26 (Step 3b — users, accounts, scores, score_simulations tables added)
 
 ---
 
@@ -29,6 +29,8 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 **Dialect-aware behavior:** `set_rls_user()` is a no-op on non-PostgreSQL backends (SQLite). Unit tests running on SQLite never exercise RLS. RLS is verified exclusively by integration tests against Docker Postgres using the `scorecard_app` role.
 
 **Tables with RLS enabled (Phase 2):** disputes, dispute_instances, dispute_letters, dispute_evidence, gap_recommendations. All verified by 9 dedicated RLS integration tests covering isolation, joins, and aggregates.
+
+**Tables with RLS enabled (Step 3b):** users, accounts, scores, score_simulations. Verified by 8 dedicated RLS integration tests in `tests/integration/test_phase3b_rls.py`.
 
 ## Audit Logging
 
@@ -80,7 +82,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (Phase 2)
 
-5 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge)`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+6 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -92,10 +94,14 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 - **dispute_state_transitions** — Append-only workflow audit trail. Actor, from/to states, trigger, metadata, timestamp.
 - **gap_recommendations** — Cross-bureau gap detection results with priority scoring and dismissal tracking. RLS enabled.
 
+### Built (Step 3b)
+- **users** — User profiles keyed by Clerk JWT `sub` claim (PK = `user_id`, NOT UUID). Columns: `user_id` (PK, String 255), `email` (EncryptedString — AES-256-GCM), `display_name`, `available_cash`, `monthly_income`, `preferences` (JSONB), timestamps. RLS enabled. Continuum versioned. Does NOT use UserOwnedMixin because `user_id` IS the PK — RLS filters on `user_id` directly.
+- **accounts** — Credit account/tradeline records. UUID PK. Columns: `id`, `user_id`, `creditor_name`, `account_type` (8 types: credit_card, auto_loan, mortgage, student_loan, personal_loan, home_equity, collection, other), `account_number_last4` (EncryptedString), `current_balance`, `credit_limit`, `monthly_payment`, `payment_status` (10 statuses), `date_opened`, `date_closed`, `last_payment_date`, `late_payments_30/60/90`, `is_authorized_user`, `bureau`, timestamps. RLS via UserOwnedMixin. Continuum versioned.
+- **scores** — Append-only credit score records. UUID PK. Columns: `id`, `user_id`, `bureau`, `scoring_model` (8 models: fico_8, fico_auto_8, fico_bankcard_8, fico_2, fico_4, fico_5, vantage_3, vantage_4), `score_value` (int), `source` (manual_entry, credit_report_import, monitoring_service), `score_date`, timestamps. RLS via UserOwnedMixin. **No continuum versioning** — scores are immutable. DB GRANT restricts `scorecard_app` to SELECT + INSERT only (no UPDATE/DELETE).
+- **score_simulations** — Simulation result records. UUID PK. Columns: `id`, `user_id`, `action_type` (6 types: pay_down_balance, open_account, close_account, dispute_item, become_authorized_user, request_credit_limit_increase), `action_params` (JSONB), `results` (JSONB — per-model score ranges), `explanation_text` (AI-generated, nullable), `disclaimer_text` (required), `compliance_status` (compliance_passed, compliance_failed, pending_review), `confidence_level` (high, medium, low), `factors` (JSONB), timestamps. RLS via UserOwnedMixin. Continuum versioned. Failed compliance simulations are stored for audit but return HTTP 422.
+- **Encryption (Step 3b):** `email` on users, `account_number_last4` on accounts. Verified by 2 integration tests in `tests/integration/test_phase3b_encryption.py`.
+
 ### Not yet built (Phase 3+)
-- **users** — Clerk-synced user profiles, preferences, financial constraints
-- **accounts/tradelines** — Per-bureau account records with normalization layer
-- **scores** — Per-model, per-bureau score history with timestamps
 - **paths** — Credit building paths with step sequences (Phase 3)
 - **path_steps** — Individual steps with dependencies, completion status, verification type (Phase 3)
 - **products** — Credit card/loan catalog with per-product approval criteria (Phase 4)

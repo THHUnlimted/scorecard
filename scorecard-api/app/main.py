@@ -83,6 +83,14 @@ def create_app() -> FastAPI:
 
     app.include_router(gaps.router)
 
+    # Step 3b: user profiles, accounts, scores, simulation
+    from app.routers import users, accounts, scores, simulation  # noqa: E402
+
+    app.include_router(users.router)
+    app.include_router(accounts.router)
+    app.include_router(scores.router)
+    app.include_router(simulation.router)
+
     # Import gap detection task module to register the
     # resolved_success → cross_bureau_check hook
     import importlib  # noqa: E402

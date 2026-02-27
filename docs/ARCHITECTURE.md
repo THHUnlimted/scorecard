@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-25 (post-repo initialization — version control added)
+> Last updated: 2026-02-26 (Step 3b — score simulation engine, new routers, ClaudeCreditService)
 
 ---
 
@@ -83,52 +83,74 @@ scorecard-api/
 ├── app/
 │   ├── ai/                      # AI abstraction layer
 │   │   ├── prompts/             # Versioned prompt templates
-│   │   │   └── disputes/v1/    # Dispute letter prompts
-│   │   └── services/            # CreditAIService ABC → ClaudeDisputeService
+│   │   │   ├── disputes/v1/    # Dispute letter prompts
+│   │   │   └── simulation/v1/  # Score simulation explanation prompts
+│   │   └── services/            # CreditAIService ABC → ClaudeDisputeService, ClaudeCreditService
 │   ├── models/                  # SQLAlchemy models (RLS, continuum versioning)
 │   ├── routers/                 # FastAPI route modules
 │   │   ├── health.py            # GET /api/v1/health
 │   │   ├── workflow.py          # Disputes list, state, transitions, history
 │   │   ├── letters.py           # Letter CRUD, validation, render, export, download
-│   │   └── gaps.py              # Gap recommendations, prefill, dismiss
+│   │   ├── gaps.py              # Gap recommendations, prefill, dismiss
+│   │   ├── users.py             # User profile create/update (upsert), get
+│   │   ├── accounts.py          # Credit account CRUD
+│   │   ├── scores.py            # Score recording (append-only), list, latest
+│   │   └── simulation.py        # Score simulation estimate, history
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
 │   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
 │   │   ├── letter_service.py    # Letter generation, docxtpl, Gotenberg PDF
 │   │   ├── gap_detection.py     # Cross-bureau matching, thefuzz, Great Expectations
 │   │   ├── encryption.py        # AES-256-GCM EncryptionService
-│   │   └── compliance.py        # CROAComplianceValidator (YAML phrase lists)
+│   │   ├── compliance/          # CROAComplianceValidator (refactored to package)
+│   │   │   ├── base.py          # ComplianceValidator ABC, ContentType enum, ComplianceResult
+│   │   │   └── validator.py     # CROAComplianceValidator (YAML phrase lists, simulation_language)
+│   │   ├── score_simulation.py  # Rule-based simulation engine (8 models, 6 action handlers)
+│   │   └── ai/
+│   │       ├── base.py          # AIServiceError, CreditAIService ABC
+│   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
+│   │       └── claude_credit.py # ClaudeCreditService (simulation explanations)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (5 migrations, single head)
+├── migrations/                  # Alembic (6 migrations, single head)
 ├── tests/
 │   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py                # Unit tests (SQLite)
 │   ├── SQLITE_DEBT.md           # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md        # Complete test reconciliation (335 total)
+│   └── TEST_INVENTORY.md        # Complete test reconciliation (465 total)
 ├── Dockerfile.test              # Python 3.12 test container
 └── pyproject.toml               # requires-python >= 3.12
 ```
 
-### API Endpoints (19 total — Phase 2)
+### API Endpoints (29 total — through Step 3b)
 
-| Group | Endpoint | Method |
-|---|---|---|
-| Health | `/api/v1/health` | GET |
-| Disputes | `/api/v1/disputes` | GET (list by user) |
-| Workflow | `/api/v1/disputes/{id}/state` | GET |
-| | `/api/v1/disputes/{id}/transition` | POST |
-| | `/api/v1/disputes/{id}/history` | GET |
-| Letters | `/api/v1/letters/validate` | POST |
-| | `/api/v1/letters/render` | POST |
-| | `/api/v1/letters/{id}` | GET |
-| | `/api/v1/letters/instances/{id}/letters` | GET |
-| | `/api/v1/letters/{id}/export-pdf` | POST |
-| | `/api/v1/letters/{id}/download/docx` | GET |
-| | `/api/v1/letters/{id}/download/pdf` | GET |
-| Gaps | `/api/v1/gaps` | GET (list) |
-| | `/api/v1/gaps/{id}` | GET (detail) |
-| | `/api/v1/gaps/prefill` | POST |
-| | `/api/v1/gaps/{id}/dismiss` | PATCH |
+| Group | Endpoint | Method | Added |
+|---|---|---|---|
+| Health | `/api/v1/health` | GET | Phase 2 |
+| Disputes | `/api/v1/disputes` | GET (list by user) | Phase 2 |
+| Workflow | `/api/v1/disputes/{id}/state` | GET | Phase 2 |
+| | `/api/v1/disputes/{id}/transition` | POST | Phase 2 |
+| | `/api/v1/disputes/{id}/history` | GET | Phase 2 |
+| Letters | `/api/v1/letters/validate` | POST | Phase 2 |
+| | `/api/v1/letters/render` | POST | Phase 2 |
+| | `/api/v1/letters/{id}` | GET | Phase 2 |
+| | `/api/v1/letters/instances/{id}/letters` | GET | Phase 2 |
+| | `/api/v1/letters/{id}/export-pdf` | POST | Phase 2 |
+| | `/api/v1/letters/{id}/download/docx` | GET | Phase 2 |
+| | `/api/v1/letters/{id}/download/pdf` | GET | Phase 2 |
+| Gaps | `/api/v1/gaps` | GET (list) | Phase 2 |
+| | `/api/v1/gaps/{id}` | GET (detail) | Phase 2 |
+| | `/api/v1/gaps/prefill` | POST | Phase 2 |
+| | `/api/v1/gaps/{id}/dismiss` | PATCH | Phase 2 |
+| Users | `/api/v1/users/profile` | POST (upsert) | Step 3b |
+| | `/api/v1/users/profile` | GET | Step 3b |
+| Accounts | `/api/v1/accounts` | POST (create) | Step 3b |
+| | `/api/v1/accounts` | GET (list) | Step 3b |
+| | `/api/v1/accounts/{id}` | PUT (update) | Step 3b |
+| Scores | `/api/v1/scores` | POST (record, append-only) | Step 3b |
+| | `/api/v1/scores` | GET (list) | Step 3b |
+| | `/api/v1/scores/latest` | GET (latest per bureau/model) | Step 3b |
+| Simulation | `/api/v1/simulation/estimate` | POST (run simulation) | Step 3b |
+| | `/api/v1/simulation/history` | GET | Step 3b |
 
 ## AI Abstraction Layer
 

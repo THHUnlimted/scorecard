@@ -61,3 +61,26 @@ prohibited_actions:
     - "fabricat"
     - "forge[ds]?"
     - "falsif"
+
+simulation_language:
+  description: "Phrases and patterns prohibited in score simulation explanations — must use hedging language"
+  phrases:
+    - "guaranteed score"
+    - "guaranteed increase"
+    - "guaranteed improvement"
+    - "your score will increase"
+    - "your score will improve"
+    - "will definitely"
+    - "will certainly"
+    - "100% accurate"
+    - "exact score"
+    - "precise prediction"
+    - "credit repair"
+  patterns:
+    - "score\\s+will\\s+(increase|improve|go\\s+up|rise|jump)"
+    - "will\\s+raise\\s+your\\s+score"
+    - "will\\s+boost\\s+your\\s+score"
+    - "guaranteed\\s+to\\s+(increase|improve|raise|boost)"
+    - "definitely\\s+(increase|improve|raise|boost)"
+    - "certain\\s+to\\s+(increase|improve|raise|boost)"
+    - "promise.{0,10}(score|improvement|increase|result)"
