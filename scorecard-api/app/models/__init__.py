@@ -19,9 +19,13 @@ from app.models.score import (  # noqa: F401
 from app.models.path import (  # noqa: F401
     CreditPath,
     GoalType,
+    PathRecalculation,
     PathStatus,
     PathStep,
+    PathStepTransition,
     PathStrategy,
+    RecalculationStatus,
     StepStatus,
+    TriggerType,
     VerificationType,
 )

@@ -126,7 +126,7 @@ def _seed_user_and_score(client, user_id=USER_ID):
 class TestGeneratePaths:
     """POST /api/v1/paths/generate"""
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_generate_success(self, mock_cls, client):
         _seed_user_and_score(client)
         mock_instance = MagicMock()
@@ -160,7 +160,7 @@ class TestGeneratePaths:
         assert len(rec_path["steps"]) == 2
         assert rec_path["steps"][0]["step_order"] == 1
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_generate_503_on_ai_failure(self, mock_cls, client):
         _seed_user_and_score(client)
         mock_instance = MagicMock()
@@ -197,7 +197,7 @@ class TestGeneratePaths:
         )
         assert_error_response(resp, 422, "INVALID_GOAL_TYPE")
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_no_scores_422(self, mock_cls, client):
         """User with no scores should get 422."""
         user_id = "user_no_scores_path"
@@ -241,7 +241,7 @@ class TestGeneratePaths:
 class TestListPaths:
     """GET /api/v1/paths"""
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_list_paths(self, mock_cls, client):
         user_id = "user_list_paths"
         _seed_user_and_score(client, user_id)
@@ -270,7 +270,7 @@ class TestListPaths:
         data = resp.json()
         assert data["total"] >= 3
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_list_paths_filter_by_status(self, mock_cls, client):
         user_id = "user_list_paths_filter"
         _seed_user_and_score(client, user_id)
@@ -315,7 +315,7 @@ class TestListPaths:
 class TestGetPath:
     """GET /api/v1/paths/{path_id}"""
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_get_path_detail(self, mock_cls, client):
         user_id = "user_get_path"
         _seed_user_and_score(client, user_id)
@@ -358,7 +358,7 @@ class TestGetPath:
 class TestUpdateStepStatus:
     """PATCH /api/v1/paths/{path_id}/steps/{step_id}"""
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_step_status_update(self, mock_cls, client):
         user_id = "user_step_update"
         _seed_user_and_score(client, user_id)
@@ -408,7 +408,7 @@ class TestUpdateStepStatus:
         assert resp.json()["completed_at"] is not None
         assert resp.json()["verification_notes"] == "Done!"
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_invalid_status_transition(self, mock_cls, client):
         user_id = "user_step_invalid"
         _seed_user_and_score(client, user_id)
@@ -442,7 +442,7 @@ class TestUpdateStepStatus:
         )
         assert_error_response(resp, 422, "INVALID_STATUS_TRANSITION")
 
-    @patch("app.routers.paths.ClaudeCreditService")
+    @patch("app.services.path_generation.ClaudeCreditService")
     def test_dependency_blocking(self, mock_cls, client):
         """Step 2 depends on step 1 — can't start step 2 while step 1 is pending."""
         user_id = "user_step_deps"

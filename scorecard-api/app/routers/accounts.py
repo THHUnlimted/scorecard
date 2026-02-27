@@ -53,6 +53,60 @@ def _account_to_response(acct: Account) -> AccountResponse:
     )
 
 
+def _check_new_account_trigger(user_id: str, acct: Account, db: Session) -> None:
+    """Dispatch recalculation if user has an active path when creating an account."""
+    try:
+        from app.services.recalculation import get_user_active_path
+        from app.tasks.path_recalculation import recalculate_path_task
+
+        active_path = get_user_active_path(user_id, db)
+        if active_path:
+            recalculate_path_task.delay(
+                user_id=user_id,
+                trigger_type="new_account",
+                trigger_data={
+                    "account_id": acct.id,
+                    "creditor_name": acct.creditor_name,
+                    "account_type": acct.account_type.value if hasattr(acct.account_type, "value") else str(acct.account_type),
+                },
+            )
+    except Exception:
+        logger.exception("Error checking new account trigger")
+
+
+def _check_utilization_trigger(
+    user_id: str,
+    old_balance: float,
+    old_limit: float,
+    new_balance: float,
+    new_limit: float,
+    db: Session,
+) -> None:
+    """Dispatch recalculation if utilization change exceeds threshold."""
+    try:
+        from app.services.recalculation import (
+            detect_utilization_change,
+            get_user_active_path,
+        )
+        from app.tasks.path_recalculation import recalculate_path_task
+
+        active_path = get_user_active_path(user_id, db)
+        if not active_path:
+            return
+
+        triggered, trigger_data = detect_utilization_change(
+            old_balance, old_limit, new_balance, new_limit
+        )
+        if triggered:
+            recalculate_path_task.delay(
+                user_id=user_id,
+                trigger_type="utilization_change",
+                trigger_data=trigger_data,
+            )
+    except Exception:
+        logger.exception("Error checking utilization trigger")
+
+
 @router.post("", response_model=AccountResponse, status_code=201)
 def create_account(
     body: AccountCreate,
@@ -86,6 +140,9 @@ def create_account(
     db.add(acct)
     db.commit()
     db.refresh(acct)
+
+    # Check if new account triggers recalculation
+    _check_new_account_trigger(user_id, acct, db)
 
     return _account_to_response(acct)
 
@@ -154,10 +211,19 @@ def update_account(
             },
         )
 
+    # Snapshot old values for utilization change detection
+    old_balance = acct.current_balance or 0.0
+    old_limit = acct.credit_limit or 0.0
+
     for field_name, value in update_data.items():
         setattr(acct, field_name, value)
 
     db.commit()
     db.refresh(acct)
+
+    # Check if utilization change triggers recalculation
+    new_balance = acct.current_balance or 0.0
+    new_limit = acct.credit_limit or 0.0
+    _check_utilization_trigger(user_id, old_balance, old_limit, new_balance, new_limit, db)
 
     return _account_to_response(acct)

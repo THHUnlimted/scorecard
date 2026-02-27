@@ -5,9 +5,10 @@ user_id is the PK (Clerk JWT ``sub``), NOT a UUID — so UserOwnedMixin
 is NOT used here; RLS still filters on the ``user_id`` column directly.
 """
 
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Float, String
+from sqlalchemy import DateTime, Float, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,4 +44,7 @@ class User(Base, TimestampMixin):
     )
     preferences: Mapped[Optional[dict]] = mapped_column(
         JSONB, nullable=True
+    )
+    last_recalculation_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )

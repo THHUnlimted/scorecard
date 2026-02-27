@@ -101,6 +101,7 @@ def create_app() -> FastAPI:
     import importlib  # noqa: E402
 
     importlib.import_module("app.tasks.gap_detection")
+    importlib.import_module("app.tasks.path_recalculation")
 
     return app
 

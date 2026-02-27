@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-02-27 (Step 3d complete — path sequencing engine, step state machine, dependency enforcement)
+> Last updated: 2026-02-27 (Step 3e complete — path recalculation triggers, diff-based update pipeline)
 
 ---
 
@@ -87,7 +87,7 @@
 | Path generation engine (Recommended/Faster/Risky) | Three distinct strategies generated per user profile | ✅ Step 3c |
 | Path progress tracking + step sequencing | Timeline UI works, dependencies enforced, branching on failure | ✅ Step 3d |
 | CROA compliance extended to paths + simulation | Existing compliance validator covers all AI-generated path/score content | ✅ Steps 3b + 3c |
-| Path recalculation triggers | Material changes detected, diff-based UI updates | ⬜ Step 3e |
+| Path recalculation triggers | Material changes detected, diff-based UI updates | ✅ Step 3e |
 
 **Depends on:** Phase 2 complete ✅
 
@@ -100,7 +100,7 @@
 | 3c | Path data model + AI generation | ✅ Uncommitted |
 | 3-patch | Stabilization (3a/3b/3c debt) | ✅ Folded into 3d pre-fixes |
 | 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ Committed on phase-3/step-3d |
-| 3e | Path recalculation + triggers |
+| 3e | Path recalculation + triggers | ✅ Committed |
 | 3f | Web integration (paths, simulation, Score Builder) |
 | 3f-patch | Frontend + integration stabilization |
 | 3g | Test hardening + guiding file updates + v0.3.0 tag |
@@ -169,7 +169,7 @@ Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ Step 3c — Path data model + AI generation (505 tests, migration 0007)
   ✅ 3-patch — Stabilization (folded into 3d pre-fixes)
   ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
-  ⬜ Step 3e — Path recalculation + triggers
+  ✅ Step 3e — Path recalculation + triggers (607 tests, migration 0009)
   ⬜ Step 3f — Web integration
   ⬜ 3f-patch — Stabilization
   ⬜ Step 3g — Test hardening + v0.3.0 tag

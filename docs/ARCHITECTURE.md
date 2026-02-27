@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-27 (Step 3d — path sequencing engine, step state machine, 39 endpoints)
+> Last updated: 2026-02-27 (Step 3e — path recalculation triggers, diff-based update pipeline, 42 endpoints)
 
 ---
 
@@ -130,7 +130,7 @@ scorecard-api/
 
 **Dual state machine pattern.** Dispute workflow uses `transitions` library (in-memory state). Step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails (`dispute_state_transitions` and `path_step_transitions`).
 
-### API Endpoints (39 total — through Step 3d)
+### API Endpoints (42 total — through Step 3e)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -170,6 +170,9 @@ scorecard-api/
 | | `/api/v1/paths/{id}/steps/{stepId}/fail` | POST (fail step + contingencies) | Step 3d |
 | | `/api/v1/paths/{id}/progress` | GET (path progress summary) | Step 3d |
 | | `/api/v1/paths/{id}/steps/{stepId}/contingency` | POST (apply contingency) | Step 3d |
+| Recalculations | `/api/v1/paths/recalculations` | GET (list, filter by trigger/status) | Step 3e |
+| | `/api/v1/paths/recalculations/{id}` | GET (detail) | Step 3e |
+| | `/api/v1/paths/recalculate` | POST (manual trigger, 202) | Step 3e |
 
 ## AI Abstraction Layer
 
