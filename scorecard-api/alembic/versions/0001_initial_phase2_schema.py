@@ -44,7 +44,13 @@ def upgrade() -> None:
     # (handled by Dockerfile.postgres).  Server-level pgaudit.log is set
     # in the Docker CMD to 'write,ddl', auditing all write operations
     # and DDL across all tables.  No per-table configuration needed.
-    op.execute("CREATE EXTENSION IF NOT EXISTS pgaudit")
+    # Conditional: pgaudit is not available on vanilla Postgres (e.g. GitHub Actions).
+    conn = op.get_bind()
+    result = conn.execute(sa.text(
+        "SELECT 1 FROM pg_available_extensions WHERE name = 'pgaudit'"
+    ))
+    if result.fetchone():
+        op.execute("CREATE EXTENSION IF NOT EXISTS pgaudit")
 
     # ── Application role for RLS ───────────────────────────────────────
     # The app connects as this role; RLS policies filter by user_id.
