@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.letter import LetterStatus
 from app.schemas.letters import (
@@ -96,7 +96,7 @@ def render_letter(
     body: LetterRenderRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterRenderResponse:
     """Render a compliance-validated draft into a DOCX artifact.
@@ -107,7 +107,6 @@ def render_letter(
     """
     cid = body.correlation_id or _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     # Gate: compliance must pass
     if body.draft.compliance_status != "passed":
@@ -174,7 +173,7 @@ def export_letter_pdf(
     body: LetterExportPdfRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterExportPdfResponse:
     """Convert a letter's DOCX artifact to PDF via Gotenberg.
@@ -183,7 +182,6 @@ def export_letter_pdf(
     """
     cid = body.correlation_id or _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     try:
         letter = service.export_pdf(letter_id=letter_id, db=db)
@@ -232,7 +230,7 @@ def get_letter(
     letter_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterDetailResponse:
     """Retrieve a letter by ID.
@@ -241,7 +239,6 @@ def get_letter(
     """
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     letter = service.get_letter(letter_id=letter_id, db=db)
 
@@ -292,13 +289,12 @@ def list_letter_versions(
     instance_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ) -> LetterVersionListResponse:
     """List all letter versions for a dispute instance."""
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     letters = service.list_versions(instance_id=instance_id, db=db)
 
@@ -345,7 +341,7 @@ def download_letter_docx(
     letter_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ):
     """Serve a letter's DOCX file with Content-Disposition: attachment.
@@ -353,7 +349,6 @@ def download_letter_docx(
     Verifies ownership and compliance_status before serving.
     Returns 404 if the file is not on disk.
     """
-    set_rls_user(db, user_id)
 
     letter = service.get_letter(letter_id=letter_id, db=db)
     if letter is None:
@@ -413,7 +408,7 @@ def download_letter_pdf(
     letter_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
     service: LetterService = Depends(_get_letter_service),
 ):
     """Serve a letter's PDF file with Content-Disposition: attachment.
@@ -421,7 +416,6 @@ def download_letter_pdf(
     Verifies ownership and compliance_status before serving.
     Returns 404 if the file is not on disk.
     """
-    set_rls_user(db, user_id)
 
     letter = service.get_letter(letter_id=letter_id, db=db)
     if letter is None:

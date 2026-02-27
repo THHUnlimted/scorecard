@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-27 (Step 3c — credit_paths, path_steps tables added)
+> Last updated: 2026-02-27 (Step 3d — path_step_transitions table, step state machine, ai_cost tracking)
 
 ---
 
@@ -33,6 +33,8 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 **Tables with RLS enabled (Step 3b):** users, accounts, scores, score_simulations. Verified by 8 dedicated RLS integration tests in `tests/integration/test_phase3b_rls.py`.
 
 **Tables with RLS enabled (Step 3c):** credit_paths, path_steps. Verified by 4 dedicated RLS integration tests in `tests/integration/test_phase3c_rls.py`.
+
+**Tables with RLS enabled (Step 3d):** path_step_transitions. Append-only audit trail for step workflow state transitions.
 
 ## Audit Logging
 
@@ -84,7 +86,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (Phase 2)
 
-7 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+8 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -106,6 +108,10 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 ### Built (Step 3c)
 - **credit_paths** — AI-generated credit improvement paths. UUID PK. Columns: `id`, `user_id`, `goal_type` (mortgage_readiness, general_improvement, card_approval), `strategy` (recommended, faster, risky), `title`, `description`, `estimated_timeline_days`, `estimated_score_impact_low/high`, `tradeoffs`, `status` (active, completed, abandoned), `financial_constraints` (JSONB), `compliance_status`, `ai_model_used`, `ai_cost_estimate`, `generation_group_id`, timestamps. RLS via UserOwnedMixin. Continuum versioned. Three paths generated per request, linked by generation_group_id.
 - **path_steps** — Individual steps within credit paths. UUID PK. Columns: `id`, `user_id`, `path_id` (FK → credit_paths.id), `step_order`, `title`, `description`, `action_type`, `action_params` (JSONB), `estimated_duration_days`, `estimated_score_impact_low/high`, `depends_on` (JSONB list of step IDs — DAG), `status` (pending, in_progress, completed, skipped, failed), `verification_type` (self_reported, score_check, account_update, document_upload), `verification_notes`, `completed_at`, `compliance_status`, timestamps. RLS via UserOwnedMixin. Continuum versioned. Step dependencies validated via Kahn's algorithm (cycle detection).
+
+### Built (Step 3d)
+- **path_step_transitions** — Append-only audit trail for step workflow state machine transitions. UUID PK. Columns: `id`, `step_id` (FK → path_steps.id), `user_id`, `from_status`, `to_status`, `trigger` (start, complete, fail, skip, unlock), `actor_type` (user, system), `actor_id`, `metadata` (JSONB), `created_at`. RLS enabled. **No continuum versioning** — append-only by design (INSERT only). Index on `(step_id, created_at)`. Follows same pattern as `dispute_state_transitions`. System-only triggers (unlock) enforce actor_type=system at the service layer.
+- **score_simulations.ai_cost_estimate** — New Float column added to track AI generation cost per simulation.
 
 ### Not yet built (Phase 4+)
 - **products** — Credit card/loan catalog with per-product approval criteria (Phase 4)

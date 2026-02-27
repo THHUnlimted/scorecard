@@ -10,7 +10,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.score import Score, ScoringModel, ScoreSource
 from app.schemas.scores import (
@@ -48,10 +48,9 @@ def record_score(
     body: ScoreCreate,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> ScoreResponse:
     """Record a new credit score (append-only — no updates or deletes)."""
-    set_rls_user(db, user_id)
 
     if body.bureau not in _VALID_BUREAUS:
         raise HTTPException(
@@ -97,10 +96,9 @@ def record_score(
 def list_scores(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> ScoreListResponse:
     """List all credit scores for the authenticated user."""
-    set_rls_user(db, user_id)
 
     scores = (
         db.query(Score)
@@ -119,10 +117,9 @@ def list_scores(
 def get_latest_scores(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> LatestScoreResponse:
     """Get the latest score for each bureau/scoring_model combination."""
-    set_rls_user(db, user_id)
 
     # Get all scores, then pick latest per (bureau, scoring_model) in Python.
     # This avoids SQLite timestamp-tie issues in tests while remaining correct

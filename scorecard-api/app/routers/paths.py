@@ -4,7 +4,12 @@ POST /generate — generate 3 paths from profile + goal + constraints
 GET / — list user's paths
 GET /{path_id} — get path with all steps
 GET /{path_id}/steps — list steps for a path
-PATCH /{path_id}/steps/{step_id} — update step status
+PATCH /{path_id}/steps/{step_id} — update step status (legacy)
+POST /{path_id}/steps/{step_id}/start — start a step
+POST /{path_id}/steps/{step_id}/complete — complete a step
+POST /{path_id}/steps/{step_id}/fail — fail a step
+GET /{path_id}/progress — get path progress
+POST /{path_id}/steps/{step_id}/contingency — apply contingency
 """
 
 import logging
@@ -13,7 +18,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.account import Account
 from app.models.base import generate_uuid
@@ -26,16 +31,23 @@ from app.models.path import (
 )
 from app.models.score import ComplianceStatus, Score
 from app.models.user import User
+from app.models.audit import ActorType
 from app.schemas.paths import (
+    ContingencyOption,
+    ContingencyRequest,
     PathGenerateRequest,
     PathGenerateResponse,
     PathListResponse,
+    PathProgressResponse,
     PathResponse,
+    StepCompleteRequest,
+    StepFailRequest,
+    StepFailResponse,
     StepListResponse,
     StepResponse,
     StepStatusUpdate,
 )
-from app.services.ai.claude_credit import ClaudeCreditService
+from app.services.ai.claude_credit import AIGenerationResult, ClaudeCreditService
 from app.services.compliance.base import ContentType
 from app.services.compliance.validator import CROAComplianceValidator
 from app.services.path_service import (
@@ -43,6 +55,7 @@ from app.services.path_service import (
     validate_step_dependencies,
     validate_step_order,
 )
+from app.services.step_workflow import StepWorkflowError, StepWorkflowService
 from app.utils import enum_val
 
 logger = logging.getLogger(__name__)
@@ -51,11 +64,40 @@ router = APIRouter(prefix="/api/v1/paths", tags=["paths"])
 
 _VALID_GOAL_TYPES = {e.value for e in GoalType}
 
-# Valid status transitions for steps
+# Valid status transitions for steps (legacy PATCH endpoint)
 _VALID_TRANSITIONS = {
     "pending": {"in_progress"},
+    "available": {"in_progress"},
     "in_progress": {"completed", "skipped", "failed"},
 }
+
+
+def _get_step_workflow_service() -> StepWorkflowService:
+    return StepWorkflowService()
+
+
+def _get_step_or_404(
+    path_id: str, step_id: str, user_id: str, db: Session
+) -> PathStep:
+    """Helper: fetch step or raise 404."""
+    step = (
+        db.query(PathStep)
+        .filter(
+            PathStep.id == step_id,
+            PathStep.path_id == path_id,
+            PathStep.user_id == user_id,
+        )
+        .first()
+    )
+    if not step:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "error_code": "STEP_NOT_FOUND",
+                "message": f"Step {step_id} not found in path {path_id}",
+            },
+        )
+    return step
 
 
 def _step_to_response(s: PathStep) -> StepResponse:
@@ -108,10 +150,9 @@ def generate_paths(
     body: PathGenerateRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> PathGenerateResponse:
     """Generate 3 credit improvement paths from the user's profile."""
-    set_rls_user(db, user_id)
 
     # Validate goal_type
     if body.goal_type not in _VALID_GOAL_TYPES:
@@ -171,18 +212,18 @@ def generate_paths(
     financial_constraints = body.financial_constraints.model_dump()
 
     # Call Claude
+    ai_result: AIGenerationResult | None = None
     try:
         claude_service = ClaudeCreditService()
-        raw_paths = claude_service.calculate_paths(
+        ai_result = claude_service.calculate_paths(
             credit_profile=credit_profile,
             goal_type=body.goal_type,
             financial_constraints=financial_constraints,
         )
     except Exception as e:
         logger.warning("Claude path generation failed (graceful degradation): %s", e)
-        raw_paths = None
 
-    if raw_paths is None:
+    if ai_result is None:
         raise HTTPException(
             status_code=503,
             detail={
@@ -191,6 +232,8 @@ def generate_paths(
             },
         )
 
+    raw_paths = ai_result.data
+    per_path_cost = (ai_result.cost_estimate / len(raw_paths)) if ai_result.cost_estimate else None
     generation_group_id = generate_uuid()
     validator = CROAComplianceValidator()
     created_paths = []
@@ -241,7 +284,7 @@ def generate_paths(
             financial_constraints=financial_constraints,
             compliance_status=path_compliance_status,
             ai_model_used=claude_service._model,
-            ai_cost_estimate=None,
+            ai_cost_estimate=per_path_cost,
             generation_group_id=generation_group_id,
         )
         db.add(credit_path)
@@ -281,7 +324,7 @@ def generate_paths(
                 estimated_score_impact_low=raw_step["estimated_score_impact_low"],
                 estimated_score_impact_high=raw_step["estimated_score_impact_high"],
                 depends_on=depends_on_ids if depends_on_ids else None,
-                status=StepStatus.PENDING.value,
+                status=StepStatus.LOCKED.value if depends_on_ids else StepStatus.AVAILABLE.value,
                 verification_type=raw_step.get("verification_type"),
                 compliance_status=step_compliance_status,
             )
@@ -306,10 +349,9 @@ def list_paths(
     status: str | None = None,
     goal_type: str | None = None,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> PathListResponse:
     """List credit paths for the authenticated user."""
-    set_rls_user(db, user_id)
 
     query = db.query(CreditPath).filter(CreditPath.user_id == user_id)
 
@@ -331,10 +373,9 @@ def get_path(
     path_id: str,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> PathResponse:
     """Get a credit path with all steps."""
-    set_rls_user(db, user_id)
 
     path = (
         db.query(CreditPath)
@@ -358,10 +399,9 @@ def list_steps(
     path_id: str,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> StepListResponse:
     """List steps for a path."""
-    set_rls_user(db, user_id)
 
     # Verify path exists and belongs to user
     path = (
@@ -398,10 +438,9 @@ def update_step_status(
     body: StepStatusUpdate,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> StepResponse:
     """Update a step's status."""
-    set_rls_user(db, user_id)
 
     step = (
         db.query(PathStep)
@@ -466,3 +505,224 @@ def update_step_status(
     db.refresh(step)
 
     return _step_to_response(step)
+
+
+# ------------------------------------------------------------------
+# POST /{path_id}/steps/{step_id}/start — Start a step
+# ------------------------------------------------------------------
+
+
+@router.post("/{path_id}/steps/{step_id}/start", response_model=StepResponse)
+def start_step(
+    path_id: str,
+    step_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    service: StepWorkflowService = Depends(_get_step_workflow_service),
+) -> StepResponse:
+    """Start a step (available -> in_progress)."""
+    step = _get_step_or_404(path_id, step_id, user_id, db)
+
+    try:
+        service.apply_transition(
+            step=step,
+            trigger="start",
+            actor_type=ActorType.USER,
+            actor_id=user_id,
+            db=db,
+        )
+    except StepWorkflowError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error_code": exc.error_code, "message": exc.message},
+        )
+
+    db.commit()
+    db.refresh(step)
+    return _step_to_response(step)
+
+
+# ------------------------------------------------------------------
+# POST /{path_id}/steps/{step_id}/complete — Complete a step
+# ------------------------------------------------------------------
+
+
+@router.post("/{path_id}/steps/{step_id}/complete", response_model=StepResponse)
+def complete_step(
+    path_id: str,
+    step_id: str,
+    request: Request,
+    body: StepCompleteRequest | None = None,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    service: StepWorkflowService = Depends(_get_step_workflow_service),
+) -> StepResponse:
+    """Complete a step (in_progress -> completed)."""
+    step = _get_step_or_404(path_id, step_id, user_id, db)
+
+    metadata = {}
+    if body and body.verification_notes:
+        step.verification_notes = body.verification_notes
+        metadata["verification_notes"] = body.verification_notes
+
+    try:
+        service.apply_transition(
+            step=step,
+            trigger="complete",
+            actor_type=ActorType.USER,
+            actor_id=user_id,
+            db=db,
+            metadata=metadata,
+        )
+    except StepWorkflowError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error_code": exc.error_code, "message": exc.message},
+        )
+
+    db.commit()
+    db.refresh(step)
+    return _step_to_response(step)
+
+
+# ------------------------------------------------------------------
+# POST /{path_id}/steps/{step_id}/fail — Fail a step
+# ------------------------------------------------------------------
+
+
+@router.post("/{path_id}/steps/{step_id}/fail", response_model=StepFailResponse)
+def fail_step(
+    path_id: str,
+    step_id: str,
+    request: Request,
+    body: StepFailRequest | None = None,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    service: StepWorkflowService = Depends(_get_step_workflow_service),
+) -> StepFailResponse:
+    """Fail a step (in_progress -> failed). Returns contingency options if available."""
+    step = _get_step_or_404(path_id, step_id, user_id, db)
+
+    metadata = {}
+    if body and body.reason:
+        metadata["reason"] = body.reason
+
+    try:
+        service.apply_transition(
+            step=step,
+            trigger="fail",
+            actor_type=ActorType.USER,
+            actor_id=user_id,
+            db=db,
+            metadata=metadata,
+        )
+    except StepWorkflowError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error_code": exc.error_code, "message": exc.message},
+        )
+
+    db.commit()
+    db.refresh(step)
+
+    # Extract contingency options
+    raw_contingencies = service.get_contingency_options(step)
+    contingencies = None
+    if raw_contingencies:
+        contingencies = [
+            ContingencyOption(
+                id=c.get("id", ""),
+                title=c.get("title", ""),
+                description=c.get("description"),
+            )
+            for c in raw_contingencies
+        ]
+
+    return StepFailResponse(
+        step=_step_to_response(step),
+        contingencies=contingencies,
+    )
+
+
+# ------------------------------------------------------------------
+# GET /{path_id}/progress — Path progress
+# ------------------------------------------------------------------
+
+
+@router.get("/{path_id}/progress", response_model=PathProgressResponse)
+def get_path_progress(
+    path_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    service: StepWorkflowService = Depends(_get_step_workflow_service),
+) -> PathProgressResponse:
+    """Get progress statistics for a path."""
+    # Verify path exists and belongs to user
+    path = (
+        db.query(CreditPath)
+        .filter(CreditPath.id == path_id, CreditPath.user_id == user_id)
+        .first()
+    )
+    if not path:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "error_code": "PATH_NOT_FOUND",
+                "message": f"Path {path_id} not found",
+            },
+        )
+
+    progress = service.get_path_progress(path_id, user_id, db)
+    return PathProgressResponse(**progress)
+
+
+# ------------------------------------------------------------------
+# POST /{path_id}/steps/{step_id}/contingency — Apply contingency
+# ------------------------------------------------------------------
+
+
+@router.post("/{path_id}/steps/{step_id}/contingency", response_model=StepListResponse)
+def apply_contingency(
+    path_id: str,
+    step_id: str,
+    body: ContingencyRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    service: StepWorkflowService = Depends(_get_step_workflow_service),
+) -> StepListResponse:
+    """Apply a contingency option to a failed step."""
+    step = _get_step_or_404(path_id, step_id, user_id, db)
+
+    if enum_val(step.status) != StepStatus.FAILED.value:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "STEP_NOT_FAILED",
+                "message": "Contingency can only be applied to failed steps",
+            },
+        )
+
+    try:
+        updated_steps = service.apply_contingency(
+            step=step,
+            contingency_id=body.contingency_id,
+            user_id=user_id,
+            db=db,
+        )
+    except StepWorkflowError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error_code": exc.error_code, "message": exc.message},
+        )
+
+    db.commit()
+    for s in updated_steps:
+        db.refresh(s)
+
+    return StepListResponse(
+        steps=[_step_to_response(s) for s in updated_steps],
+        total=len(updated_steps),
+    )

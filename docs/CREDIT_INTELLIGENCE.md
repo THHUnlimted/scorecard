@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation
-> Last updated: 2026-02-27 (Steps 3b + 3c — simulation engine + path generation implemented)
+> Last updated: 2026-02-27 (Step 3d — path sequencing engine, step state machine, dependency resolution)
 
 ---
 
@@ -155,6 +155,55 @@ Use the **same expandable card + vertical timeline pattern** from Credit Builder
 - **Branching logic.** If a step fails (dispute denied, CLI rejected), present branching options pre-computed by AI during path generation as contingency plans. "Escalate to CFPB" or "Gather additional evidence and refile."
 - **Progress persistence.** Step completion stored durably. Switching paths carries over progress on common completed steps. Requires step-level identity, not just path-level.
 - **Milestone celebrations.** Acknowledge significant completions. Show score impact. Keep tasteful and informative, not gamified badges.
+
+### Implementation Notes (Step 3d)
+
+**Step State Machine** (`app/services/step_workflow.py`):
+- `StepWorkflowService` — follows same pattern as dispute workflow (`app/services/workflow.py`)
+- 7 states: locked, available, pending, in_progress, completed, failed, skipped
+- 6 transitions: unlock (locked→available), start (available→in_progress), complete (in_progress→completed), fail (in_progress→failed), skip (available→skipped, locked→skipped)
+- `unlock` is system-only — users cannot call it directly (enforced at service layer)
+- Each transition creates an append-only `PathStepTransition` audit record
+- Hook registry for transition side effects (same pattern as dispute `_transition_hooks`)
+
+**Dependency Resolution** (`update_step_availability()`):
+- After any step completion/skip, scans all locked steps in the same path
+- For each locked step: checks if ALL depends_on UUIDs are completed or skipped
+- If all deps satisfied → automatically applies `unlock` trigger (system actor)
+- O(n) single-pass algorithm — no recursive walks
+
+**Failure Branching + Contingency**:
+- On step failure: reads `step.action_params.contingency` (JSONB array) if present
+- Returns contingency options in the fail response for user selection
+- `POST .../contingency` endpoint inserts new adjusted step, revalidates DAG
+
+**Cross-Path Progress Carry-Over** (`carry_over_progress()`):
+- Called when a path is activated
+- Finds matching completed steps across user's other paths by identity tuple: (action_type, action_params)
+- Marks matching steps as completed (system actor), runs dependency resolution
+
+**Auto-Verification** (`app/tasks/step_verification.py`):
+- Celery Beat task running every 6 hours
+- Checks in_progress steps with `score_check` or `account_update` verification types
+- Compares current user data against step action_params criteria
+- Auto-completes steps when verification passes (system actor)
+
+**New Endpoints** (5, in `app/routers/paths.py`):
+- `POST /paths/{id}/steps/{stepId}/start` — available → in_progress
+- `POST /paths/{id}/steps/{stepId}/complete` — in_progress → completed (with optional verification_notes)
+- `POST /paths/{id}/steps/{stepId}/fail` — in_progress → failed (returns contingency options)
+- `GET /paths/{id}/progress` — path progress summary (counts + percent_complete)
+- `POST /paths/{id}/steps/{stepId}/contingency` — apply chosen contingency option
+
+**Centralized RLS** (`app/dependencies.py`):
+- `get_authed_db()` dependency combines `get_current_user_id()` + `get_db()` + `set_rls_user()` into one
+- All 8 routers refactored to use it — zero manual `set_rls_user()` calls in routers
+
+**AI Cost Tracking** (`AIGenerationResult` dataclass):
+- `calculate_paths()` and `explain_simulation()` now return `AIGenerationResult` with data, cost_estimate, input_tokens, output_tokens
+- Cost stored on CreditPath and ScoreSimulation records
+
+**Test coverage:** 26 new tests (13 step workflow unit + 13 step endpoint tests). Total: 531 pass + 1 xfail.
 
 ### Recommended Tools
 

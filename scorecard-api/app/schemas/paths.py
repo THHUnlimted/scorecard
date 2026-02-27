@@ -97,3 +97,50 @@ class StepListResponse(BaseModel):
 
     steps: list[StepResponse]
     total: int
+
+
+class StepCompleteRequest(BaseModel):
+    """Request body for POST step complete."""
+
+    verification_notes: str | None = None
+
+
+class StepFailRequest(BaseModel):
+    """Request body for POST step fail."""
+
+    reason: str | None = None
+
+
+class ContingencyOption(BaseModel):
+    """A single contingency option for a failed step."""
+
+    id: str
+    title: str
+    description: str | None = None
+
+
+class StepFailResponse(BaseModel):
+    """Response for POST step fail — includes contingency options."""
+
+    step: StepResponse
+    contingencies: list[ContingencyOption] | None = None
+
+
+class ContingencyRequest(BaseModel):
+    """Request body for POST contingency."""
+
+    contingency_id: str
+
+
+class PathProgressResponse(BaseModel):
+    """Response for GET path progress."""
+
+    total_steps: int
+    completed: int
+    in_progress: int
+    failed: int
+    skipped: int
+    locked: int
+    available: int
+    pending: int
+    percent_complete: float

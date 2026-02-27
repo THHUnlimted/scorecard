@@ -28,7 +28,7 @@ celery_app.conf.update(
     # Retry connection on startup so worker doesn't crash if Redis is slow
     broker_connection_retry_on_startup=True,
     # Autodiscover tasks in app.tasks modules
-    include=["app.tasks.scheduled", "app.tasks.gap_detection"],
+    include=["app.tasks.scheduled", "app.tasks.gap_detection", "app.tasks.step_verification"],
 )
 
 # Celery Beat schedule — placeholder for Phase 2 timer tasks (Step 2d)
@@ -37,5 +37,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.scheduled.check_dispute_deadlines",
         # Run daily at 06:00 UTC
         "schedule": crontab(hour=6, minute=0),
+    },
+    "check-step-verification": {
+        "task": "app.tasks.step_verification.check_step_verification",
+        # Run every 6 hours
+        "schedule": crontab(hour="*/6", minute=0),
     },
 }

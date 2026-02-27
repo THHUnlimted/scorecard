@@ -9,7 +9,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.account import Account
 from app.models.score import (
@@ -25,7 +25,7 @@ from app.schemas.simulation import (
     SimulationRequest,
     SimulationResult,
 )
-from app.services.ai.claude_credit import ClaudeCreditService
+from app.services.ai.claude_credit import AIGenerationResult, ClaudeCreditService
 from app.services.compliance.base import ContentType
 from app.services.compliance.validator import CROAComplianceValidator
 from app.services.score_simulation import (
@@ -99,7 +99,7 @@ def run_simulation(
     body: SimulationRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> SimulationResult:
     """Run a score simulation for the given action.
 
@@ -110,7 +110,6 @@ def run_simulation(
     5. Persist result
     6. Return (or 422 if compliance fails)
     """
-    set_rls_user(db, user_id)
 
     if body.action_type not in _VALID_ACTION_TYPES:
         raise HTTPException(
@@ -152,9 +151,10 @@ def run_simulation(
 
     # 3. Claude explanation (graceful degradation)
     explanation_text = None
+    ai_cost_estimate = None
     try:
         claude_service = ClaudeCreditService()
-        explanation_text = claude_service.explain_simulation(
+        explain_result: AIGenerationResult | None = claude_service.explain_simulation(
             action_type=body.action_type,
             action_params=body.action_params,
             score_ranges=[
@@ -169,6 +169,9 @@ def run_simulation(
             factors=output.factors,
             confidence=output.confidence,
         )
+        if explain_result is not None:
+            explanation_text = explain_result.data
+            ai_cost_estimate = explain_result.cost_estimate
     except Exception as e:
         logger.warning("Claude explanation failed (graceful degradation): %s", e)
 
@@ -207,6 +210,7 @@ def run_simulation(
         compliance_status=compliance_status,
         confidence_level=output.confidence,
         factors={"factors": output.factors},
+        ai_cost_estimate=ai_cost_estimate,
     )
     db.add(sim_record)
     db.commit()
@@ -251,10 +255,9 @@ def run_simulation(
 def get_simulation_history(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> SimulationHistoryResponse:
     """Get simulation history for the authenticated user."""
-    set_rls_user(db, user_id)
 
     sims = (
         db.query(ScoreSimulation)

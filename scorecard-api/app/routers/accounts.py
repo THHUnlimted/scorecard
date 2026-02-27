@@ -10,7 +10,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.account import Account, AccountType, PaymentStatus
 from app.schemas.accounts import (
@@ -58,10 +58,9 @@ def create_account(
     body: AccountCreate,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> AccountResponse:
     """Create a new credit account for the authenticated user."""
-    set_rls_user(db, user_id)
 
     if body.account_type not in _VALID_ACCOUNT_TYPES:
         raise HTTPException(
@@ -95,10 +94,9 @@ def create_account(
 def list_accounts(
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> AccountListResponse:
     """List all credit accounts for the authenticated user."""
-    set_rls_user(db, user_id)
 
     accounts = (
         db.query(Account)
@@ -119,10 +117,9 @@ def update_account(
     body: AccountUpdate,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> AccountResponse:
     """Update an existing credit account."""
-    set_rls_user(db, user_id)
 
     acct = (
         db.query(Account)

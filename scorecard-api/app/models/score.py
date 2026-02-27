@@ -118,3 +118,6 @@ class ScoreSimulation(Base, TimestampMixin, UserOwnedMixin):
     factors: Mapped[Optional[dict]] = mapped_column(
         JSONB, nullable=True
     )
+    ai_cost_estimate: Mapped[Optional[float]] = mapped_column(
+        Float, nullable=True
+    )

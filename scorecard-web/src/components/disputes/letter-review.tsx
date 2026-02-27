@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import type { LetterDetailResponse } from "@/lib/api-client";
 import { api } from "@/lib/api-client";
 import { formatLetterType } from "@/lib/dispute-states";
@@ -20,6 +21,7 @@ interface LetterReviewProps {
  */
 export function LetterReview({ letters }: LetterReviewProps) {
   const [selectedIndex, setSelectedIndex] = useState(letters.length - 1);
+  const [downloadingFormat, setDownloadingFormat] = useState<"docx" | "pdf" | null>(null);
 
   if (letters.length === 0) {
     return (
@@ -49,16 +51,23 @@ export function LetterReview({ letters }: LetterReviewProps) {
     letter?.status === "sent";
 
   async function handleDownload(letterId: string, format: "docx" | "pdf") {
-    const blob =
-      format === "docx"
-        ? await api.letters.downloadDocx(letterId)
-        : await api.letters.downloadPdf(letterId);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `letter.${format}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setDownloadingFormat(format);
+    try {
+      const blob =
+        format === "docx"
+          ? await api.letters.downloadDocx(letterId)
+          : await api.letters.downloadPdf(letterId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `letter.${format}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    } catch {
+      toast.error("Download failed. Please try again.");
+    } finally {
+      setDownloadingFormat(null);
+    }
   }
 
   return (
@@ -180,21 +189,23 @@ export function LetterReview({ letters }: LetterReviewProps) {
             {letter.docx_path && (
               <button
                 onClick={() => handleDownload(letter.letter_id, "docx")}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                disabled={downloadingFormat !== null}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Download DOCX letter"
               >
-                <DocxIcon />
-                Download DOCX
+                {downloadingFormat === "docx" ? <Spinner /> : <DocxIcon />}
+                {downloadingFormat === "docx" ? "Downloading..." : "Download DOCX"}
               </button>
             )}
             {letter.pdf_path && (
               <button
                 onClick={() => handleDownload(letter.letter_id, "pdf")}
-                className="inline-flex items-center gap-2 rounded-lg bg-electric-blue px-4 py-2 text-sm font-medium text-white hover:bg-electric-blue-light transition-colors"
+                disabled={downloadingFormat !== null}
+                className="inline-flex items-center gap-2 rounded-lg bg-electric-blue px-4 py-2 text-sm font-medium text-white hover:bg-electric-blue-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Download PDF letter"
               >
-                <PdfIcon />
-                Download PDF
+                {downloadingFormat === "pdf" ? <Spinner /> : <PdfIcon />}
+                {downloadingFormat === "pdf" ? "Downloading..." : "Download PDF"}
               </button>
             )}
           </div>
@@ -227,6 +238,15 @@ function LetterStatusBadge({ status }: { status: string }) {
     >
       {labels[status] ?? status}
     </span>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+    </svg>
   );
 }
 

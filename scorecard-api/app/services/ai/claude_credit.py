@@ -7,12 +7,24 @@ explanation_text=None.
 
 import json
 import logging
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import anthropic
 
 from app.config import settings
 from app.services.ai.base import AIServiceError
+
+
+@dataclass
+class AIGenerationResult:
+    """Structured result from any Claude AI generation call."""
+
+    data: Any
+    cost_estimate: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 logger = logging.getLogger(__name__)
 
@@ -170,7 +182,7 @@ class ClaudeCreditService:
         score_ranges: list[dict],
         factors: list[str],
         confidence: str,
-    ) -> str | None:
+    ) -> AIGenerationResult | None:
         """Generate a plain-language explanation of simulation results.
 
         Returns None on failure (graceful degradation — the simulation
@@ -190,6 +202,8 @@ class ClaudeCreditService:
             return None
 
         last_error: Exception | None = None
+        total_input_tokens = 0
+        total_output_tokens = 0
         for attempt in range(1 + self._max_retries):
             try:
                 messages = [{"role": "user", "content": user_message}]
@@ -217,6 +231,9 @@ class ClaudeCreditService:
                     tool_choice={"type": "tool", "name": "submit_explanation"},
                 )
 
+                total_input_tokens += response.usage.input_tokens
+                total_output_tokens += response.usage.output_tokens
+
                 logger.info(
                     "AI usage [simulation_explain]: model=%s input=%d output=%d cost=$%.4f attempt=%d",
                     self._model,
@@ -239,7 +256,12 @@ class ClaudeCreditService:
                     last_error = AIServiceError("Empty explanation in tool_use")
                     continue
 
-                return explanation
+                return AIGenerationResult(
+                    data=explanation,
+                    cost_estimate=_estimate_cost(total_input_tokens, total_output_tokens),
+                    input_tokens=total_input_tokens,
+                    output_tokens=total_output_tokens,
+                )
 
             except anthropic.APITimeoutError:
                 logger.warning("Simulation explain timeout, attempt %d", attempt + 1)
@@ -267,7 +289,7 @@ class ClaudeCreditService:
         credit_profile: dict,
         goal_type: str,
         financial_constraints: dict,
-    ) -> list[dict] | None:
+    ) -> AIGenerationResult | None:
         """Generate 3 credit improvement paths from the user's profile.
 
         Returns None on failure (graceful degradation).
@@ -286,6 +308,8 @@ class ClaudeCreditService:
             return None
 
         last_error: Exception | None = None
+        total_input_tokens = 0
+        total_output_tokens = 0
         for attempt in range(1 + self._max_retries):
             try:
                 messages = [{"role": "user", "content": user_message}]
@@ -313,6 +337,9 @@ class ClaudeCreditService:
                     tool_choice={"type": "tool", "name": "submit_credit_paths"},
                 )
 
+                total_input_tokens += response.usage.input_tokens
+                total_output_tokens += response.usage.output_tokens
+
                 logger.info(
                     "AI usage [path_generation]: model=%s input=%d output=%d cost=$%.4f attempt=%d",
                     self._model,
@@ -337,7 +364,12 @@ class ClaudeCreditService:
                     )
                     continue
 
-                return paths
+                return AIGenerationResult(
+                    data=paths,
+                    cost_estimate=_estimate_cost(total_input_tokens, total_output_tokens),
+                    input_tokens=total_input_tokens,
+                    output_tokens=total_output_tokens,
+                )
 
             except anthropic.APITimeoutError:
                 logger.warning("Path generation timeout, attempt %d", attempt + 1)

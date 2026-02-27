@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
-from app.database import get_db, set_rls_user
+from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.gap import GapRecommendation, GapStatus
 from app.schemas.gaps import (
@@ -47,7 +47,7 @@ def list_gaps(
     status: Optional[str] = Query(
         None, description="Filter by status (pending, accepted, dismissed, prefilled)"
     ),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> GapRecommendationListResponse:
     """List gap recommendations for a user.
 
@@ -56,7 +56,6 @@ def list_gaps(
     """
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     service = GapDetectionService()
     gaps = service.get_user_gaps(user_id=user_id, db=db, status=status)
@@ -83,12 +82,11 @@ def get_gap(
     gap_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> GapRecommendationResponse:
     """Get a single gap recommendation by ID."""
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     service = GapDetectionService()
     gap = service.get_gap_by_id(gap_id, db)
@@ -118,7 +116,7 @@ def create_prefilled_dispute(
     body: PreFillRequest,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> PreFillResponse:
     """Create a pre-filled follow-up dispute from a gap recommendation.
 
@@ -128,7 +126,6 @@ def create_prefilled_dispute(
     """
     cid = body.correlation_id or _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     detection_service = GapDetectionService()
     gap = detection_service.get_gap_by_id(body.gap_recommendation_id, db)
@@ -196,12 +193,11 @@ def dismiss_gap(
     gap_id: uuid.UUID,
     request: Request,
     user_id: str = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_authed_db),
 ) -> GapRecommendationResponse:
     """Dismiss a gap recommendation (user decides not to act on it)."""
     cid = _correlation_id(request)
 
-    set_rls_user(db, user_id)
 
     service = GapDetectionService()
     gap = service.get_gap_by_id(gap_id, db)

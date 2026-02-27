@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-02-27 (Steps 3b + 3c complete — user data model, score simulation, path generation)
+> Last updated: 2026-02-27 (Step 3d complete — path sequencing engine, step state machine, dependency enforcement)
 
 ---
 
@@ -85,7 +85,7 @@
 | Clerk JWT middleware + CI/CD setup | xfail auth tests pass, GitHub Actions runs tests on push | ✅ Step 3a |
 | Score simulation engine (rule-based) | Per-model range estimates with confidence indicators and disclaimers | ✅ Step 3b |
 | Path generation engine (Recommended/Faster/Risky) | Three distinct strategies generated per user profile | ✅ Step 3c |
-| Path progress tracking + step sequencing | Timeline UI works, dependencies enforced, branching on failure | ⬜ Step 3d |
+| Path progress tracking + step sequencing | Timeline UI works, dependencies enforced, branching on failure | ✅ Step 3d |
 | CROA compliance extended to paths + simulation | Existing compliance validator covers all AI-generated path/score content | ✅ Steps 3b + 3c |
 | Path recalculation triggers | Material changes detected, diff-based UI updates | ⬜ Step 3e |
 
@@ -98,8 +98,8 @@
 | 3a | Clerk JWT middleware + CI/CD foundation | ✅ PR #1 merged |
 | 3b | Core user data model + score simulation engine | ✅ PR #2 merged |
 | 3c | Path data model + AI generation | ✅ Uncommitted |
-| 3-patch | Stabilization (3a/3b/3c debt) |
-| 3d | Path sequencing + dependency enforcement |
+| 3-patch | Stabilization (3a/3b/3c debt) | ✅ Folded into 3d pre-fixes |
+| 3d | Path sequencing + dependency enforcement | ✅ Uncommitted |
 | 3e | Path recalculation + triggers |
 | 3f | Web integration (paths, simulation, Score Builder) |
 | 3f-patch | Frontend + integration stabilization |
@@ -167,8 +167,8 @@ Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ Step 3a — Clerk JWT + CI/CD workflows
   ✅ Step 3b — User data model + score simulation (434 tests, migration 0006)
   ✅ Step 3c — Path data model + AI generation (505 tests, migration 0007)
-  ⬜ 3-patch — Stabilization
-  ⬜ Step 3d — Path sequencing + dependencies
+  ✅ 3-patch — Stabilization (folded into 3d pre-fixes)
+  ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
   ⬜ Step 3e — Path recalculation + triggers
   ⬜ Step 3f — Web integration
   ⬜ 3f-patch — Stabilization

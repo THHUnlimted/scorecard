@@ -124,7 +124,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - **`scorecard`** — superuser, for schema migrations and admin only. **NEVER use for application connections** (bypasses all RLS policies — this is PostgreSQL by design, cannot be overridden)
 - **`scorecard_app`** — non-superuser, for all application and test connections. RLS policies apply.
 - Production `DATABASE_URL` must use `scorecard_app`. If it uses `scorecard`, every user can see every other user's data.
-- The RLS context (`SET LOCAL app.current_user_id`) is transaction-scoped. After `db.commit()`, it's cleared. The `after_begin` event listener in `app/database.py` automatically re-sets it. Do not call `set_rls_user()` manually in endpoints — it's handled by the `get_db()` dependency.
+- The RLS context (`SET LOCAL app.current_user_id`) is transaction-scoped. After `db.commit()`, it's cleared. The `after_begin` event listener in `app/database.py` automatically re-sets it.
+- **`get_authed_db()`** in `app/dependencies.py` is the centralized RLS dependency — all routers use it. It combines `get_current_user_id()` + `get_db()` + `set_rls_user()` into one. Do not call `set_rls_user()` manually in endpoints.
 - `set_rls_user()` is dialect-aware: no-op on SQLite, enforced on PostgreSQL.
 
 ### JWT Authentication (Implemented in Step 3a)
@@ -140,7 +141,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 331 pass + 1 xfail + 20 integration (post-Step 3a: added JWT middleware tests, removed auth gap xfails)
+- Test count: 531 pass + 1 xfail + 20 integration (post-Step 3d: step state machine, dependency resolution, 5 new endpoints)
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 
@@ -193,17 +194,23 @@ scorecard-api/
 └── pyproject.toml           # Dependencies, requires-python >= 3.12
 ```
 
-### API Endpoints (19 total)
+### API Endpoints (39 total)
 - Health: `GET /api/v1/health`
 - Disputes: `GET /api/v1/disputes` (list by user)
 - Workflow: `GET /disputes/{id}/state`, `POST /disputes/{id}/transition`, `GET /disputes/{id}/history`
 - Letters: `POST /letters/validate`, `POST /letters/render`, `POST /letters/{id}/export-pdf`, `GET /letters/{id}`, `GET /letters/instances/{id}/letters`, `GET /letters/{id}/download/docx`, `GET /letters/{id}/download/pdf`
 - Gaps: `GET /gaps`, `GET /gaps/{id}`, `POST /gaps/prefill`, `PATCH /gaps/{id}/dismiss`
+- Users: `POST /users/profile` (upsert), `GET /users/profile`
+- Accounts: `POST /accounts`, `GET /accounts`, `PUT /accounts/{id}`
+- Scores: `POST /scores`, `GET /scores`, `GET /scores/latest`
+- Simulation: `POST /simulation/estimate`, `GET /simulation/history`
+- Paths: `POST /paths/generate`, `GET /paths`, `GET /paths/{id}`, `GET /paths/{id}/steps`, `PATCH /paths/{id}/steps/{stepId}`
+- Step Workflow: `POST /paths/{id}/steps/{stepId}/start`, `POST /paths/{id}/steps/{stepId}/complete`, `POST /paths/{id}/steps/{stepId}/fail`, `GET /paths/{id}/progress`, `POST /paths/{id}/steps/{stepId}/contingency`
 
-### Existing AI Abstraction Methods
+### AI Abstraction Methods
 - `generate_dispute_letter()` — implemented in ClaudeDisputeService
-- `calculate_paths()` — stub on CreditAIService ABC (Phase 3)
-- `simulate_score_impact()` — stub on CreditAIService ABC (Phase 3)
+- `calculate_paths()` — returns `AIGenerationResult` with paths + cost/token data
+- `explain_simulation()` — returns `AIGenerationResult` with explanation + cost/token data
 - `generate_guidance()` — stub on CreditAIService ABC (Phase 3+)
 
 ---
@@ -275,10 +282,10 @@ Phase 2: Dispute Engine — COMPLETE
 
 Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ Step 3a — Clerk JWT + CI/CD workflows
-  ⬜ Step 3b — User data model + score simulation
-  ⬜ Step 3c — Path data model + AI generation
-  ⬜ 3-patch — Stabilization
-  ⬜ Step 3d — Path sequencing + dependencies
+  ✅ Step 3b — User data model + score simulation
+  ✅ Step 3c — Path data model + AI generation
+  ✅ 3-patch — Stabilization (folded into 3d pre-fixes)
+  ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
   ⬜ Step 3e — Path recalculation + triggers
   ⬜ Step 3f — Web integration
   ⬜ 3f-patch — Stabilization
