@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-02-27 (Step 3f-infra complete — frontend infrastructure, fonts, API client, hooks, stores)
+> Last updated: 2026-02-27 (Step 3f-patch complete — stabilization, Vitest framework, 69 frontend tests)
 
 ---
 
@@ -102,8 +102,8 @@
 | 3d | Path sequencing + dependency enforcement + pre-fixes | ✅ PR #5 merged |
 | 3e | Path recalculation + triggers | ✅ PR #6 merged |
 | 3f-infra | Frontend infrastructure (fonts, API client, hooks, stores) | ✅ PR pending |
-| 3f-pages | Web integration pages (paths, simulation, Score Builder) |
-| 3f-patch | Frontend + integration stabilization |
+| 3f-pages | Web integration pages (paths, simulation, Score Builder) | ✅ PR pending |
+| 3f-patch | Frontend + integration stabilization | ✅ |
 | 3g | Test hardening + guiding file updates + v0.3.0 tag |
 
 Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
@@ -172,7 +172,7 @@ Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
   ✅ Step 3e — Path recalculation + triggers (607 tests, migration 0009)
   ✅ Step 3f-infra — Frontend infrastructure (fonts, API client, hooks, stores)
-  ⬜ Step 3f-pages — Web integration pages
-  ⬜ 3f-patch — Stabilization
+  ✅ Step 3f-pages — Web integration pages (5 pages, 17 components, path-helpers, score-builder-data)
+  ✅ 3f-patch — Stabilization (69 frontend tests, phantom endpoint fix, Zustand persist, disclaimer)
   ⬜ Step 3g — Test hardening + v0.3.0 tag
 ```
