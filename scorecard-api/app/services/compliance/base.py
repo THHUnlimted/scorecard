@@ -1,18 +1,26 @@
 """ComplianceValidator abstract base class.
 
 This ABC defines the interface for compliance validation of AI-generated
-dispute letter drafts.  The concrete implementation lives in
-app/services/compliance/validator.py (created in Step 2c).
+dispute letter drafts and free-text simulation output.  The concrete
+implementation lives in app/services/compliance/validator.py.
 
 No default implementation is provided here — only the interface.  Any code
-that calls validate_draft() must use a concrete subclass.
+that calls validate_draft() or validate_text() must use a concrete subclass.
 """
 
+import enum
 from abc import ABC, abstractmethod
 
 from pydantic import BaseModel, Field
 
 from app.schemas.ai import DisputeLetterDraft
+
+
+class ContentType(str, enum.Enum):
+    """Type of content being validated — determines which rule set applies."""
+
+    DISPUTE_LETTER = "dispute_letter"
+    SIMULATION_LANGUAGE = "simulation_language"
 
 
 class ComplianceResult(BaseModel):
@@ -50,6 +58,20 @@ class ComplianceValidator(ABC):
 
         Args:
             draft: The AI-generated letter draft to validate.
+
+        Returns:
+            ComplianceResult with passed=True if compliant, or passed=False
+            with a list of specific violations.
+        """
+        ...
+
+    @abstractmethod
+    def validate_text(self, text: str, content_type: ContentType) -> ComplianceResult:
+        """Validate free-form text against compliance rules.
+
+        Args:
+            text: The text to validate.
+            content_type: Determines which rule set to apply.
 
         Returns:
             ComplianceResult with passed=True if compliant, or passed=False

@@ -1,10 +1,17 @@
 """Declarative base and common mixins for all ORM models."""
 
+import enum
 import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Bureau(str, enum.Enum):
+    EXPERIAN = "experian"
+    EQUIFAX = "equifax"
+    TRANSUNION = "transunion"
 
 
 class Base(DeclarativeBase):

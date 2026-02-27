@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: CROA provisions, guardrail implementation, prohibited actions, language filtering
-> Last updated: 2026-02-25 (Phase 2 implementation notes added, repo initialized)
+> Last updated: 2026-02-26 (Step 3b — simulation language compliance added)
 
 ---
 
@@ -93,11 +93,31 @@ Every recommendation, generated letter, predicted score range, and user action m
 
 This is **router-level enforcement**, not just service-level — a compromised service layer cannot bypass the gate.
 
-### Phase 3 Extension Required
+### Phase 3 Extension: Simulation Language (Step 3b)
 
-The compliance validator currently covers **dispute letters only**. Phase 3 must extend it to cover:
+The compliance validator now covers **dispute letters and simulation output**.
+
+**What was added:**
+
+1. **`ContentType` enum** (`app/services/compliance/base.py`) — Routes text to the correct rule set:
+   - `DISPUTE_LETTER` — existing letter rules (guarantee_language + prohibited_phrases + prohibited_actions)
+   - `SIMULATION_LANGUAGE` — simulation-specific rules + guarantee_language (always checked)
+
+2. **`validate_text(text, content_type)` method** — new abstract method on `ComplianceValidator` ABC. Takes raw text and a `ContentType`, returns the same `ComplianceResult`. Used by the simulation router for AI-generated explanation text.
+
+3. **`simulation_language` category in `prohibited_phrases.yaml`** — Phrases: "guaranteed score", "guaranteed increase", "your score will increase", "will definitely", "exact score", "credit repair", etc. Patterns: `score\s+will\s+(increase|improve|go\s+up)`, `will\s+raise\s+your\s+score`, `guaranteed\s+to\s+(increase|improve)`, etc.
+
+4. **Compliance gating on simulation output** — The simulation router validates Claude-generated explanations via `validator.validate_text(explanation, ContentType.SIMULATION_LANGUAGE)`. If compliance fails, the simulation record is still stored (for audit), but the endpoint returns HTTP 422 with `COMPLIANCE_FAILED` error code and the `simulation_id`.
+
+**Allowed language:** "could", "may", "estimated", "potential", range-based outputs.
+**Blocked language:** "will increase", "guaranteed improvement", "exact score", "definitely increase".
+
+Verified by 15 tests in `tests/test_compliance_simulation.py` covering phrase blocking, pattern matching, content type routing, and backward compatibility with `validate_draft()`.
+
+### Phase 3 Extension Still Required
+
+The compliance validator still needs to cover:
 - Path recommendations ("This path will improve your score" → blocked)
-- Score simulation output ("Your score will increase by 25 points" → blocked)
 - Step descriptions in credit building paths
 - Any AI-generated guidance text
 

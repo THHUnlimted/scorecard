@@ -35,6 +35,19 @@ class CreditAIService(ABC):
         """
         ...
 
+    def simulate_score_impact(self, **kwargs) -> None:
+        """Generate a natural-language explanation of score simulation results.
+
+        Not abstract — concrete implementation lives in ClaudeCreditService.
+        Subclasses that do not support simulation may leave this as-is.
+
+        Raises:
+            NotImplementedError: If the subclass does not override this method.
+        """
+        raise NotImplementedError(
+            "simulate_score_impact not implemented — use ClaudeCreditService"
+        )
+
 
 class AIServiceError(Exception):
     """Raised when the AI service fails after exhausting retries."""
