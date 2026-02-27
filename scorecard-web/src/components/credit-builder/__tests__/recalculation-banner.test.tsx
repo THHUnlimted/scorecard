@@ -7,12 +7,13 @@ const mockRecalculation = {
   id: "recalc-1",
   user_id: "user-1",
   trigger_type: "score_change",
+  trigger_data: null,
   status: "completed",
   diff_summary: { summary: "Score improved by 10 points" },
   new_path_id: "new-path-1",
   old_path_id: "old-path-1",
+  error_message: null,
   created_at: "2024-06-01T00:00:00Z",
-  completed_at: "2024-06-01T00:01:00Z",
 };
 
 // Mock localStorage

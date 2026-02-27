@@ -20,7 +20,8 @@ function makeStep(overrides: Partial<StepResponse> = {}): StepResponse {
     verification_notes: null,
     depends_on: [],
     completed_at: null,
-    started_at: null,
+    compliance_status: "compliant",
+    created_at: "2024-01-01T00:00:00Z",
     ...overrides,
   };
 }
