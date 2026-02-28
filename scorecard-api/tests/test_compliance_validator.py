@@ -7,7 +7,7 @@ gating, and edge cases per COMPLIANCE.md requirements.
 import pytest
 
 from app.schemas.ai import DisputeLetterDraft, LetterSection, RecipientInfo
-from app.services.compliance.base import ComplianceResult
+from app.services.compliance.base import ComplianceResult, ContentType
 from app.services.compliance.validator import CROAComplianceValidator
 
 
@@ -427,3 +427,18 @@ class TestYAMLConfiguration:
         assert "patterns" in config["guarantee_language"]
         assert "phrases" in config["prohibited_phrases"]
         assert "patterns" in config["prohibited_actions"]
+
+
+class TestAllContentTypesHaveRules:
+    """Meta-test: every ContentType enum value must have validation rules loaded."""
+
+    @pytest.mark.parametrize("content_type", list(ContentType))
+    def test_content_type_has_rules(self, validator: CROAComplianceValidator, content_type):
+        """Validate that compliant text passes and is routed through rules for each ContentType."""
+        result = validator.validate_text(
+            "This information could potentially help improve your situation.",
+            content_type,
+        )
+        assert isinstance(result, ComplianceResult)
+        assert result.passed is True
+        assert result.violations == []

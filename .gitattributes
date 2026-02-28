@@ -1,0 +1,14 @@
+# Force LF line endings everywhere (project runs in Docker/Linux containers)
+* text=auto eol=lf
+
+# Binary files — do not attempt text conversion
+*.docx binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary

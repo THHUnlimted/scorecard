@@ -1,7 +1,7 @@
 # Test Inventory — Scorecard API
 
 Generated: Step 3c
-Updated: Step 3f-patch
+Updated: Step 3g
 Python: 3.12.12
 Pytest: 8.4.2
 
@@ -17,10 +17,11 @@ Pytest: 8.4.2
 | test_compliance_paths.py | 6 | 3c | PATH_RECOMMENDATION compliance checks |
 | test_compliance_simulation.py | 15 | 3b | SCORE_PREDICTION compliance checks |
 | test_compliance_status.py | 8 | 2c | Compliance status model tests |
-| test_compliance_validator.py | 62 | 2c | +32 from parametrize (prohibited phrases, FCRA sections) |
+| test_compliance_validator.py | 65 | 2c/3g | +3 from ContentType parametrize meta-test (3g) |
 | test_disputes_list.py | 6 | 2g | Disputes list endpoint tests |
 | test_encryption.py | 11 | 2d | Field-level encryption tests |
 | test_errors.py | 2 | 2b | Structured error response tests |
+| test_full_journey.py | 2 | 3g | E2E user lifecycle + score change recalculation |
 | test_gap_detection.py | 21 | 2e | Gap detection service |
 | test_gap_endpoints.py | 13 | 2e | Gap API endpoint tests |
 | test_ge_codepath.py | 5 | 2e/2g-patch | 4 mock tests + 1 real GE test |
@@ -32,23 +33,24 @@ Pytest: 8.4.2
 | test_letter_endpoints.py | 10 | 2c | Letter generation endpoint tests |
 | test_letter_service.py | 22 | 2c | +4 from parametrize (letter types) |
 | test_normalization.py | 28 | 2e | Tradeline normalization tests |
-| test_path_endpoints.py | 16 | 3c | Path generation, list, get, step updates. 3f-patch: fixed phantom /users/me |
-| test_path_generation_service.py | 8 | 3e | Extracted path generation service tests. 3f-patch: fixed phantom /users/me |
+| test_path_endpoints.py | 16 | 3c | Path generation, list, get, step updates |
+| test_path_generation_service.py | 8 | 3e | Extracted path generation service tests |
 | test_path_models.py | 18 | 3c | Model instantiation, enums, versioned, mixins |
 | test_path_service.py | 19 | 3c | DAG validation, financial constraints, step order |
 | test_pdf_service.py | 6 | 2c | PDF export service tests |
-| test_recalculation.py | 31 | 3e | Recalculation endpoints, triggers, Celery task. 3f-patch: fixed phantom /users/me |
+| test_recalculation.py | 31 | 3e | Recalculation endpoints, triggers, Celery task |
 | test_recalculation_service.py | 37 | 3e | Recalculation service: detect changes, compute diff, carry-over |
 | test_rls.py | 0 | 2a/2g-patch | Empty — integration tests superseded |
 | test_score_endpoints.py | 9 | 3b | Score recording, listing, latest |
 | test_score_simulation.py | 53 | 3b | Score simulation engine (rule-based) |
 | test_simulation_endpoints.py | 8 | 3b | Simulation estimate + history |
 | test_step_endpoints.py | 10 | 3d | Step workflow endpoints (start, complete, fail, progress, contingency) |
-| test_step_workflow.py | 17 | 3d | StepWorkflowService: transitions, dependencies, carry-over |
+| test_step_verification.py | 19 | 3g | Auto-verification Celery task: score/account criteria + full task |
+| test_step_workflow.py | 21 | 3d/3g | StepWorkflowService: transitions, deps, carry-over (+4 in 3g) |
 | test_user_endpoints.py | 7 | 3b | User profile CRUD |
 | test_workflow.py | 44 | 2d | Dispute state machine tests |
 | test_workflow_endpoints.py | 11 | 2d | Workflow API endpoint tests |
-| **Unit total** | **642** | | 607 pass + 34 skip + 1 xfail |
+| **Unit total** | **670** | | 635 pass + 34 skip + 1 xfail |
 
 ## Integration Tests (tests/integration/)
 
@@ -56,13 +58,15 @@ Pytest: 8.4.2
 |---|---|---|---|
 | test_e2e.py | 1 | 2g | Full dispute lifecycle E2E |
 | test_encryption_docker.py | 4 | 2g | PII encryption against real Postgres |
+| test_phase3b_encryption.py | 2 | 3b | User email + account number encryption at rest |
 | test_phase3b_rls.py | 8 | 3b | RLS for users, accounts, scores, score_simulations |
 | test_phase3c_rls.py | 4 | 3c | RLS for credit_paths, path_steps |
+| test_phase3d_rls.py | 4 | 3g | RLS for path_step_transitions, path_recalculations |
 | test_rls_comprehensive.py | 10 | 2g/2g-patch | ORM-level RLS for all 5 tables |
 | test_rls_docker.py | 5 | 2g | Raw SQL RLS isolation tests |
-| **Integration total** | **32** | | Requires Docker Postgres |
+| **Integration total** | **38** | | Requires Docker Postgres |
 
-## Grand Total: 674 collected (642 unit + 32 integration), 607 pass + 34 skip + 1 xfail
+## Grand Total: 708 collected (670 unit + 38 integration), 635 pass + 34 skip + 1 xfail
 
 ## Frontend Tests (scorecard-web)
 
@@ -77,6 +81,8 @@ Pytest: 8.4.2
 | credit-builder/simulation-disclaimer.test.tsx | 2 | 3f-patch | Text content, role="alert" |
 | credit-builder/action-params-form.test.tsx | 7 | 3f-patch | Correct fields per action type |
 | credit-builder/recalculation-banner.test.tsx | 3 | 3f-patch | Show/hide/dismiss via localStorage |
+| credit-builder/paths/page.test.tsx | 3 | 3g | Path Selection page: loading, empty, data render |
+| credit-builder/simulate/page.test.tsx | 2 | 3g | Simulation page: header, action buttons |
 | score-builder/hero-card.test.tsx | 3 | 3f-patch | Brand/name, badge, offer link |
 | score-builder/approval-badge.test.tsx | 5 | 3f-patch | 4 levels + correct colors, aria-label |
 | score-builder/score-goal.test.tsx | 3 | 3f-patch | Current/target scores, model label |
@@ -87,7 +93,7 @@ Pytest: 8.4.2
 | score-builder/factor-carousel.test.tsx | 3 | 3f-patch | All cards + tip, dot nav count, carousel |
 | stores/use-path-store.test.ts | 4 | 3f-patch | Initial null, setter, persist key |
 | stores/use-simulation-store.test.ts | 4 | 3f-patch | Initial state, setters, reset |
-| **Frontend total** | **69** | | All pass (Vitest + Testing Library) |
+| **Frontend total** | **74** | | All pass (Vitest + Testing Library) |
 
 ## Test Helpers (tests/)
 
@@ -95,6 +101,8 @@ Pytest: 8.4.2
 |---|---|---|
 | helpers.py | `assert_error_response()` for structured error checking | 3c |
 | conftest.py | `auth_headers_for()`, `create_test_token()`, `MockJWKSClient` | 3a |
+| README.md | Mock target reference docs, running instructions | 3g |
+| SQLITE_DEBT.md | SQLite workaround inventory + Phase 3 evaluation | 2c/3g |
 
 ## xfailed Tests
 

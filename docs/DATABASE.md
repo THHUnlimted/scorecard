@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-27 (Step 3d — path_step_transitions table, step state machine, ai_cost tracking)
+> Last updated: 2026-02-27 (Step 3g — Phase 3 complete, path_recalculations documented, v0.3.0)
 
 ---
 
@@ -34,7 +34,9 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 
 **Tables with RLS enabled (Step 3c):** credit_paths, path_steps. Verified by 4 dedicated RLS integration tests in `tests/integration/test_phase3c_rls.py`.
 
-**Tables with RLS enabled (Step 3d):** path_step_transitions. Append-only audit trail for step workflow state transitions.
+**Tables with RLS enabled (Step 3d):** path_step_transitions. Append-only audit trail for step workflow state transitions. Verified by 2 RLS integration tests in `tests/integration/test_phase3d_rls.py`.
+
+**Tables with RLS enabled (Step 3e):** path_recalculations. Verified by 2 RLS integration tests in `tests/integration/test_phase3d_rls.py`.
 
 ## Audit Logging
 
@@ -86,7 +88,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (Phase 2)
 
-8 migrations, single head. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+9 migrations, single head at `0009`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -112,6 +114,11 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 ### Built (Step 3d)
 - **path_step_transitions** — Append-only audit trail for step workflow state machine transitions. UUID PK. Columns: `id`, `step_id` (FK → path_steps.id), `user_id`, `from_status`, `to_status`, `trigger` (start, complete, fail, skip, unlock), `actor_type` (user, system), `actor_id`, `metadata` (JSONB), `created_at`. RLS enabled. **No continuum versioning** — append-only by design (INSERT only). Index on `(step_id, created_at)`. Follows same pattern as `dispute_state_transitions`. System-only triggers (unlock) enforce actor_type=system at the service layer.
 - **score_simulations.ai_cost_estimate** — New Float column added to track AI generation cost per simulation.
+
+### Built (Step 3e)
+- **path_recalculations** — Tracks path recalculation events triggered by credit profile changes. String PK (`generate_uuid`). Columns: `id`, `user_id`, `trigger_type` (manual, score_change, utilization_change, new_account), `trigger_data` (JSONB, nullable), `old_path_id` (FK → credit_paths.id, nullable), `new_path_id` (FK → credit_paths.id, nullable), `diff_summary` (JSONB, nullable — contains `summary`, `added_steps`, `removed_steps`, `modified_steps`, `preserved_steps`), `status` (pending, completed, failed, skipped), `error_message` (Text, nullable), timestamps. RLS via UserOwnedMixin. Indexes: `(user_id, created_at)`, `(user_id, status)`.
+- **users.last_recalculation_at** — DateTime(timezone=True) column for 24-hour recalculation frequency cap enforcement. Compared against current time in both HTTP endpoint and Celery task.
+- **credit_paths.status** — Added `SUPERSEDED` to PathStatus enum. Old paths are marked SUPERSEDED when replaced by recalculation. Enum values: active, completed, abandoned, **superseded**.
 
 ### Not yet built (Phase 4+)
 - **products** — Credit card/loan catalog with per-product approval criteria (Phase 4)

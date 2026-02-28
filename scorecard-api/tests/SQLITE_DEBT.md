@@ -93,3 +93,34 @@ To eliminate all SQLite workarounds:
 (instant). Consider keeping SQLite for fast unit tests that don't touch
 RLS/encryption/JSONB, and using Docker Postgres only for integration tests
 that verify production-critical behavior.
+
+---
+
+## Phase 3 Evaluation (Step 3g)
+
+**Recommendation: Keep SQLite for unit tests.** No migration to Docker Postgres
+for the unit test suite at this time.
+
+### Rationale
+
+- **Speed:** 607+ unit tests run in ~10s on SQLite vs ~30-60s estimated on
+  Docker Postgres. Fast feedback loops matter more as the test count grows.
+- **Workaround count:** 6 workarounds total, all non-blocking and well-documented.
+  No new workarounds were needed in Phase 3 (Steps 3a–3f).
+- **Defensive code only:** The timezone normalization in `recalculation.py` is
+  defensive — it handles both timezone-aware and naive datetimes, which is correct
+  behavior for production code regardless of test backend.
+- **Integration coverage:** RLS, encryption, and JSONB behavior are already verified
+  against Docker Postgres in `tests/integration/`. This provides confidence that
+  production-critical Postgres features work correctly.
+- **No false positives:** No test failures have been caused by SQLite/Postgres
+  divergence since the workarounds were introduced.
+
+### Re-evaluate Triggers
+
+Re-evaluate this decision in Phase 4 if:
+- Workaround count grows beyond 8
+- A SQLite/Postgres behavioral difference causes a production bug
+- Test suite exceeds 1000 unit tests (speed delta becomes more significant)
+- New features require Postgres-specific capabilities in unit tests (e.g., CTEs,
+  window functions in application code that tests need to exercise)

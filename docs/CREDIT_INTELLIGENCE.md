@@ -283,3 +283,23 @@ Not every data change warrants recalculation. Only these trigger it:
 - Route ordering: recalculation endpoints registered before `/{path_id}` to prevent "recalculations" matching as path_id
 
 **Test coverage:** 76 new tests (8 path generation service + 37 recalculation service + 31 endpoint/trigger/task). Total: 607 pass + 1 xfail.
+
+### Step 3g Implementation Notes (Test Hardening)
+
+**Phase 3 completion summary:**
+- Auto-verification Celery task (`step_verification.py`) now has 19 unit tests covering `_check_score_criteria`, `_check_account_criteria`, and full task execution
+- Cross-path carry-over has 4 unit tests verifying identity tuple matching: `(action_type, action_params.account_reference, action_params.target_criteria)`
+- Path superseding: when recalculation completes, old path status → `SUPERSEDED`, new path status → `active`
+- RLS verified on path_step_transitions and path_recalculations tables (4 integration tests)
+- Full user journey test: profile → score → path generation → step start → step complete → dependency cascade unlock
+- Score change → recalculation E2E test: 15pt change → task dispatched → old path superseded → new path active → diff_summary stored
+
+**Auto-verification task behavior:**
+- Runs every 6h via Celery Beat
+- Queries all `PathStep` with `status=in_progress` and `verification_type` in (score_check, account_update)
+- For `score_check`: compares user's latest score against `action_params.target_score`
+- For `account_update`: checks balance ≤ target_balance AND payment_status matches target_payment_status
+- Errors on individual steps are caught and logged, processing continues to next step
+- Returns `{"checked": N, "completed": M}`
+
+**Final test counts (Phase 3):** 635 backend unit + 1 xfail, 38 integration, 74 frontend = **747 total**

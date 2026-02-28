@@ -28,7 +28,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 ```
 
 **GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
-**Current tag:** `v0.2.0` (Phase 2 complete)
+**Current tag:** `v0.3.0` (Phase 3 complete)
 
 ## Read Before You Build
 
@@ -110,7 +110,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - `/_not-found` always statically prerenders — root layout must handle missing Clerk keys gracefully
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
-- Design tokens in Tailwind config but fonts (Playfair Display, Inter) not yet loaded via next/font
+- Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)
@@ -131,7 +131,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 ### JWT Authentication (Implemented in Step 3a)
 - `JWTAuthMiddleware` in `app/middleware/auth.py` validates Clerk JWTs at the middleware level — a forgotten decorator cannot bypass auth
 - `get_current_user_id()` dependency extracts verified user_id from `request.state.user_id` (set by middleware)
-- All 19 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
+- All 42 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
 - JWKS keys cached for 1 hour via `PyJWKClient(cache_jwk_set=True, lifespan=3600)`
 - Tests use `MockJWKSClient` + RSA key pair in `conftest.py` — call `auth_headers_for(user_id)` in all endpoint tests
 - Public paths exempt from auth: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`
@@ -141,13 +141,13 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 531 pass + 1 xfail + 20 integration (post-Step 3d: step state machine, dependency resolution, 5 new endpoints)
+- Test count: 635 backend pass + 1 xfail, 38 integration, 74 frontend (post-Step 3g)
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 
 ### CI/CD (GitHub Actions — Implemented in Step 3a)
 - `.github/workflows/backend-tests.yml` — Python 3.12, Postgres 16, Redis 7; runs unit + integration tests on scorecard-api changes
-- `.github/workflows/frontend-build.yml` — Node 20, pnpm 9; type check + build on scorecard-web changes
+- `.github/workflows/frontend-build.yml` — Node 20, pnpm 9; type check + Vitest + build on scorecard-web changes
 - `.github/workflows/migration-check.yml` — Verifies single Alembic head + migrations run clean on model changes
 - **Repository secrets needed:** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (for frontend build)
 - Path-scoped triggers: each workflow only runs when its project's files change
@@ -159,6 +159,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Every AI-generated user-facing string must pass through the compliance language filter (see `docs/COMPLIANCE.md`)
 - Single error format on all API endpoints: `{"error_code": "...", "message": "...", "correlation_id": "..."}`
 - Dual state machine pattern: dispute workflow uses `transitions` library (in-memory state); step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails.
+- `AIGenerationResult` dataclass (in `app/services/ai/claude_credit.py`): all AI service methods return this — wraps data + cost_estimate + input_tokens + output_tokens.
 
 ### Local Development Environment (Windows)
 - Canonical working directory: `C:/Users/micha/scorecard/` (the git repo)
@@ -185,7 +186,7 @@ scorecard-api/
 │   ├── schemas/             # Pydantic v2 request/response models
 │   ├── services/            # Business logic (workflow, letters, gap_detection, encryption, compliance)
 │   └── database.py          # Session management, RLS context, after_begin listener
-├── migrations/              # Alembic (5 migrations, single head)
+├── migrations/              # Alembic (9 migrations, single head at 0009)
 ├── tests/
 │   ├── integration/         # Docker Postgres tests (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py            # Unit tests (SQLite)
@@ -195,7 +196,7 @@ scorecard-api/
 └── pyproject.toml           # Dependencies, requires-python >= 3.12
 ```
 
-### API Endpoints (39 total)
+### API Endpoints (42 total)
 - Health: `GET /api/v1/health`
 - Disputes: `GET /api/v1/disputes` (list by user)
 - Workflow: `GET /disputes/{id}/state`, `POST /disputes/{id}/transition`, `GET /disputes/{id}/history`
@@ -207,11 +208,12 @@ scorecard-api/
 - Simulation: `POST /simulation/estimate`, `GET /simulation/history`
 - Paths: `POST /paths/generate`, `GET /paths`, `GET /paths/{id}`, `GET /paths/{id}/steps`, `PATCH /paths/{id}/steps/{stepId}`
 - Step Workflow: `POST /paths/{id}/steps/{stepId}/start`, `POST /paths/{id}/steps/{stepId}/complete`, `POST /paths/{id}/steps/{stepId}/fail`, `GET /paths/{id}/progress`, `POST /paths/{id}/steps/{stepId}/contingency`
+- Recalculation: `GET /paths/recalculations`, `GET /paths/recalculations/{id}`, `POST /paths/recalculate`
 
 ### AI Abstraction Methods
 - `generate_dispute_letter()` — implemented in ClaudeDisputeService
-- `calculate_paths()` — returns `AIGenerationResult` with paths + cost/token data
-- `explain_simulation()` — returns `AIGenerationResult` with explanation + cost/token data
+- `calculate_paths()` — returns `AIGenerationResult` dataclass (data + cost_estimate + input_tokens + output_tokens)
+- `explain_simulation()` — returns `AIGenerationResult` dataclass with explanation + cost/token data
 - `generate_guidance()` — stub on CreditAIService ABC (Phase 3+)
 
 ---
@@ -238,7 +240,7 @@ main
 └── phase-3/patch
 ```
 
-**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete.
+**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete (current).
 
 **Branch protection on `main`:**
 - ✅ Restrict deletions
@@ -281,14 +283,16 @@ Phase 2: Dispute Engine — COMPLETE
   ✅ Steps 2a–2g + patches — 335 tests, clean build
   Tagged v0.2.0 on GitHub
 
-Phase 3: Credit Building Intelligence — IN PROGRESS
+Phase 3: Credit Building Intelligence — COMPLETE
   ✅ Step 3a — Clerk JWT + CI/CD workflows
   ✅ Step 3b — User data model + score simulation
   ✅ Step 3c — Path data model + AI generation
   ✅ 3-patch — Stabilization (folded into 3d pre-fixes)
-  ✅ Step 3d — Path sequencing + dependencies (531 tests, migration 0008)
-  ⬜ Step 3e — Path recalculation + triggers
-  ⬜ Step 3f — Web integration
-  ⬜ 3f-patch — Stabilization
-  ⬜ Step 3g — Test hardening + v0.3.0 tag
+  ✅ Step 3d — Path sequencing + dependencies (migration 0008)
+  ✅ Step 3e — Path recalculation + triggers (migration 0009)
+  ✅ Step 3f — Web integration (3f-infra + 3f-pages + 3f-patch)
+  ✅ Step 3g — Test hardening + documentation + v0.3.0 tag
+  Tagged v0.3.0
+
+Phase 4: Growth Features — NEXT
 ```
