@@ -127,6 +127,18 @@ The compliance validator now covers **dispute letters, simulation output, and pa
 3. **Compliance gating in paths router** — Every path title, description, tradeoffs text, and step title/description is validated via `validate_text(text, ContentType.PATH_RECOMMENDATION)` before persistence. Failed compliance sets `compliance_status = "compliance_failed"` on the path/step record.
 
 **Allowed language (paths):** "could improve", "may result in", "estimated increase of 15-30 points", "potential improvement"
+
+### Phase 3 Compliance Test Coverage Summary (Step 3g)
+
+| ContentType | Test file | Test count | Covers |
+|---|---|---|---|
+| DISPUTE_LETTER | test_compliance_validator.py | 62 | Prohibited phrases, patterns, guarantees, edge cases |
+| SIMULATION_LANGUAGE | test_compliance_simulation.py | 15 | Simulation-specific phrases, patterns, backward compat |
+| PATH_RECOMMENDATION | test_compliance_paths.py | 6 | Path-specific validation, hedging language |
+| All types | test_compliance_validator.py | 3 | Parametrized meta-test: every ContentType has rules loaded |
+| **Total** | | **86** | |
+
+Compliance blocks all 3 content types with HTTP 422 (`COMPLIANCE_FAILED`). Failed records are stored for audit.
 **Blocked language (paths):** "will improve your score", "guaranteed increase", "credit repair service", "definitely raise"
 
 Verified by 6 tests in `tests/test_compliance_paths.py` covering hedging language (pass), guarantee language (fail), credit repair terminology (fail), educational language (pass), outcome promises (fail), and empty text (pass).

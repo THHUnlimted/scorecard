@@ -79,3 +79,15 @@ Credit scoring rules, bureau policies, and regulations change. This system track
 | changedetection.io | KEEP | Web page change detection, point at CFPB/FTC/state AG pages |
 | RSSHub | KEEP | Unified RSS feeds from multiple regulatory agencies |
 | CFPB data API | ADD | Structured data at data.consumerfinance.gov, more reliable than scraping |
+
+---
+
+## Phase 3 Context
+
+Phase 3 built the infrastructure these features depend on:
+- **Score Builder carousel** is operational — per-product approval odds, factor cards, tip cards
+- **Simulation engine** provides rule-based score impact estimates with compliance-gated explanations
+- **Path generation + recalculation** can trigger re-evaluation when credit profile changes
+- **Step workflow** tracks user progress through credit improvement actions with auto-verification
+
+Phase 4 can build payment reminders (leveraging accounts data), pre-approval matching (leveraging simulation + Score Builder), and regulatory monitoring (leveraging path recalculation triggers for strategy invalidation).

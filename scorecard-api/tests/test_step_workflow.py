@@ -422,3 +422,149 @@ class TestContingency:
             assert options is None
         finally:
             db.close()
+
+
+class TestCarryOverProgress:
+    """Unit tests for StepWorkflowService.carry_over_progress()."""
+
+    def test_matching_identity_carried_over(self, app):
+        """Completed step with matching identity tuple is carried over."""
+        service = StepWorkflowService()
+        from app.database import get_session_local
+
+        db = get_session_local()()
+        try:
+            user_id = "wf_carry_match"
+            # Old path with a completed step
+            old_path = _make_path(db, user_id=user_id)
+            _make_step(
+                db, old_path, order=1, status="completed",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_123", "target_criteria": "500"},
+            )
+            db.commit()
+
+            # New path with a matching identity step
+            new_path = _make_path(db, user_id=user_id)
+            new_step = _make_step(
+                db, new_path, order=1, status="available",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_123", "target_criteria": "500"},
+            )
+            db.commit()
+
+            carried = service.carry_over_progress(new_path.id, user_id, db)
+            db.commit()
+
+            assert carried == 1
+            db.refresh(new_step)
+            assert enum_val(new_step.status) == "completed"
+        finally:
+            db.close()
+
+    def test_different_action_type_no_carry_over(self, app):
+        """Different action_type → no carry-over."""
+        service = StepWorkflowService()
+        from app.database import get_session_local
+
+        db = get_session_local()()
+        try:
+            user_id = "wf_carry_diff_action"
+            old_path = _make_path(db, user_id=user_id)
+            _make_step(
+                db, old_path, order=1, status="completed",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_123", "target_criteria": "500"},
+            )
+            db.commit()
+
+            new_path = _make_path(db, user_id=user_id)
+            new_step = _make_step(
+                db, new_path, order=1, status="available",
+                action_type="dispute_error",
+                action_params={"account_reference": "acct_123", "target_criteria": "500"},
+            )
+            db.commit()
+
+            carried = service.carry_over_progress(new_path.id, user_id, db)
+            assert carried == 0
+            db.refresh(new_step)
+            assert enum_val(new_step.status) == "available"
+        finally:
+            db.close()
+
+    def test_different_account_reference_no_carry_over(self, app):
+        """Same action_type but different account_reference → no carry-over."""
+        service = StepWorkflowService()
+        from app.database import get_session_local
+
+        db = get_session_local()()
+        try:
+            user_id = "wf_carry_diff_acct"
+            old_path = _make_path(db, user_id=user_id)
+            _make_step(
+                db, old_path, order=1, status="completed",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_123", "target_criteria": "500"},
+            )
+            db.commit()
+
+            new_path = _make_path(db, user_id=user_id)
+            new_step = _make_step(
+                db, new_path, order=1, status="available",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_456", "target_criteria": "500"},
+            )
+            db.commit()
+
+            carried = service.carry_over_progress(new_path.id, user_id, db)
+            assert carried == 0
+            db.refresh(new_step)
+            assert enum_val(new_step.status) == "available"
+        finally:
+            db.close()
+
+    def test_multiple_matching_completions(self, app):
+        """Multiple matching identity steps → all carried over."""
+        service = StepWorkflowService()
+        from app.database import get_session_local
+
+        db = get_session_local()()
+        try:
+            user_id = "wf_carry_multi"
+            old_path = _make_path(db, user_id=user_id)
+            _make_step(
+                db, old_path, order=1, status="completed",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_A", "target_criteria": "500"},
+            )
+            _make_step(
+                db, old_path, order=2, status="completed",
+                action_type="dispute_error",
+                action_params={"account_reference": "acct_B", "target_criteria": "remove"},
+            )
+            db.commit()
+
+            new_path = _make_path(db, user_id=user_id)
+            new_step_1 = _make_step(
+                db, new_path, order=1, status="available",
+                action_type="pay_down_balance",
+                action_params={"account_reference": "acct_A", "target_criteria": "500"},
+            )
+            new_step_2 = _make_step(
+                db, new_path, order=2, status="locked",
+                action_type="dispute_error",
+                action_params={"account_reference": "acct_B", "target_criteria": "remove"},
+            )
+            db.commit()
+
+            carried = service.carry_over_progress(new_path.id, user_id, db)
+            db.commit()
+
+            assert carried == 2
+            db.refresh(new_step_1)
+            db.refresh(new_step_2)
+            assert enum_val(new_step_1.status) == "completed"
+            assert enum_val(new_step_2.status) == "completed"
+        finally:
+            db.close()

@@ -84,10 +84,14 @@
 
 **DevOps:** `gh` CLI (GitHub operations), Docker Compose (Postgres + Redis + Gotenberg), Dockerfile.test (Python 3.12)
 
-### Planned (Phase 3)
-**Python backend:** durable-rules (path engine), SHAP (explainability), FICO factor research (rule-based simulation)
+### Built (Phase 3) ✅
+**Python backend:** Celery Beat (auto-verification scheduling), Pydantic + YAML (compliance validation), rule-based simulation engine (FICO factor research applied)
 
-**DevOps:** GitHub Actions (CI/CD workflows)
+**DevOps:** GitHub Actions (3 CI/CD workflows: backend-tests, frontend-build, migration-check)
+
+**Frontend:** Vitest + @testing-library/react (component testing), Zustand (state management with persist)
+
+**Clarification:** durable-rules was **not used** — the path engine uses Python + dictionary-based state machine + DAG validation (Kahn's algorithm). SHAP was deferred — simulation engine uses rule-based approach instead.
 
 ### Planned (Phase 4+)
 **Python backend:** scikit-learn, LightGBM/XGBoost (trained model), pandas (structured comparison)

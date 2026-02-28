@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-27 (Step 3e — path recalculation triggers, diff-based update pipeline, 42 endpoints)
+> Last updated: 2026-02-27 (Step 3g — Phase 3 complete, v0.3.0)
 
 ---
 
@@ -110,25 +110,34 @@ scorecard-api/
 │   │   ├── score_simulation.py  # Rule-based simulation engine (8 models, 6 action handlers)
 │   │   ├── path_service.py     # DAG validation (Kahn's algorithm), financial constraints, step order
 │   │   ├── step_workflow.py    # Step state machine (6 transitions, dependency resolution, contingency)
+│   │   ├── path_generation.py # Extracted path generation logic (callable from HTTP + Celery)
+│   │   ├── recalculation.py   # Change detection, path diff computation, identity matching
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
 │   │       └── claude_credit.py # ClaudeCreditService (simulation explanations + path generation)
 │   ├── dependencies.py          # get_authed_db — centralized RLS context FastAPI dependency
 │   ├── utils.py                 # Shared utilities (enum_val)
+│   ├── tasks/                   # Celery background tasks
+│   │   ├── celery_app.py        # Celery app configuration (Redis broker)
+│   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
+│   │   └── path_recalculation.py # Recalculation task (triggered by score/utilization change)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (8 migrations, single head at 0008)
+├── migrations/                  # Alembic (9 migrations, single head at 0009)
 ├── tests/
 │   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py                # Unit tests (SQLite)
 │   ├── helpers.py               # assert_error_response() test utility
+│   ├── README.md                # Mock target reference, running tests
 │   ├── SQLITE_DEBT.md           # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md        # Complete test reconciliation (537 total)
+│   └── TEST_INVENTORY.md        # Complete test reconciliation (708 total)
 ├── Dockerfile.test              # Python 3.12 test container
 └── pyproject.toml               # requires-python >= 3.12
 ```
 
 **Dual state machine pattern.** Dispute workflow uses `transitions` library (in-memory state). Step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails (`dispute_state_transitions` and `path_step_transitions`).
+
+**`get_authed_db()` pattern.** All 8 routers use `get_authed_db()` from `app/dependencies.py` as a single FastAPI dependency that combines `get_current_user_id()` + `get_db()` + `set_rls_user()`. Endpoints never call `set_rls_user()` directly.
 
 ### API Endpoints (42 total — through Step 3e)
 

@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-02-27 (Step 3f-patch complete — stabilization, Vitest framework, 69 frontend tests)
+> Last updated: 2026-02-27 (Step 3g complete — test hardening, documentation, v0.3.0)
 
 ---
 
@@ -104,7 +104,7 @@
 | 3f-infra | Frontend infrastructure (fonts, API client, hooks, stores) | ✅ PR #7 merged |
 | 3f-pages | Web integration pages (paths, simulation, Score Builder) | ✅ PR #7 merged |
 | 3f-patch | Frontend + integration stabilization | ✅ PR #7 merged |
-| 3g | Test hardening + guiding file updates + v0.3.0 tag |
+| 3g | Test hardening + guiding file updates + v0.3.0 tag | ✅ PR #8 merged |
 
 Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
 
@@ -133,7 +133,7 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 | Notification infrastructure | In-app, push, email working via Novu |
 | Performance testing | 10K concurrent user load test passes |
 
-**Depends on:** Phase 3 complete (paths, simulation, compliance)
+**Depends on:** Phase 3 complete ✅
 
 ---
 
@@ -164,7 +164,7 @@ Phase 2: Dispute Engine — COMPLETE ✅
   ✅ Steps 2a–2g + patches — 335 tests, clean build
   Tagged v0.2.0 on GitHub
 
-Phase 3: Credit Building Intelligence — IN PROGRESS
+Phase 3: Credit Building Intelligence — COMPLETE ✅
   ✅ Step 3a — Clerk JWT + CI/CD workflows
   ✅ Step 3b — User data model + score simulation (434 tests, migration 0006)
   ✅ Step 3c — Path data model + AI generation (505 tests, migration 0007)
@@ -174,5 +174,46 @@ Phase 3: Credit Building Intelligence — IN PROGRESS
   ✅ Step 3f-infra — Frontend infrastructure (fonts, API client, hooks, stores) — PR #7
   ✅ Step 3f-pages — Web integration pages (5 pages, 17 components, path-helpers, score-builder-data) — PR #7
   ✅ 3f-patch — Stabilization (69 frontend tests, phantom endpoint fix, Zustand persist, disclaimer) — PR #7
-  ⬜ Step 3g — Test hardening + v0.3.0 tag
+  ✅ Step 3g — Test hardening + documentation + v0.3.0 tag (635+1x backend, 38 integ, 74 frontend)
+  Tagged v0.3.0
+
+Phase 4: Maintenance & Matching — NEXT
 ```
+
+### Phase 3 — What was built
+
+**Backend (scorecard-api):**
+- 42 API endpoints (+23 from Phase 2's 19)
+- Score simulation engine: rule-based per-model range estimates, multi-model divergence detection, compliance-gated explanations
+- Credit path generation: 3 strategies (recommended/faster/risky), Claude AI integration, DAG validation
+- Step workflow engine: 7 states, 6 transitions, dependency resolution, contingency branching, cross-path carry-over
+- Path recalculation: score change (10pt) and utilization change (5pp) triggers, Celery task, diff pipeline, 24h frequency cap
+- Auto-verification Celery task (every 6h) for score_check and account_update steps
+- `get_authed_db()` centralized RLS dependency across all 8 routers
+- `AIGenerationResult` dataclass for all AI service methods
+- 9 Alembic migrations (single head at 0009)
+- Compliance extended: PATH_RECOMMENDATION and SIMULATION_LANGUAGE content types
+
+**Frontend (scorecard-web):**
+- 5 pages: Path Selection, Path Detail, Step Detail, Simulation, Score Builder
+- 17 credit-builder + score-builder components
+- Inter + Playfair Display fonts via next/font/google
+- Typed API client (23 TS interfaces, 6 namespaces), React Query hooks with key factories
+- Zustand stores (path, simulation) with persist middleware
+- AuthTokenProvider for authenticated API requests
+- Vitest + Testing Library test framework
+
+**Infrastructure:**
+- 3 CI/CD workflows (backend-tests, frontend-build with Vitest, migration-check)
+- JWT auth on all endpoints via JWTAuthMiddleware
+- 635 backend unit tests + 1 xfail, 38 integration tests, 74 frontend tests
+
+### Known technical debt (entering Phase 4)
+
+- 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — evaluated in 3g, keeping SQLite)
+- No pagination on disputes list endpoint
+- No rate limiting on any endpoint
+- Redis credentials still pending rotation before deployment
+- Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
+- localStorage cleanup TODO on recalculation-banner.tsx
+- Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)

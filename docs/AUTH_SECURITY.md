@@ -118,5 +118,18 @@ Backend JWT verification is **fully implemented** as of Step 3a:
 - `pyjwt[crypto]>=2.9.0` installed for JWKS verification (lighter than full Clerk Python SDK)
 - `JWTAuthMiddleware` in `app/middleware/auth.py` validates tokens at middleware level
 - `get_current_user_id()` dependency in `app/middleware/auth.py` provides verified user_id to endpoints
-- All 19 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
+- All 42 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
 - `actor_id` on transitions and prefill requests comes from JWT, not request body
+
+### From Step 3f (Frontend Auth)
+- `AuthTokenProvider` component in `scorecard-web/src/components/auth/` registers Clerk's `getToken()` so all API requests include `Authorization: Bearer <JWT>` automatically
+- Blob-based authenticated downloads for DOCX/PDF (fetch with auth headers, create blob URL, trigger download)
+
+### Production Security Checklist
+- [ ] `DATABASE_URL` must use `scorecard_app` role (NOT superuser `scorecard`)
+- [ ] `FIELD_ENCRYPTION_KEY` set to a fresh 256-bit key (not the test key)
+- [ ] Redis credentials rotated from Docker defaults
+- [ ] Clerk `sk_test_` replaced with `sk_live_` keys
+- [ ] GitHub Actions secrets configured (`CLERK_SECRET_KEY`, `ANTHROPIC_API_KEY`)
+- [ ] TLS 1.3 enforced on all external connections
+- [ ] Rate limiting configured on public-facing endpoints

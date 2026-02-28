@@ -174,7 +174,7 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - Setup: `src/test/setup.tsx` — jest-dom matchers, next/navigation mock, next/link mock
 - Utils: `src/test/test-utils.tsx` — `renderWithProviders()` with QueryClientProvider
 - Scripts: `pnpm test` (watch), `pnpm test:run` (CI)
-- **69 tests** across 19 files: 9 credit-builder, 8 score-builder, 2 store tests
+- **74 tests** across 21 files: 9 credit-builder, 8 score-builder, 2 store, 2 page smoke tests
 
 ### Stabilization Fixes
 - **Contingency callback**: `StepActions.onFailed` now receives `ContingencyOption[]` directly from mutation response (no closure read)
@@ -182,3 +182,8 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - **Score Builder disclaimer**: `SimulationDisclaimer` added at top of Score Builder page for sample data warning
 - **Phantom endpoints**: 6 `client.put("/api/v1/users/me", ...)` calls in backend tests fixed to `client.post("/api/v1/users/profile", ...)`
 - **localStorage TODO**: Phase 4 cleanup note added to `recalculation-banner.tsx`
+
+### Deferred Items (Phase 4+)
+- Vortex animations (3D effects mentioned in early design spec — not implemented)
+- WCAG audit (accessibility checks deferred — basic aria-labels in place)
+- `pnpm test` added to CI (`frontend-build.yml`) in Step 3g
