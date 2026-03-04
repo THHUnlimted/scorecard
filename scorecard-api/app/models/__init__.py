@@ -35,3 +35,9 @@ from app.models.product import (  # noqa: F401
     ProductCategory,
     ProductType,
 )
+from app.models.diagnostic import (  # noqa: F401
+    DiagnosticFactor,
+    DiagnosticResult,
+    FactorStatus,
+    StalenessTrigger,
+)

@@ -1,8 +1,8 @@
 # Scorecard — Credit Building Intelligence
 
 > Source: Technical Specification v1.0, February 2026
-> Scope: Score simulation, personalized paths, progress tracking, path recalculation
-> Last updated: 2026-02-27 (Step 3e — path recalculation triggers, diff-based update pipeline)
+> Scope: Score simulation, personalized paths, progress tracking, path recalculation, credit diagnostics
+> Last updated: 2026-02-27 (Phase 4 staging — CreditDiagnosticService § 5 added)
 
 ---
 
@@ -303,3 +303,113 @@ Not every data change warrants recalculation. Only these trigger it:
 - Returns `{"checked": N, "completed": M}`
 
 **Final test counts (Phase 3):** 635 backend unit + 1 xfail, 38 integration, 74 frontend = **747 total**
+
+---
+
+## 5. Credit Diagnostic Service (Phase 4)
+
+### Purpose
+
+CreditDiagnosticService is the analytical layer that ties together simulation, paths, and recalculation. It takes a user's full credit profile and produces a structured factor breakdown aligned to the 5 FICO scoring categories — telling the user *what* is dragging their score down, *by how much*, and *what to do about it*.
+
+This transforms the Score Builder page from a card approval gauge (monetization feature) into the front door of the credit improvement journey (product feature).
+
+### Architecture
+
+**Input:** User's full profile — accounts, scores, payment history, inquiries, existing disputes.
+
+**Output:** Structured `DiagnosticReport` with 5 factor assessments:
+
+| Factor | Weight | What It Analyzes |
+|---|---|---|
+| **Payment History** | 35% | Late payments, collections, public records. Identifies specific negatives: "90-day late on Discover from Oct 2023 is your biggest single drag." |
+| **Utilization** | 30% | Per-card and aggregate. Identifies worst offender: "78% utilization on Chase Freedom is costing ~40-60 points." |
+| **Length of History** | 15% | Average age, oldest account, newest account. Flags thin files. |
+| **Credit Mix** | 10% | Installment vs revolving ratio. Thin file detection (fewer than 3 account types). |
+| **New Inquiries** | 10% | Hard pulls in last 12/24 months. Rate shopping window detection (auto/mortgage clusters). |
+
+**Per-factor output:**
+- `contribution_estimate` — estimated point cost (e.g., "utilization is costing ~40-60 points")
+- `specific_items` — the accounts/events causing the drag, ranked by impact
+- `remediation_estimate` — estimated point gain from fixing the worst item
+- `status` — good / needs_attention / critical (drives UI color coding)
+
+### Statistical Outcome Framing (CROA-Safe)
+
+Instead of promises ("we'll raise your score 50 points"), the diagnostic uses observed outcome statements:
+
+- "Users with similar profiles who paid down their highest utilization card first gained an average of 47 points in 90 days"
+- "Disputes of inaccurate late payments had a 34% success rate and resulted in an average 28-point increase"
+
+This framing is **factual reporting of historical outcomes, not a guarantee** — a much stronger position under CROA than typical credit repair language. All statistical claims must cite their data source category (community data, own user outcomes, bureau documentation).
+
+**Compliance requirement:** All diagnostic text passes through `CROAComplianceValidator` with a new `ContentType.DIAGNOSTIC_LANGUAGE` before reaching the user. Same gating pattern as simulation and path recommendations.
+
+### How It Connects to Existing Architecture
+
+The diagnostic service is a *consumer* of existing infrastructure, not a replacement:
+
+| Existing System | How Diagnostic Uses It |
+|---|---|
+| **Score simulation engine** | Diagnostic tells the user *which* action to simulate first. "Your utilization is the primary drag — try simulating a pay-down on Chase Freedom." |
+| **Path generation** (`ClaudeCreditService.calculate_paths()`) | Diagnostic output feeds in as enriched context. Instead of raw account data, Claude gets "utilization is the primary drag, 78% on Chase, estimated 40-60 point recovery." Better context → better paths. |
+| **Path ranking** | Diagnostic provides the *why* behind the ranking. "Recommended path focuses on utilization first because it's your highest-impact factor." |
+| **Recalculation engine** | When scores change, diagnostic updates the factor breakdown: "Your utilization factor improved from -45pts to -12pts after paying down Chase." |
+| **Accounts + Scores data** | Direct DB reads — accounts for utilization/mix/age calculations, scores for trend analysis. |
+
+### Implementation Approach
+
+**Phase 4 MVP: Rule-based diagnostic.** Utilization math is deterministic. Late payment impact follows known FICO curves (30-day vs 60-day vs 90-day, recency decay). Inquiry impact follows documented decay patterns. No ML required for a useful diagnostic.
+
+**Phase 5+: Trained prediction model.** Gradient boosted trees (LightGBM/XGBoost) for tabular financial data. Training data from own user outcomes over time. Fine-tuned LLM for natural language explanations calibrated to individual profiles.
+
+### Service Design
+
+**Location:** `app/services/credit_diagnostic.py`
+
+**Key methods:**
+- `generate_diagnostic(user_id, db)` → `DiagnosticReport` — full 5-factor breakdown
+- `assess_payment_history(accounts, scores)` → `FactorAssessment`
+- `assess_utilization(accounts)` → `FactorAssessment` — per-card and aggregate
+- `assess_credit_age(accounts)` → `FactorAssessment`
+- `assess_credit_mix(accounts)` → `FactorAssessment`
+- `assess_inquiries(accounts, scores)` → `FactorAssessment`
+- `rank_remediation_actions(factors)` → ordered list of highest-impact actions
+
+**No AI dependency for MVP.** Pure computation from account/score data + known FICO factor curves. Claude integration is optional (for generating natural language summaries of the diagnostic) and degrades gracefully.
+
+**Caching:** Diagnostic results cached per user with invalidation on profile changes (same triggers as recalculation: score change ≥10pts, utilization change ≥5pp, new account, dispute resolved).
+
+### Statistical Data Sources
+
+| Source | Data Type | Phase |
+|---|---|---|
+| FICO scoring documentation | Factor weight ranges, known curves | Phase 4 MVP |
+| Community data (myFICO forums, Credit Karma) | Reported outcomes by profile type | Phase 4 MVP |
+| Own user outcomes | Actual before/after data from Scorecard users | Phase 5+ (requires sufficient user base) |
+| Bureau scoring model documentation | Model-specific weight variations | Phase 4 MVP |
+
+### API Endpoints (Built — Step 4b)
+
+- `GET /api/v1/diagnostic` — current diagnostic for authenticated user (cached, regenerates on staleness)
+- `GET /api/v1/diagnostic/history` — historical diagnostics (shows factor improvement over time)
+- `POST /api/v1/diagnostic/refresh` — force regeneration (respects frequency cap, 1/hour)
+
+### Implementation Notes (Step 4b)
+
+- **Model:** `DiagnosticResult` — append-only, JSONB `report_data`, RLS via UserOwnedMixin
+- **Migration:** 0011 — `diagnostic_results` table with `(user_id, generated_at DESC)` index, RLS policy, SELECT+INSERT grants
+- **Enums:** `DiagnosticFactor`, `FactorStatus`, `StalenessTrigger` (app-level `str, enum.Enum`)
+- **Service:** `app/services/credit_diagnostic.py` — pure-function assessors, caching via `get_cached_or_generate()`, staleness detection (score >=10pt, utilization >=5pp, new account)
+- **Products contextualization:** Threshold references for score (min_fico_score) and utilization (max_utilization) from active products
+- **Compliance:** `ContentType.DIAGNOSTIC_LANGUAGE` routes through diagnostic + simulation + guarantee rule sets
+- **Tests:** 79 new tests (60+ unit, 19 compliance, 5 integration RLS)
+
+### Recommended Tools
+
+| Tool | Action | Purpose |
+|---|---|---|
+| Rule-based engine (custom) | ADD | FICO factor curves, deterministic calculations |
+| Community data aggregation | ADD | Statistical outcome data for CROA-safe framing |
+| LightGBM/XGBoost | KEEP (Phase 5+) | Trained prediction model for personalized estimates |
+| scikit-learn | KEEP (Phase 5+) | Model training and evaluation |

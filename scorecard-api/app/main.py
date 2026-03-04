@@ -102,6 +102,11 @@ def create_app() -> FastAPI:
     app.include_router(products.public_router)
     app.include_router(products.admin_router)
 
+    # Step 4b: credit diagnostic
+    from app.routers import diagnostic  # noqa: E402
+
+    app.include_router(diagnostic.router)
+
     # Import gap detection task module to register the
     # resolved_success → cross_bureau_check hook
     import importlib  # noqa: E402

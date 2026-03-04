@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: CROA provisions, guardrail implementation, prohibited actions, language filtering
-> Last updated: 2026-02-27 (Step 3c — PATH_RECOMMENDATION content type added)
+> Last updated: 2026-02-27 (Phase 4 staging — DIAGNOSTIC_LANGUAGE content type planned)
 
 ---
 
@@ -142,6 +142,28 @@ Compliance blocks all 3 content types with HTTP 422 (`COMPLIANCE_FAILED`). Faile
 **Blocked language (paths):** "will improve your score", "guaranteed increase", "credit repair service", "definitely raise"
 
 Verified by 6 tests in `tests/test_compliance_paths.py` covering hedging language (pass), guarantee language (fail), credit repair terminology (fail), educational language (pass), outcome promises (fail), and empty text (pass).
+
+### Phase 4 Extension: Diagnostic Language (Built — Step 4b)
+
+The compliance validator covers **diagnostic factor assessments and statistical outcome framing**.
+
+**Implemented:**
+
+1. **`ContentType.DIAGNOSTIC_LANGUAGE`** — Routes through diagnostic_language + simulation_language + guarantee_language rule sets (superset).
+
+2. **`diagnostic_language` category in `prohibited_phrases.yaml`:**
+   - Phrases: "your score will increase by exactly", "guaranteed to reach", "we will fix your credit", "your score will definitely", "exact point increase"
+   - Patterns: `score\s+will\s+(increase|improve|reach)\s+\d+`, `guaranteed\s+to\s+(reach|achieve|get)`, `will\s+fix\s+your\s+credit`, `exactly\s+\d+\s+points?`
+
+3. **Allowed diagnostic language:**
+   - Range-based estimates: "estimated impact of X–Y points"
+   - Community data framing: "community data suggests keeping utilization below 9%"
+   - Hedging language: "could improve", "may contribute to", "approximately"
+   - Factual descriptions: "78% utilization on Chase" (no compliance check needed)
+
+4. **Compliance gating:** `validate_report_compliance()` in `credit_diagnostic.py` validates all `statistical_framing` and `recommended_action` text. Violations → 422 COMPLIANCE_FAILED.
+
+**Test coverage:** 19 compliance tests for DIAGNOSTIC_LANGUAGE routing, prohibited patterns, statistical framing, guarantee language, and backward compatibility with existing content types.
 
 ---
 
