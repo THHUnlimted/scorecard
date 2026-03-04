@@ -1,5 +1,7 @@
 """Application configuration loaded from environment variables."""
 
+from functools import cached_property
+
 from pydantic_settings import BaseSettings
 
 
@@ -34,6 +36,13 @@ class Settings(BaseSettings):
     gap_fuzzy_match_threshold: int = 85
     gap_balance_tolerance_pct: float = 10.0
 
+    # Novu — notification infrastructure (Phase 4, Step 4e)
+    novu_api_key: str = ""
+    novu_app_id: str = ""
+
+    # Admin access (Phase 4+ — comma-separated Clerk user IDs)
+    admin_user_ids: str = ""
+
     # App
     app_env: str = "development"
     debug: bool = False
@@ -43,6 +52,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @cached_property
+    def admin_user_id_set(self) -> set[str]:
+        return {uid.strip() for uid in self.admin_user_ids.split(",") if uid.strip()}
 
 
 settings = Settings()
