@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-27 (Step 3g — Phase 3 complete, path_recalculations documented, v0.3.0)
+> Last updated: 2026-02-27 (Phase 4 staging — products, diagnostic_results, product_outcomes, notifications tables specified)
 
 ---
 
@@ -88,7 +88,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (Phase 2)
 
-9 migrations, single head at `0009`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+10 migrations, single head at `0010`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009 → 0010`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -120,10 +120,21 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 - **users.last_recalculation_at** — DateTime(timezone=True) column for 24-hour recalculation frequency cap enforcement. Compared against current time in both HTTP endpoint and Celery task.
 - **credit_paths.status** — Added `SUPERSEDED` to PathStatus enum. Old paths are marked SUPERSEDED when replaced by recalculation. Enum values: active, completed, abandoned, **superseded**.
 
-### Not yet built (Phase 4+)
-- **products** — Credit card/loan catalog with per-product approval criteria (Phase 4)
-- **notifications** — Multi-channel delivery tracking (Phase 4)
-- **regulatory_changes** — Monitored regulatory updates with impact classification (Phase 4)
+### Built (Step 4a)
+- **products** — Credit card/loan catalog with per-product underwriting criteria. UUID PK (`generate_uuid`). Columns: `id`, `issuer` (String 255, indexed), `product_name` (String 255), `product_type` (credit_card, personal_loan, auto_loan, secured_card), `category` (travel, cash_back, balance_transfer, student, business, secured, rewards), `data_confidence` (verified, community, estimated), `preferred_scoring_model` (nullable, reuses ScoringModel enum), `preferred_bureau` (String 50, nullable), `min_fico_score` (nullable), `min_income` (nullable), `max_utilization` (nullable), `max_dti` (nullable), `min_account_age_months` (nullable), `max_inquiries_12mo` (nullable), `special_requirements` (JSONB, nullable), `annual_fee` (Integer, cents, default 0), `signup_bonus_description` (Text, nullable), `affiliate_url` (EncryptedString 1000, nullable), `affiliate_commission_cents` (Integer, nullable), `is_active` (Boolean, default true), `last_verified_at` (DateTime, nullable), timestamps. **No RLS** — products are shared data, not user-owned. **No continuum versioning** — manual audit via `last_verified_at`. Unique constraint on `(issuer, product_name)`. Indexes: issuer, category, product_type, is_active. GRANT SELECT/INSERT/UPDATE/DELETE to `scorecard_app`. Admin endpoints gated by `ADMIN_USER_IDS` env-var guard (full RBAC is Phase 5+). Public responses exclude `affiliate_url` and `affiliate_commission_cents` (FTC compliance).
+
+### Not yet built (Phase 4 — planned)
+
+- **diagnostic_results** — Cached CreditDiagnosticService output per user. UUID PK. Columns: `id`, `user_id`, `report_data` (JSONB — full 5-factor breakdown with contribution estimates, specific items, remediation estimates, status per factor), `overall_score_potential` (integer, nullable — estimated achievable score), `primary_drag_factor` (enum — payment_history, utilization, credit_age, credit_mix, inquiries), `staleness_trigger` (enum, nullable — what caused regeneration: score_change, utilization_change, new_account, dispute_resolved, manual, initial), `generated_at`, `expires_at`, timestamps. RLS via UserOwnedMixin. **No continuum versioning** — diagnostic history tracked via multiple records (append-oriented, not mutation-oriented). Index on `(user_id, generated_at DESC)` for latest-diagnostic queries.
+
+- **product_outcomes** — User-reported approval/denial outcomes for statistical data collection. UUID PK. Columns: `id`, `user_id`, `product_id` (FK → products.id), `outcome` (approved, denied, pending), `reported_at`, `credit_line_amount` (nullable — if approved), `denial_reason` (nullable — user-reported), `diagnostic_snapshot_id` (FK → diagnostic_results.id, nullable — captures user's factor state at time of application), timestamps. RLS via UserOwnedMixin. Feeds into statistical outcome framing for CreditDiagnosticService.
+
+- **notifications** — Multi-channel delivery tracking. UUID PK. Columns: `id`, `user_id`, `notification_type` (path_progress, recalculation_alert, payment_reminder, approval_threshold, regulatory_change), `channel` (in_app, push, email), `title`, `body`, `delivery_status` (pending, delivered, failed, read), `delivered_at`, `read_at`, `metadata` (JSONB), timestamps. RLS via UserOwnedMixin.
+
+- **notification_preferences** — Per-user channel preferences. UUID PK. Columns: `id`, `user_id`, `notification_type`, `channel`, `enabled` (boolean), timestamps. RLS via UserOwnedMixin. Unique constraint on `(user_id, notification_type, channel)`.
+
+### Not yet built (Phase 5+)
+- **regulatory_changes** — Monitored regulatory updates with impact classification
 
 ## Access Controls
 

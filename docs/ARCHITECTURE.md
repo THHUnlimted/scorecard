@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-27 (Step 3g — Phase 3 complete, v0.3.0)
+> Last updated: 2026-02-27 (Phase 4 staging — diagnostic service, products API, planned file locations)
 
 ---
 
@@ -97,7 +97,10 @@ scorecard-api/
 │   │   ├── accounts.py          # Credit account CRUD
 │   │   ├── scores.py            # Score recording (append-only), list, latest
 │   │   ├── simulation.py        # Score simulation estimate, history
-│   │   └── paths.py             # Credit path generation, list, get, step updates
+│   │   ├── paths.py             # Credit path generation, list, get, step updates
+│   │   ├── products.py          # ✅ Step 4a: Product catalog (public list/detail + admin CRUD/seed)
+│   │   ├── diagnostic.py        # ⬜ Phase 4: Credit diagnostic, history, refresh
+│   │   └── notifications.py     # ⬜ Phase 4: Notification preferences, delivery
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
 │   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
@@ -112,6 +115,8 @@ scorecard-api/
 │   │   ├── step_workflow.py    # Step state machine (6 transitions, dependency resolution, contingency)
 │   │   ├── path_generation.py # Extracted path generation logic (callable from HTTP + Celery)
 │   │   ├── recalculation.py   # Change detection, path diff computation, identity matching
+│   │   ├── credit_diagnostic.py # ⬜ Phase 4: Factor breakdown engine (5 FICO categories)
+│   │   ├── approval_matching.py # ⬜ Phase 4: Product matching + approval likelihood scoring
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
@@ -123,7 +128,9 @@ scorecard-api/
 │   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
 │   │   └── path_recalculation.py # Recalculation task (triggered by score/utilization change)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (9 migrations, single head at 0009)
+├── migrations/                  # Alembic (10 migrations, single head at 0010)
+├── data/                        # Seed data files
+│   └── products_seed.json       # 15 products, 5 issuers (Phase 4 prerequisite)
 ├── tests/
 │   ├── integration/             # Docker Postgres (RLS, encryption, E2E lifecycle)
 │   ├── test_*.py                # Unit tests (SQLite)
@@ -137,9 +144,11 @@ scorecard-api/
 
 **Dual state machine pattern.** Dispute workflow uses `transitions` library (in-memory state). Step workflow uses dictionary-based state machine (DB-loaded steps). Both produce append-only transition audit trails (`dispute_state_transitions` and `path_step_transitions`).
 
-**`get_authed_db()` pattern.** All 8 routers use `get_authed_db()` from `app/dependencies.py` as a single FastAPI dependency that combines `get_current_user_id()` + `get_db()` + `set_rls_user()`. Endpoints never call `set_rls_user()` directly.
+**`get_authed_db()` pattern.** All 8 user-scoped routers use `get_authed_db()` from `app/dependencies.py` as a single FastAPI dependency that combines `get_current_user_id()` + `get_db()` + `set_rls_user()`. Endpoints never call `set_rls_user()` directly.
 
-### API Endpoints (42 total — through Step 3e)
+**`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
+
+### API Endpoints (48 total — through Step 4a. Phase 4 projected: ~55)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -182,6 +191,12 @@ scorecard-api/
 | Recalculations | `/api/v1/paths/recalculations` | GET (list, filter by trigger/status) | Step 3e |
 | | `/api/v1/paths/recalculations/{id}` | GET (detail) | Step 3e |
 | | `/api/v1/paths/recalculate` | POST (manual trigger, 202) | Step 3e |
+| Products | `/api/v1/products` | GET (list active, filter by issuer/category/type/min_score) | Step 4a |
+| | `/api/v1/products/{id}` | GET (detail, active only) | Step 4a |
+| Products Admin | `/api/v1/admin/products` | POST (create, admin only) | Step 4a |
+| | `/api/v1/admin/products/{id}` | PUT (update, admin only) | Step 4a |
+| | `/api/v1/admin/products/{id}` | DELETE (soft-delete, admin only) | Step 4a |
+| | `/api/v1/admin/products/seed` | POST (bulk import from seed file, admin only) | Step 4a |
 
 ## AI Abstraction Layer
 
@@ -191,7 +206,9 @@ All AI interactions pass through a unified service interface decoupling business
 - `generate_dispute_letter()` — ✅ Implemented (Phase 2)
 - `simulate_score_impact()` — ✅ Non-abstract stub; concrete in ClaudeCreditService (Step 3b)
 - `calculate_paths()` — ✅ Non-abstract stub; concrete in ClaudeCreditService (Step 3c)
-- `generate_guidance()` — stub (Phase 3+)
+- `generate_guidance()` — stub (Phase 4: optional natural language diagnostic summaries)
+
+**Phase 4 note:** CreditDiagnosticService is rule-based and does NOT go through the AI abstraction layer for MVP. It's pure computation from account/score data + known FICO factor curves. Claude integration is optional (for generating natural language summaries) and degrades gracefully — the diagnostic produces structured data regardless.
 
 Each method accepts structured input objects and returns structured output objects. The underlying model is a configuration choice.
 

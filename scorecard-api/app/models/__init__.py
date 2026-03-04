@@ -29,3 +29,9 @@ from app.models.path import (  # noqa: F401
     TriggerType,
     VerificationType,
 )
+from app.models.product import (  # noqa: F401
+    DataConfidence,
+    Product,
+    ProductCategory,
+    ProductType,
+)

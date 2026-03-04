@@ -96,6 +96,12 @@ def create_app() -> FastAPI:
 
     app.include_router(paths.router)
 
+    # Step 4a: products catalog
+    from app.routers import products  # noqa: E402
+
+    app.include_router(products.public_router)
+    app.include_router(products.admin_router)
+
     # Import gap detection task module to register the
     # resolved_success → cross_bureau_check hook
     import importlib  # noqa: E402
