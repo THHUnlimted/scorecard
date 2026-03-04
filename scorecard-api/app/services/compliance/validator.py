@@ -46,7 +46,7 @@ class CROAComplianceValidator(ComplianceValidator):
     def _compile_patterns(self) -> dict[str, list[re.Pattern[str]]]:
         """Pre-compile all regex patterns for performance."""
         compiled: dict[str, list[re.Pattern[str]]] = {}
-        for category in ("guarantee_language", "prohibited_actions", "simulation_language"):
+        for category in ("guarantee_language", "prohibited_actions", "simulation_language", "diagnostic_language"):
             patterns = self._config.get(category, {}).get("patterns", [])
             compiled[category] = [
                 re.compile(p, re.IGNORECASE) for p in patterns
@@ -136,6 +136,28 @@ class CROAComplianceValidator(ComplianceValidator):
             violations.extend(
                 self._check_patterns(text, "simulation_language", "Simulation language pattern violation")
             )
+            violations.extend(
+                self._check_phrases(text, "guarantee_language", "Guarantee language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "guarantee_language", "Guarantee language pattern violation")
+            )
+        elif content_type == ContentType.DIAGNOSTIC_LANGUAGE:
+            # Diagnostic-specific language
+            violations.extend(
+                self._check_phrases(text, "diagnostic_language", "Diagnostic language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "diagnostic_language", "Diagnostic language pattern violation")
+            )
+            # Superset: simulation language
+            violations.extend(
+                self._check_phrases(text, "simulation_language", "Simulation language violation")
+            )
+            violations.extend(
+                self._check_patterns(text, "simulation_language", "Simulation language pattern violation")
+            )
+            # Superset: guarantee language
             violations.extend(
                 self._check_phrases(text, "guarantee_language", "Guarantee language violation")
             )

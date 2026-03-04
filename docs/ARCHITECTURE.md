@@ -148,7 +148,7 @@ scorecard-api/
 
 **`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
-### API Endpoints (48 total — through Step 4a. Phase 4 projected: ~55)
+### API Endpoints (51 total — through Step 4b. Phase 4 projected: ~55)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -197,6 +197,9 @@ scorecard-api/
 | | `/api/v1/admin/products/{id}` | PUT (update, admin only) | Step 4a |
 | | `/api/v1/admin/products/{id}` | DELETE (soft-delete, admin only) | Step 4a |
 | | `/api/v1/admin/products/seed` | POST (bulk import from seed file, admin only) | Step 4a |
+| Diagnostic | `/api/v1/diagnostic` | GET (current 5-factor breakdown, cached) | Step 4b |
+| | `/api/v1/diagnostic/history` | GET (paginated historical diagnostics) | Step 4b |
+| | `/api/v1/diagnostic/refresh` | POST (force regeneration, 1/hr rate limit) | Step 4b |
 
 ## AI Abstraction Layer
 

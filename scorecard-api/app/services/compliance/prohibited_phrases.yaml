@@ -62,6 +62,20 @@ prohibited_actions:
     - "forge[ds]?"
     - "falsif"
 
+diagnostic_language:
+  description: "Phrases and patterns prohibited in credit diagnostic reports — must use ranges and hedging"
+  phrases:
+    - "your score will increase by exactly"
+    - "guaranteed to reach"
+    - "we will fix your credit"
+    - "your score will definitely"
+    - "exact point increase"
+  patterns:
+    - "score\\s+will\\s+(increase|improve|reach)\\s+\\d+"
+    - "guaranteed\\s+to\\s+(reach|achieve|get)"
+    - "will\\s+fix\\s+your\\s+credit"
+    - "exactly\\s+\\d+\\s+points?"
+
 simulation_language:
   description: "Phrases and patterns prohibited in score simulation explanations — must use hedging language"
   phrases:
