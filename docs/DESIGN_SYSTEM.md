@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-02-27 (Step 3f-patch — test framework, stabilization fixes)
+> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard implementation notes)
 
 ---
 
@@ -187,3 +187,157 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - Vortex animations (3D effects mentioned in early design spec — not implemented)
 - WCAG audit (accessibility checks deferred — basic aria-labels in place)
 - `pnpm test` added to CI (`frontend-build.yml`) in Step 3g
+
+---
+
+## Phase 4 UI Specifications (Planned)
+
+**Visual reference:** Updated HTML prototype (`scorecard-app-phase4.html`) covers the diagnostic dashboard and card recommendations layouts. The Phase 4 prototype extends the original — same design tokens, same glassmorphism patterns, new screens for diagnostic factor cards and product listings.
+
+### Score Builder Rebuild (Step 4c)
+
+The current Score Builder page (`/cards/score-builder/[productId]`) is a per-product approval gauge with static mock data. Phase 4 transforms it into the **diagnostic dashboard** — the front door to the credit improvement journey.
+
+**New layout:**
+
+```
+┌─────────────────────────────────────────┐
+│  Current Score → Target Score           │
+│  [720] ━━━━━━━━━━━━━━━● [780]          │
+│  Estimated timeline: 4 months           │
+│  (from active path)                     │
+├─────────────────────────────────────────┤
+│                                         │
+│  Factor Breakdown (5 cards)             │
+│  ┌──────────┐ ┌──────────┐ ┌────────┐  │
+│  │ Payment  │ │ Utiliz.  │ │ Age    │  │
+│  │ History  │ │ ●●●○○    │ │ ●●●●○  │  │
+│  │ -12 pts  │ │ -45 pts  │ │ -8 pts │  │
+│  │ CRITICAL │ │ CRITICAL │ │ GOOD   │  │
+│  └──────────┘ └──────────┘ └────────┘  │
+│  [Credit Mix] [Inquiries]    ← scroll  │
+│                                         │
+│  Each card shows:                       │
+│  - Factor name + weight (e.g., 35%)     │
+│  - Status badge (good/attention/critical)│
+│  - Estimated point impact               │
+│  - Top negative item                    │
+│  - "Fix this" CTA → links to path step │
+│                                         │
+├─────────────────────────────────────────┤
+│  Recommended Next Action                │
+│  "Pay $1,200 on Chase Freedom before    │
+│   March 15 statement close"             │
+│  [Simulate Impact] [Go to Step]         │
+└─────────────────────────────────────────┘
+```
+
+**Component reuse:** Factor cards reuse the existing `factor-card.tsx` and `factor-carousel.tsx` components from Phase 3. The hero section reuses `score-goal.tsx`. New components needed: `diagnostic-factor-card.tsx` (extends factor-card with impact estimate + negative items), `next-action-card.tsx`.
+
+**Data source:** Live data from `GET /api/v1/diagnostic` replaces the static `score-builder-data.ts` mock. React Query hook: `useDiagnostic()`.
+
+**Mock data migration (decided):** Option A — rename `score-builder-data.ts` to `score-builder-data.mock.ts` and keep as fallback in `useDiagnostic()` for onboarding (no profile yet), demo mode, and API error states. Remove after onboarding flow is finalized.
+
+**Color coding for factor status:**
+- Good → Electric Blue badge
+- Needs Attention → Amber/Gold badge
+- Critical → Red badge (new token needed: `#FF4444` or similar)
+
+### Card Recommendations Page (Step 4d)
+
+New page at `/cards/recommendations` — replaces the current Score Builder's per-product approval gauge as the primary monetization surface.
+
+**Layout:**
+
+```
+┌─────────────────────────────────────────┐
+│  Advertiser Disclosure                  │
+│  "Offers from our partners"             │
+├─────────────────────────────────────────┤
+│  Filter: [All] [Travel] [Cash Back] ... │
+│  Sort: [Best Match ▼]                   │
+├─────────────────────────────────────────┤
+│  ┌─────────────────────────────────────┐│
+│  │ Capital One Venture X               ││
+│  │ [Outstanding] badge                 ││
+│  │ 92% match · $395/yr · 2X miles     ││
+│  │ Your score: 740 (need: 700+) ✓     ││
+│  │ [View Details] [Apply →]           ││
+│  └─────────────────────────────────────┘│
+│  ┌─────────────────────────────────────┐│
+│  │ Chase Sapphire Preferred            ││
+│  │ [Very Good] badge                   ││
+│  │ 78% match · $95/yr · 3X dining     ││
+│  │ ...                                 ││
+│  └─────────────────────────────────────┘│
+└─────────────────────────────────────────┘
+```
+
+**Component reuse:** `approval-badge.tsx`, `hero-card.tsx` (vortex background per card). New components: `product-card.tsx`, `product-filter-bar.tsx`, `product-detail-modal.tsx`.
+
+**Per-product detail view:** Clicking "View Details" opens the existing Score Builder factor view (`/cards/score-builder/[productId]`) — now populated with live product criteria from the Products API instead of static mock data.
+
+**Affiliate CTA:** "Apply" button links to `affiliate_url` from the products record. Must be clearly labeled as partner offer per FTC guidelines.
+
+### Route Updates (Phase 4)
+
+```
+/cards/recommendations          → Card Recommendations (NEW — replaces Score Builder as entry point)
+/cards/score-builder/:productId → Per-product Score Builder (EXISTING — now uses live data)
+/credit-builder/diagnostic      → Diagnostic Dashboard (NEW — Score Builder rebuild)
+/credit-builder/paths           → Path Selection (existing)
+/credit-builder/simulate        → Simulation (existing)
+```
+
+### New React Query Hooks (Planned)
+- `useDiagnostic()` — fetches `GET /api/v1/diagnostic`
+- `useDiagnosticHistory()` — fetches `GET /api/v1/diagnostic/history`
+- `useProducts(filters)` — fetches `GET /api/v1/products` with filtering
+- `useProductRecommendations()` — fetches `GET /api/v1/products/recommendations`
+- `useNotificationPreferences()` — fetches/updates notification settings
+
+### New Zustand Store (Planned)
+- `use-diagnostic-store.ts` — tracks selected factor for detail view, last refresh timestamp
+
+---
+
+## Implementation Notes (Step 4c)
+
+### Mock Data Migration
+- `score-builder-data.ts` renamed → `score-builder-data.mock.ts` (contents unchanged, 5 imports updated)
+- New `diagnostic-data.mock.ts` — full 5-factor mock `DiagnosticReportResponse` with `user_id: "mock"` sentinel for detection
+- `MOCK_DATA_DISCLAIMER` string exported for reuse
+
+### API Client Extensions
+- 6 diagnostic interfaces: `SpecificItemResponse`, `FactorAssessmentResponse`, `DiagnosticReportResponse`, `DiagnosticHistoryResponse`, `DiagnosticRefreshResponse`
+- 3 product interfaces: `ProductResponse` (22 fields), `ProductListResponse`, `ProductFilters`
+- 2 new API namespaces: `diagnostic` (get, history, refresh), `products` (list, getDetail)
+- Products endpoints use `skipAuth: true` (public, no RLS)
+
+### React Query Hooks (Built)
+- `use-diagnostic.ts` — `useDiagnostic()` (422→mock fallback, 5min staleTime), `useDiagnosticHistory(page)`, `useDiagnosticRefresh()` (handles 429 REFRESH_RATE_LIMITED)
+- `use-products.ts` — `useProducts(filters?)`, `useProduct(id)`
+
+### Zustand Store (Built)
+- `use-diagnostic-store.ts` — NO persist middleware. State: `selectedFactor`, `lastRefreshAt`
+
+### Diagnostic Components (`src/components/diagnostic/`)
+- **diagnostic-header.tsx** — Current score + potential, dual-segment progress bar (solid current + translucent potential), formatted timestamps, Refresh button with loading state, `SimulationDisclaimer` when isMockData
+- **diagnostic-factor-card.tsx** — `<button>` root (keyboard accessible), status badge with hex colors (good: `#d4edda`/`#155724`, needs_attention: `#fff3cd`/`#856404`, critical: `#f8d7da`/`#721c24`), factor name + weight %, impact range in `font-display font-black text-2xl`, 5-dot indicator, first specific_item, "Fix this →" CTA, statistical framing italic, selected border state
+- **next-action-card.tsx** — Amber-gold border card, "Next Step" badge, action text, "Simulate Impact" + conditional "Go to Step" CTAs, hidden when no action
+
+### Dashboard Page
+- Route: `/credit-builder/diagnostic`
+- Hooks: `useDiagnostic()`, `useLatestScores()`, `useDiagnosticRefresh()`, `usePathStore()`, `useDiagnosticStore()`
+- Layout: loading skeleton (3 pulse cards) → error display → header + factor carousel (inline scroll snap + dot nav, primary_drag_factor sorted first) + next action card + "See cards" placeholder link
+- Mock detection: `report.user_id === "mock"`
+
+### Navigation
+- Credit Builder layout updated: `Diagnostic | Paths | Simulate` (Diagnostic added as first link)
+
+### Tests (36 new, 105 total)
+- 10 diagnostic-factor-card tests (status badges, hex colors, impact range, specific items, empty handling, selection, click)
+- 5 next-action-card tests (action text, simulate link, conditional Go to Step, empty render)
+- 7 diagnostic-header tests (score display, progress bar, timestamps, disclaimer toggle, refresh)
+- 6 page tests (loading skeleton, error state, 5 factor cards, mock disclaimer, next action, "see cards" link)
+- 3 store tests (initial state, selectedFactor, lastRefreshAt)

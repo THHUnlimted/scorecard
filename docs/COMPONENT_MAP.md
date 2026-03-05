@@ -2,11 +2,11 @@
 
 > Source: Open Source Component Map Review, February 2026
 > Scope: Consolidated tool decisions — what to use, what to drop, what to add
-> Last updated: 2026-02-25 (post-repo initialization — version control tools added)
+> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard components + hooks + store built)
 
 ---
 
-## Summary: 16 Dropped · 12 Retained · 14 Added
+## Summary: 17 Dropped · 12 Retained · 14 Added
 
 ---
 
@@ -33,21 +33,21 @@
 | | pandas | ADD | Structured comparison with domain rules | ⬜ Not yet needed |
 | **Score Simulation** | scorecardpy | DROP | Lender risk scoring, wrong problem | — |
 | | OptBinning | DROP | Lender risk scoring, wrong problem | — |
-| | SHAP | KEEP | Explainability for predictions | ⬜ Phase 3 |
-| | scikit-learn | KEEP | For later regression model | ⬜ Phase 3+ |
-| | LightGBM/XGBoost | ADD | Nonlinear feature interactions | ⬜ Phase 3+ |
-| | FICO factor research | ADD | Rule-based foundation for demo phase | ⬜ Phase 3 |
+| | SHAP | KEEP | Explainability for predictions | ⬜ Phase 5+ (rule-based approach used instead) |
+| | scikit-learn | KEEP | For later regression model | ⬜ Phase 5+ |
+| | LightGBM/XGBoost | ADD | Nonlinear feature interactions | ⬜ Phase 5+ |
+| | FICO factor research | ADD | Rule-based foundation for demo phase | ✅ In use (Phase 3 simulation engine) |
 | **Credit Paths** | OPA | DROP | K8s admission control, not business rules | — |
 | | Cerbos | DROP | Authorization engine, wrong category | — |
 | | OpenFisca | DROP | Heavy rules-as-code, overkill | — |
 | | json-rules-engine | KEEP | Pattern reference for rules-as-data | ⬜ Reference only |
-| | durable-rules | ADD | Lightweight Python rule engine | ⬜ Phase 3 |
+| | durable-rules | DROP | Not used — Python dict state machine + DAG validation chosen instead | — |
 | | Pydantic + YAML | ADD | Rules as versioned config with pytest | ✅ In use (compliance YAML) |
 | **Progress Tracking** | Habitica | DROP | Too large, domain mismatch | — |
 | | Temporal | DROP | Still overkill | — |
-| | XState | KEEP | Step sequence visualization | ⬜ Not yet used |
-| | Celery Beat | ADD | Scheduled checks, reminders, streaks | ✅ In use (FCRA timers) |
-| | Task dependency patterns | ADD | Study Linear/Todoist models | ⬜ Phase 3 |
+| | XState | KEEP | Step sequence visualization | ⬜ Phase 4+ |
+| | Celery Beat | ADD | Scheduled checks, reminders, streaks | ✅ In use (FCRA timers + auto-verification) |
+| | Task dependency patterns | ADD | Study Linear/Todoist models | ✅ Applied (DAG validation, Kahn's algorithm) |
 | **CROA Guardrails** | OPA | DROP | Wrong tool for compliance rules | — |
 | | OWASP ASVS | KEEP | Security verification standard | ⬜ Checklist reference |
 | | OWASP Cheat Sheets | KEEP | Security implementation patterns | ⬜ Reference |
@@ -69,7 +69,7 @@
 | | CFPB data API | ADD | Structured federal regulatory data | ⬜ Phase 4 |
 | **Version Control** | GitHub MCP | DROP | Write operations failed (token scope issue) — unreliable | ❌ Failed |
 | | `gh` CLI | ADD | All GitHub operations: commits, PRs, branches, tags | ✅ In use |
-| | GitHub Actions | ADD | CI/CD — pytest in 3.12, pnpm build, alembic heads | ⬜ Phase 3 Step 3a |
+| | GitHub Actions | ADD | CI/CD — pytest in 3.12, pnpm build, alembic heads | ✅ In use (3 workflows) |
 
 ---
 
@@ -93,10 +93,31 @@
 
 **Clarification:** durable-rules was **not used** — the path engine uses Python + dictionary-based state machine + DAG validation (Kahn's algorithm). SHAP was deferred — simulation engine uses rule-based approach instead.
 
-### Planned (Phase 4+)
-**Python backend:** scikit-learn, LightGBM/XGBoost (trained model), pandas (structured comparison)
+### Built (Step 4a–4c) ✅
+**Python backend:** Products table + admin API (Step 4a), CreditDiagnosticService with 5 FICO assessors + caching + staleness detection (Step 4b)
 
-**Infrastructure:** Novu (notifications), pgAudit (DB audit), changedetection.io, RSSHub
+**Frontend (Step 4c):**
+- `src/components/diagnostic/` — 3 new components: `diagnostic-header.tsx`, `diagnostic-factor-card.tsx`, `next-action-card.tsx`
+- `src/hooks/use-diagnostic.ts` — React Query hooks with 422→mock fallback
+- `src/hooks/use-products.ts` — React Query hooks for products API
+- `src/stores/use-diagnostic-store.ts` — Zustand store (no persist)
+- `src/lib/diagnostic-data.mock.ts` — Mock 5-factor report
+- `src/lib/score-builder-data.mock.ts` — Renamed from `score-builder-data.ts`
+- `src/lib/api-client.ts` — 10 new interfaces, 2 new API namespaces (diagnostic, products)
+- Dashboard page at `/credit-builder/diagnostic`
+- Navigation: Diagnostic | Paths | Simulate
+
+### Planned (Phase 4 remaining)
+**Python backend:** Approval matching service
+
+**Infrastructure:** Novu (notifications), pgAudit (DB audit)
+
+**Frontend:** Card Recommendations page
+
+### Planned (Phase 5+)
+**Python backend:** scikit-learn, LightGBM/XGBoost (trained prediction model), pandas (structured comparison), SHAP (explainability)
+
+**Infrastructure:** changedetection.io, RSSHub (regulatory monitoring)
 
 **Frontend:** XState (state machine visualization)
 

@@ -603,6 +603,91 @@ export interface ManualRecalculateResponse {
   message: string;
 }
 
+// ─── Diagnostic type definitions ─────────────────────────────────
+
+export interface SpecificItemResponse {
+  account_id: string | null;
+  creditor_name: string;
+  description: string;
+  impact_estimate_low: number;
+  impact_estimate_high: number;
+  recommended_action: string;
+}
+
+export interface FactorAssessmentResponse {
+  factor_name: string;
+  weight: number;
+  status: string;
+  contribution_estimate_low: number;
+  contribution_estimate_high: number;
+  specific_items: SpecificItemResponse[];
+  remediation_estimate_low: number;
+  remediation_estimate_high: number;
+  recommended_action: string;
+  statistical_framing: string;
+  data_source: string;
+}
+
+export interface DiagnosticReportResponse {
+  user_id: string;
+  factors: FactorAssessmentResponse[];
+  primary_drag_factor: string;
+  overall_score_potential: number;
+  ranked_actions: string[];
+  generated_at: string;
+  expires_at: string | null;
+}
+
+export interface DiagnosticHistoryResponse {
+  id: string;
+  generated_at: string;
+  primary_drag_factor: string;
+  overall_score_potential: number | null;
+  factor_statuses: Record<string, string>;
+}
+
+export type DiagnosticRefreshResponse = DiagnosticReportResponse;
+
+// ─── Product type definitions ────────────────────────────────────
+
+export interface ProductResponse {
+  id: string;
+  issuer: string;
+  product_name: string;
+  product_type: string;
+  category: string;
+  data_confidence: string;
+  preferred_scoring_model: string | null;
+  preferred_bureau: string | null;
+  min_fico_score: number | null;
+  min_income: number | null;
+  max_utilization: number | null;
+  max_dti: number | null;
+  min_account_age_months: number | null;
+  max_inquiries_12mo: number | null;
+  special_requirements: Record<string, unknown> | null;
+  annual_fee: number;
+  signup_bonus_description: string | null;
+  is_active: boolean;
+  last_verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductListResponse {
+  products: ProductResponse[];
+  total: number;
+}
+
+export interface ProductFilters {
+  issuer?: string;
+  category?: string;
+  product_type?: string;
+  min_score?: number;
+  limit?: number;
+  offset?: number;
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -837,6 +922,48 @@ export const api = {
     trigger: () =>
       request<ManualRecalculateResponse>("/api/v1/paths/recalculate", {
         method: "POST",
+      }),
+  },
+
+  // ── Diagnostic ──
+  diagnostic: {
+    get: () =>
+      request<DiagnosticReportResponse>("/api/v1/diagnostic"),
+
+    history: (limit?: number, offset?: number) =>
+      request<DiagnosticHistoryResponse[]>("/api/v1/diagnostic/history", {
+        params: {
+          limit: limit?.toString(),
+          offset: offset?.toString(),
+        },
+      }),
+
+    refresh: () =>
+      request<DiagnosticRefreshResponse>("/api/v1/diagnostic/refresh", {
+        method: "POST",
+      }),
+  },
+
+  // ── Products ──
+  products: {
+    list: (filters?: ProductFilters) =>
+      request<ProductListResponse>("/api/v1/products", {
+        params: filters
+          ? {
+              issuer: filters.issuer,
+              category: filters.category,
+              product_type: filters.product_type,
+              min_score: filters.min_score?.toString(),
+              limit: filters.limit?.toString(),
+              offset: filters.offset?.toString(),
+            }
+          : undefined,
+        skipAuth: true,
+      }),
+
+    getDetail: (id: string) =>
+      request<ProductResponse>(`/api/v1/products/${id}`, {
+        skipAuth: true,
       }),
   },
 };

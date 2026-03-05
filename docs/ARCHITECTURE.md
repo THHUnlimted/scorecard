@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-02-27 (Phase 4 staging — diagnostic service, products API, planned file locations)
+> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard frontend)
 
 ---
 
@@ -200,6 +200,19 @@ scorecard-api/
 | Diagnostic | `/api/v1/diagnostic` | GET (current 5-factor breakdown, cached) | Step 4b |
 | | `/api/v1/diagnostic/history` | GET (paginated historical diagnostics) | Step 4b |
 | | `/api/v1/diagnostic/refresh` | POST (force regeneration, 1/hr rate limit) | Step 4b |
+
+**Frontend routes (through Step 4c):**
+
+| Route | Page | Added |
+|---|---|---|
+| `/credit-builder/diagnostic` | Diagnostic Dashboard — 5-factor breakdown, carousel, next action CTA | Step 4c |
+| `/credit-builder/paths` | Path Selection — 3 strategy cards | Step 3f-pages |
+| `/credit-builder/paths/[pathId]` | Path Detail — progress bar, step timeline | Step 3f-pages |
+| `/credit-builder/paths/[pathId]/steps/[stepId]` | Step Detail — actions, verification, contingencies | Step 3f-pages |
+| `/credit-builder/simulate` | Simulation — action selector, range bars | Step 3f-pages |
+| `/cards/score-builder/[productId]` | Per-product Score Builder — hero, gauge carousel | Step 3f-pages |
+| `/disputes` | Dispute list | Phase 2 |
+| `/disputes/[instanceId]` | Dispute detail | Phase 2 |
 
 ## AI Abstraction Layer
 

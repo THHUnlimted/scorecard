@@ -3,7 +3,7 @@
 import { use } from "react";
 import { useLatestScores } from "@/hooks/use-scores";
 import { useAccounts } from "@/hooks/use-accounts";
-import { products } from "@/lib/score-builder-data";
+import { products } from "@/lib/score-builder-data.mock";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import { HeroCard } from "@/components/score-builder/hero-card";
 import { ScoreGoal } from "@/components/score-builder/score-goal";
