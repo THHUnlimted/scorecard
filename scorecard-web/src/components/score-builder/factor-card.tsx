@@ -1,6 +1,6 @@
 "use client";
 
-import type { ApprovalFactor } from "@/lib/score-builder-data";
+import type { ApprovalFactor } from "@/lib/score-builder-data.mock";
 import { FactorGauge } from "./factor-gauge";
 import { PercentileBar } from "./percentile-bar";
 

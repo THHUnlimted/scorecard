@@ -1,8 +1,8 @@
 # Scorecard — Feature Modules
 
 > Source: Technical Specification v1.0, February 2026
-> Scope: Payment reminders, pre-approval matching, regulatory monitoring, notifications
-> Last updated: 2026-02-25 (infrastructure availability notes added, repo initialized)
+> Scope: Payment reminders, notifications, regulatory monitoring
+> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard frontend built)
 
 ---
 
@@ -38,25 +38,11 @@ This requires knowing or estimating each card's statement close date, not just t
 
 ## 2. Pre-Approval Matching
 
-Matches users with financial products where approval odds are highest. **Primary revenue mechanism** via affiliate commissions. UI foundation: Cards tab with Score Builder sub-page.
+> **Moved to `docs/PRODUCTS.md`** — The Products API, approval matching logic, and card recommendations page now have their own guiding file. This section is retained as a brief cross-reference.
 
-### Guidelines
+Matches users with financial products where approval odds are highest. **Primary revenue mechanism** via affiliate commissions. Detailed product data model, matching algorithm, scoring-model-aware logic, and affiliate transparency rules are in `docs/PRODUCTS.md`.
 
-- **Score-model-aware matching.** Different products use different scoring models. Credit card issuer may pull FICO Bankcard 8 from TransUnion. Auto lender may pull FICO Auto 8 from Equifax. Match against user's corresponding score per product.
-- **Multi-factor approval estimation.** Score alone doesn't determine approval. Also consider: income, DTI, employment status, existing issuer relationship, recent inquiry count. Backend must support the Score Builder carousel factors (FICO Score, Annual Income, DTI, Credit Utilization).
-- **Approval odds spectrum.** User-facing: existing badge system (Outstanding, Very Good, Good, Fair). Backend: probability or percentile ranking relative to approved applicants.
-- **Dynamic Score Builder per product.** Each product in the database has unique factor weightings, target scores, and tips. Capital One Venture ≠ Citi Diamond Preferred. This is what makes Score Builder genuinely useful.
-- **Saved offers.** Heart/save icon persists to user profile. Re-evaluate on profile changes. Notify when approval odds improve for saved offers.
-
-### Recommended Tools
-
-| Tool | Action | Purpose |
-|---|---|---|
-| PostgreSQL matching queries | ADD | Core operation: given scores, income, DTI → query product catalog, rank by approval probability |
-| Credit Karma/NerdWallet patterns | ADD | Study their public filter/sort for data model inspiration |
-| Meilisearch | ADD (if needed) | Faceted search if product catalog grows large. Not required at launch. |
-| ~~SuiteCRM~~ | DROP | Sales CRM, wrong abstraction |
-| ~~Frappe CRM~~ | DROP | Same CRM mismatch |
+**Phase 4 implementation:** Step 4a (Products table + API) → Step 4d (Card Recommendations page) → Step 4f (Outcome tracking).
 
 ---
 
@@ -82,7 +68,7 @@ Credit scoring rules, bureau policies, and regulations change. This system track
 
 ---
 
-## Phase 3 Context
+## Phase 3 → Phase 4 Context
 
 Phase 3 built the infrastructure these features depend on:
 - **Score Builder carousel** is operational — per-product approval odds, factor cards, tip cards
@@ -90,4 +76,12 @@ Phase 3 built the infrastructure these features depend on:
 - **Path generation + recalculation** can trigger re-evaluation when credit profile changes
 - **Step workflow** tracks user progress through credit improvement actions with auto-verification
 
-Phase 4 can build payment reminders (leveraging accounts data), pre-approval matching (leveraging simulation + Score Builder), and regulatory monitoring (leveraging path recalculation triggers for strategy invalidation).
+Phase 4 builds on this foundation:
+- **Payment reminders** leverage accounts data (statement close dates, due dates) + Celery Beat (already running for FCRA timers)
+- **Notification system** (Novu) provides multi-channel delivery for reminders, path progress alerts, and approval threshold crossings
+- **Regulatory monitoring** leverages path recalculation triggers for strategy invalidation when rules change
+- **Products API** (`docs/PRODUCTS.md`) provides the card criteria database for diagnostic contextualization and card recommendations — ✅ Built in Step 4a
+- **CreditDiagnosticService** (`docs/CREDIT_INTELLIGENCE.md` § 5) provides the analytical layer for personalized factor breakdown — ✅ Built in Step 4b
+- **Diagnostic Dashboard** at `/credit-builder/diagnostic` — frontend visualization of diagnostic data with 5-factor carousel, next action CTA, mock data fallback — ✅ Built in Step 4c
+
+**Note:** Payment reminders and regulatory monitoring are scoped for Phase 4 but may be deferred to Phase 5 depending on Step 4d–4f velocity. The diagnostic + products + recommendations pipeline is the Phase 4 priority. Steps 4a–4c are complete.

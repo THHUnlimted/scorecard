@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { FactorCarousel } from "../factor-carousel";
-import type { ApprovalFactor } from "@/lib/score-builder-data";
+import type { ApprovalFactor } from "@/lib/score-builder-data.mock";
 
 const mockFactors: ApprovalFactor[] = [
   {

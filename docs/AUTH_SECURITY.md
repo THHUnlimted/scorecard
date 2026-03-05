@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Clerk configuration, MFA requirements, session management, security framework, SOC 2 readiness
-> Last updated: 2026-02-25 (post-repo initialization — credential rotation status updated)
+> Last updated: 2026-02-27 (Phase 4 staging — Novu credential added, env template filename corrected)
 
 ---
 
@@ -97,6 +97,7 @@ Backend JWT verification is **fully implemented** as of Step 3a:
 - Database passwords are local Docker defaults (`scorecard_dev`, `scorecard_app_dev`) — acceptable for local development
 - `ANTHROPIC_API_KEY` in `scorecard-api/.env` (gitignored)
 - `ENCRYPTION_KEY` for AES-256-GCM in `scorecard-api/.env` (gitignored)
+- `NOVU_API_KEY` placeholder in `scorecard-api/.env.example` (Phase 4 Step 4e — actual key in `.env` when configured)
 
 ### Credential Rotation Status
 - **Clerk keys:** ✅ Rotated (2026-02-25) — new `sk_test_` key active in `.env.local`
@@ -131,5 +132,6 @@ Backend JWT verification is **fully implemented** as of Step 3a:
 - [ ] Redis credentials rotated from Docker defaults
 - [ ] Clerk `sk_test_` replaced with `sk_live_` keys
 - [ ] GitHub Actions secrets configured (`CLERK_SECRET_KEY`, `ANTHROPIC_API_KEY`)
+- [ ] `NOVU_API_KEY` set to production key (Phase 4 Step 4e)
 - [ ] TLS 1.3 enforced on all external connections
 - [ ] Rate limiting configured on public-facing endpoints

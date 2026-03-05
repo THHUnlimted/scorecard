@@ -14,6 +14,12 @@ export default function CreditBuilderLayout({
       >
         <div className="mx-auto flex max-w-2xl items-center gap-4">
           <Link
+            href="/credit-builder/diagnostic"
+            className="text-sm font-medium text-gray-600 hover:text-navy"
+          >
+            Diagnostic
+          </Link>
+          <Link
             href="/credit-builder/paths"
             className="text-sm font-medium text-gray-600 hover:text-navy"
           >

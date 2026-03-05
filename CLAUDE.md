@@ -17,14 +17,17 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 │   ├── AUTH_SECURITY.md                 ← Clerk config, MFA, sessions, SOC 2 readiness
 │   ├── COMPLIANCE.md                    ← CROA provisions, prohibited actions, language filter
 │   ├── COMPONENT_MAP.md                 ← Tool decisions: 16 dropped, 12 kept, 14 added
-│   ├── CREDIT_INTELLIGENCE.md           ← Score simulation, paths, progress tracking, recalculation
+│   ├── CREDIT_INTELLIGENCE.md           ← Score simulation, paths, recalculation, diagnostics
 │   ├── DATABASE.md                      ← PostgreSQL schema, RLS, audit logging, encryption, Alembic
 │   ├── DESIGN_SYSTEM.md                 ← Design tokens, component specs, UI fidelity rules
 │   ├── DISPUTE_ENGINE.md               ← Letter generation, state machine, bureau gap detection
-│   ├── FEATURES.md                      ← Payment reminders, pre-approval matching, regulatory monitoring
-│   └── PHASES.md                        ← Development phases, acceptance criteria, current position
+│   ├── FEATURES.md                      ← Payment reminders, notifications, regulatory monitoring
+│   ├── PHASES.md                        ← Development phases, acceptance criteria, current position
+│   └── PRODUCTS.md                      ← Card/product criteria database, approval matching
 ├── scorecard-web/                       ← Next.js frontend (Clerk auth, dispute UI, React Query)
 └── scorecard-api/                       ← FastAPI backend (dispute engine, letters, gap detection)
+    └── data/                            ← Seed data files
+        └── products_seed.json           ← 15 products, 5 issuers (Phase 4 prerequisite)
 ```
 
 **GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
@@ -41,8 +44,10 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 | FastAPI backend, API routes | `docs/ARCHITECTURE.md` + `docs/DATABASE.md` |
 | Database schema, migrations | `docs/DATABASE.md` |
 | Dispute letters, workflows, state machine | `docs/DISPUTE_ENGINE.md` + `docs/COMPLIANCE.md` |
-| Score simulation, credit paths | `docs/CREDIT_INTELLIGENCE.md` |
-| Notifications, matching, monitoring | `docs/FEATURES.md` |
+| Score simulation, credit paths, diagnostics | `docs/CREDIT_INTELLIGENCE.md` |
+| Credit diagnostic service | `docs/CREDIT_INTELLIGENCE.md` (§ 5) + `docs/COMPLIANCE.md` |
+| Products API, card criteria, approval matching | `docs/PRODUCTS.md` + `docs/FEATURES.md` |
+| Notifications, monitoring | `docs/FEATURES.md` |
 | Tool/library selection | `docs/COMPONENT_MAP.md` |
 | What to build next | `docs/PHASES.md` |
 
@@ -105,7 +110,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - pnpm is the package manager (install globally if missing: `npm install -g pnpm`)
 - All pages using `auth()` or `currentUser()` must use `export const dynamic = "force-dynamic"` to prevent Clerk prerender errors
 - ClerkProvider in root layout is conditional — skipped during static prerender when no valid `pk_` key exists
-- Real Clerk keys go in `.env.local` (gitignored). Placeholders in `.env` (committable). Template in `.env.local.example`
+- Real Clerk keys go in `.env.local` (gitignored). Placeholders in `.env` (committable). Template in `.env.example`
 - `@clerk/nextjs` pinned to `^6.12.0` (currently installed at 6.38.2)
 - `/_not-found` always statically prerenders — root layout must handle missing Clerk keys gracefully
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
@@ -214,7 +219,7 @@ scorecard-api/
 - `generate_dispute_letter()` — implemented in ClaudeDisputeService
 - `calculate_paths()` — returns `AIGenerationResult` dataclass (data + cost_estimate + input_tokens + output_tokens)
 - `explain_simulation()` — returns `AIGenerationResult` dataclass with explanation + cost/token data
-- `generate_guidance()` — stub on CreditAIService ABC (Phase 3+)
+- `generate_guidance()` — stub on CreditAIService ABC (Phase 4: optional natural language diagnostic summaries)
 
 ---
 
@@ -234,13 +239,13 @@ gh pr merge <number>
 **Branch strategy:** One branch per step, merge to `main` via PR after CI passes.
 ```
 main
-├── phase-3/step-3a
-├── phase-3/step-3b
+├── phase-4/step-4a
+├── phase-4/step-4b
 ├── ...
-└── phase-3/patch
+└── phase-4/patch
 ```
 
-**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete (current).
+**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete (current). `v0.4.0` = Phase 4 target.
 
 **Branch protection on `main`:**
 - ✅ Restrict deletions
@@ -294,5 +299,12 @@ Phase 3: Credit Building Intelligence — COMPLETE
   ✅ Step 3g — Test hardening + documentation + v0.3.0 tag
   Tagged v0.3.0
 
-Phase 4: Growth Features — NEXT
+Phase 4: Diagnostic Intelligence & Product Matching — NEXT
+  ⬜ Step 4a — Products table + API
+  ⬜ Step 4b — CreditDiagnosticService
+  ⬜ Step 4c — Score Builder rebuild
+  ⬜ Step 4d — Card Recommendations page
+  ⬜ Step 4e — Notification system (Novu)
+  ⬜ Step 4f — Outcome tracking
+  ⬜ Step 4g — Test hardening + v0.4.0 tag
 ```

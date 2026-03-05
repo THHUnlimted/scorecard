@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation, credit diagnostics
-> Last updated: 2026-02-27 (Phase 4 staging — CreditDiagnosticService § 5 added)
+> Last updated: 2026-03-04 (Step 4c — diagnostic dashboard frontend notes added)
 
 ---
 
@@ -404,6 +404,17 @@ The diagnostic service is a *consumer* of existing infrastructure, not a replace
 - **Products contextualization:** Threshold references for score (min_fico_score) and utilization (max_utilization) from active products
 - **Compliance:** `ContentType.DIAGNOSTIC_LANGUAGE` routes through diagnostic + simulation + guarantee rule sets
 - **Tests:** 79 new tests (60+ unit, 19 compliance, 5 integration RLS)
+
+### Frontend Dashboard (Built — Step 4c)
+
+- **Route:** `/credit-builder/diagnostic`
+- **Components:** `diagnostic-header.tsx` (score + potential + progress bar), `diagnostic-factor-card.tsx` (per-factor card with status badge, impact range, specific items), `next-action-card.tsx` (top ranked action CTA)
+- **Carousel:** Inline scroll-snap with dot navigation, primary_drag_factor sorted first
+- **Mock fallback:** `useDiagnostic()` hook catches 422 (no data yet) and returns mock report with `user_id: "mock"` sentinel → `SimulationDisclaimer` shown
+- **API client:** 6 diagnostic interfaces + 3 product interfaces, `api.diagnostic.get/history/refresh` + `api.products.list/getDetail`
+- **State:** `useDiagnosticStore` (Zustand, no persist) — selectedFactor, lastRefreshAt
+- **Navigation:** Credit Builder layout updated to `Diagnostic | Paths | Simulate`
+- **Tests:** 36 new frontend tests (105 total), `pnpm build` clean
 
 ### Recommended Tools
 

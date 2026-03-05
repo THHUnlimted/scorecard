@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import type { ApprovalFactor } from "@/lib/score-builder-data";
+import type { ApprovalFactor } from "@/lib/score-builder-data.mock";
 import { FactorCard } from "./factor-card";
 import { TipCard } from "./tip-card";
 
