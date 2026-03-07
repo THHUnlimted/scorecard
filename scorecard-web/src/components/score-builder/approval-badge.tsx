@@ -1,7 +1,7 @@
 "use client";
 
 interface ApprovalBadgeProps {
-  level: "Outstanding" | "Very Good" | "Good" | "Fair";
+  level: "Outstanding" | "Very Good" | "Good" | "Fair" | "Low Match";
 }
 
 const badgeStyles: Record<string, string> = {
@@ -9,6 +9,7 @@ const badgeStyles: Record<string, string> = {
   "Very Good": "bg-electric-blue text-white",
   Good: "bg-amber-gold text-white",
   Fair: "bg-gray-400 text-white",
+  "Low Match": "bg-red-400 text-white",
 };
 
 export function ApprovalBadge({ level }: ApprovalBadgeProps) {

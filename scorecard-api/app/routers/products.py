@@ -1,6 +1,6 @@
 """Product catalog API endpoints.
 
-Public endpoints: /api/v1/products (list, detail)
+Public endpoints: /api/v1/products (list, detail, recommendations, apply)
 Admin endpoints: /api/v1/admin/products (CRUD, seed)
 
 Products are shared data — no RLS. Public responses never expose
@@ -10,7 +10,7 @@ ADMIN_USER_IDS env-var guard.
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_admin_user_id
+from app.dependencies import get_admin_user_id, get_authed_db
 from app.middleware.auth import get_current_user_id
 from app.models.base import Bureau
 from app.models.product import (
@@ -36,6 +36,14 @@ from app.schemas.products import (
     ProductUpdate,
     SeedResult,
 )
+from app.schemas.recommendations import (
+    ApplyResponse,
+    CriterionResultResponse,
+    ProductRecommendationResponse,
+    RecommendationListResponse,
+    SpecialRequirementResultResponse,
+)
+from app.services.approval_matching import get_recommendations
 from app.utils import enum_val
 
 logger = logging.getLogger(__name__)
@@ -146,6 +154,111 @@ def list_products(
     return ProductListResponse(
         products=[_product_to_response(p) for p in products],
         total=total,
+    )
+
+
+@public_router.get("/recommendations", response_model=RecommendationListResponse)
+def list_recommendations(
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+    category: str | None = Query(None),
+    issuer: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=50),
+) -> RecommendationListResponse:
+    """Get personalized product recommendations based on approval likelihood."""
+    recs = get_recommendations(user_id, db, category=category, issuer=issuer)
+
+    if recs is None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "INSUFFICIENT_DATA",
+                "message": "Add credit score data before viewing recommendations",
+            },
+        )
+
+    # Paginate
+    total = len(recs)
+    start = (page - 1) * per_page
+    end = start + per_page
+    page_recs = recs[start:end]
+
+    return RecommendationListResponse(
+        recommendations=[
+            ProductRecommendationResponse(
+                product=_product_to_response(r.product),
+                likelihood=r.approval.likelihood,
+                badge=r.approval.badge,
+                score_used=r.approval.score_used,
+                scoring_model_used=r.approval.scoring_model_used,
+                was_fallback=r.approval.was_fallback,
+                criteria_breakdown=[
+                    CriterionResultResponse(
+                        criterion=c.criterion,
+                        product_threshold=c.product_threshold,
+                        user_value=c.user_value,
+                        status=c.status,
+                        margin=c.margin,
+                    )
+                    for c in r.approval.criteria_breakdown
+                ],
+                special_requirements=[
+                    SpecialRequirementResultResponse(
+                        requirement_key=s.requirement_key,
+                        status=s.status,
+                        description=s.description,
+                        detail=s.detail,
+                    )
+                    for s in r.approval.special_requirements
+                ],
+                disqualifying_factors=r.approval.disqualifying_factors,
+            )
+            for r in page_recs
+        ],
+        total=total,
+    )
+
+
+@public_router.post("/{product_id}/apply", response_model=ApplyResponse)
+def apply_product(
+    product_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_authed_db),
+) -> ApplyResponse:
+    """Get affiliate apply URL for a product. Logs click for tracking."""
+    product = db.query(Product).filter(
+        Product.id == product_id,
+        Product.is_active.is_(True),
+    ).first()
+
+    if not product or not product.affiliate_url:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "error_code": "PRODUCT_NOT_FOUND",
+                "message": "Product or affiliate link not found",
+            },
+        )
+
+    clicked_at = datetime.now(timezone.utc).isoformat()
+    logger.info(
+        "product_apply_click",
+        extra={
+            "user_id": user_id,
+            "product_id": product_id,
+            "product_name": product.product_name,
+            "issuer": product.issuer,
+            "clicked_at": clicked_at,
+        },
+    )
+
+    return ApplyResponse(
+        url=product.affiliate_url,
+        product_id=product_id,
+        clicked_at=clicked_at,
     )
 
 
