@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-06 (Step 4e complete — notification system)
+> Last updated: 2026-03-06 (Step 4f complete — outcome tracking + feedback loop)
 
 ---
 
@@ -118,6 +118,7 @@ scorecard-api/
 │   │   ├── credit_diagnostic.py # ✅ Step 4b: Factor breakdown engine (5 FICO categories)
 │   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
 │   │   ├── notification_service.py # ✅ Step 4e: Novu-backed notification service (graceful degradation)
+│   │   ├── outcome_stats.py    # ✅ Step 4f: Cross-user outcome aggregation (approval rates, similar profiles)
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
@@ -130,7 +131,7 @@ scorecard-api/
 │   │   ├── path_recalculation.py # Recalculation task (triggered by score/utilization change)
 │   │   └── notifications.py     # ✅ Step 4e: send, approval thresholds (daily), payment reminders (stub)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (12 migrations, single head at 0012)
+├── migrations/                  # Alembic (13 migrations, single head at 0013)
 ├── data/                        # Seed data files
 │   └── products_seed.json       # 15 products, 5 issuers (Phase 4 prerequisite)
 ├── tests/
@@ -150,7 +151,7 @@ scorecard-api/
 
 **`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
-### API Endpoints (58 total — through Step 4e)
+### API Endpoints (62 total — through Step 4f)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -209,6 +210,10 @@ scorecard-api/
 | | `/api/v1/notifications/preferences` | GET (list preferences) | Step 4e |
 | | `/api/v1/notifications/preferences` | PUT (bulk upsert) | Step 4e |
 | | `/api/v1/notifications/{id}/read` | PATCH (mark as read) | Step 4e |
+| Outcomes | `/api/v1/outcomes` | POST (report outcome, 201) | Step 4f |
+| | `/api/v1/outcomes` | GET (list, paginated) | Step 4f |
+| | `/api/v1/outcomes/{id}` | GET (detail) | Step 4f |
+| | `/api/v1/outcomes/{id}` | PATCH (update pending outcome) | Step 4f |
 
 **Frontend routes (through Step 4c):**
 

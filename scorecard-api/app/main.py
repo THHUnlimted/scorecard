@@ -112,6 +112,11 @@ def create_app() -> FastAPI:
 
     app.include_router(notifications.router)
 
+    # Step 4f: outcome tracking
+    from app.routers import outcomes  # noqa: E402
+
+    app.include_router(outcomes.router)
+
     # Import task modules to register hooks
     import importlib  # noqa: E402
 

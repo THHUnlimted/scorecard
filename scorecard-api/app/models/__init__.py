@@ -48,3 +48,7 @@ from app.models.notification import (  # noqa: F401
     NotificationPreference,
     NotificationType,
 )
+from app.models.outcome import (  # noqa: F401
+    OutcomeStatus,
+    ProductOutcome,
+)
