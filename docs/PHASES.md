@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard frontend)
+> Last updated: 2026-03-06 (Step 4d complete — card recommendations page)
 
 ---
 
@@ -130,7 +130,7 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 | Products table + API (card criteria database) | CRUD endpoints, structured underwriting criteria per product, filtering by score/issuer/category | ✅ Step 4a |
 | CreditDiagnosticService (factor breakdown engine) | 5-factor FICO breakdown from user profile, per-factor contribution estimates, CROA-safe statistical framing | ✅ Step 4b |
 | Score Builder rebuild (diagnostic dashboard) | Factor breakdown cards, remediation estimates, recommended next action, replaces current gauge UI | ✅ Step 4c |
-| Card Recommendations page (approval matching) | Consumes diagnostic + products data, ranked by approval odds, affiliate CTA | ⬜ Step 4d |
+| Card Recommendations page (approval matching) | Consumes diagnostic + products data, ranked by approval odds, affiliate CTA | ✅ Step 4d |
 | Notification infrastructure (Novu) | Multi-channel delivery (in-app, push, email), user preferences, path progress alerts | ⬜ Step 4e |
 | Outcome tracking + feedback loop | User reports approval/denial, feeds statistical outcome data for diagnostic framing | ⬜ Step 4f |
 | Test hardening + documentation + v0.4.0 tag | Guiding file updates, test reconciliation, phase boundary tag | ⬜ Step 4g |
@@ -145,7 +145,7 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 | 4b | CreditDiagnosticService: rule-based factor engine, statistical framing, compliance gating | 4a (products reference data), Phase 3 accounts/scores models | ✅ |
 | 4-patch | Stabilization: 4a/4b debt cleanup | 4b | ⬜ |
 | 4c | Score Builder rebuild: diagnostic dashboard frontend, factor breakdown cards | 4b (diagnostic API) | ✅ |
-| 4d | Card Recommendations page: approval matching, replaces current Score Builder gauge | 4a (products), 4b (diagnostic) |
+| 4d | Card Recommendations page: approval matching, replaces current Score Builder gauge | 4a (products), 4b (diagnostic) | ✅ |
 | 4e | Notification system: Novu integration, multi-channel, preference management | 4b (diagnostic triggers) |
 | 4f | Outcome tracking: approval/denial reporting, statistical data collection | 4d (card recommendations) |
 | 4f-patch | Frontend + integration stabilization | 4f |
@@ -231,7 +231,7 @@ Phase 4: Diagnostic Intelligence & Product Matching — IN PROGRESS
   ✅ Step 4b — CreditDiagnosticService (758 backend tests, migration 0011)
   ⬜ 4-patch — Stabilization
   ✅ Step 4c — Diagnostic dashboard frontend (105 frontend tests, /credit-builder/diagnostic)
-  ⬜ Step 4d — Card Recommendations page (approval matching)
+  ✅ Step 4d — Card Recommendations page (804 backend tests, 122 frontend tests, /cards/recommendations)
   ⬜ Step 4e — Notification system (Novu)
   ⬜ Step 4f — Outcome tracking + feedback loop
   ⬜ 4f-patch — Frontend + integration stabilization

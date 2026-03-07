@@ -648,6 +648,53 @@ export interface DiagnosticHistoryResponse {
 
 export type DiagnosticRefreshResponse = DiagnosticReportResponse;
 
+// ─── Recommendation type definitions ─────────────────────────────
+
+export interface CriterionResult {
+  criterion: string;
+  product_threshold: number | null;
+  user_value: number | null;
+  status: string;
+  margin: number | null;
+}
+
+export interface SpecialRequirementResult {
+  requirement_key: string;
+  status: string;
+  description: string;
+  detail: string | null;
+}
+
+export interface ProductRecommendation {
+  product: ProductResponse;
+  likelihood: number;
+  badge: string;
+  score_used: number | null;
+  scoring_model_used: string | null;
+  was_fallback: boolean;
+  criteria_breakdown: CriterionResult[];
+  special_requirements: SpecialRequirementResult[];
+  disqualifying_factors: string[];
+}
+
+export interface RecommendationListResponse {
+  recommendations: ProductRecommendation[];
+  total: number;
+}
+
+export interface RecommendationFilters {
+  category?: string;
+  issuer?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface ApplyResponse {
+  url: string;
+  product_id: string;
+  clicked_at: string;
+}
+
 // ─── Product type definitions ────────────────────────────────────
 
 export interface ProductResponse {
@@ -964,6 +1011,23 @@ export const api = {
     getDetail: (id: string) =>
       request<ProductResponse>(`/api/v1/products/${id}`, {
         skipAuth: true,
+      }),
+
+    recommendations: (filters?: RecommendationFilters) =>
+      request<RecommendationListResponse>("/api/v1/products/recommendations", {
+        params: filters
+          ? {
+              category: filters.category,
+              issuer: filters.issuer,
+              page: filters.page?.toString(),
+              per_page: filters.per_page?.toString(),
+            }
+          : undefined,
+      }),
+
+    apply: (productId: string) =>
+      request<ApplyResponse>(`/api/v1/products/${productId}/apply`, {
+        method: "POST",
       }),
   },
 };

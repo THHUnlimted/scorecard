@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard implementation notes)
+> Last updated: 2026-03-06 (Step 4d complete — card recommendations page implementation notes)
 
 ---
 
@@ -37,7 +37,7 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - **Notification Cards** — Green/yellow/blue icons with descriptive text
 - **Credit Builder Timeline** — Expandable cards with vertical timeline, pulsing live indicator, step-by-step layout
 - **Score Builder Carousel** — Factor cards (FICO Score, Annual Income, DTI, Credit Utilization) with per-product dynamic data
-- **Approval Badge System** — Outstanding, Very Good, Good, Fair badges
+- **Approval Badge System** — Outstanding, Very Good, Good, Fair, Low Match badges
 
 ## Animation Specifications
 
@@ -141,7 +141,7 @@ Each component must be isolated with typed props. Extract from the HTML prototyp
 - **factor-gauge.tsx** — Horizontal track (red→yellow→green gradient), pin indicator, dashed approval zone
 - **percentile-bar.tsx** — 10-block percentile indicator with descriptive text
 - **tip-card.tsx** — Amber gradient tip card (last in carousel)
-- **approval-badge.tsx** — Outstanding/VeryGood/Good/Fair badge with color coding
+- **approval-badge.tsx** — Outstanding/Very Good/Good/Fair/Low Match badge with color coding
 
 ### Helpers
 - **`src/lib/path-helpers.ts`** — Strategy display (label, color, icon), step status display (dot variant, color), action type labels, verification labels
@@ -273,7 +273,7 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 └─────────────────────────────────────────┘
 ```
 
-**Component reuse:** `approval-badge.tsx`, `hero-card.tsx` (vortex background per card). New components: `product-card.tsx`, `product-filter-bar.tsx`, `product-detail-modal.tsx`.
+**Component reuse:** `approval-badge.tsx` (extended with "Low Match" level). New components: `product-card.tsx`, `product-filter-bar.tsx`, `advertiser-disclosure.tsx`. `product-detail-modal.tsx` deferred — Details link goes to existing Score Builder page.
 
 **Per-product detail view:** Clicking "View Details" opens the existing Score Builder factor view (`/cards/score-builder/[productId]`) — now populated with live product criteria from the Products API instead of static mock data.
 
@@ -289,15 +289,16 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 /credit-builder/simulate        → Simulation (existing)
 ```
 
-### New React Query Hooks (Planned)
-- `useDiagnostic()` — fetches `GET /api/v1/diagnostic`
-- `useDiagnosticHistory()` — fetches `GET /api/v1/diagnostic/history`
-- `useProducts(filters)` — fetches `GET /api/v1/products` with filtering
-- `useProductRecommendations()` — fetches `GET /api/v1/products/recommendations`
-- `useNotificationPreferences()` — fetches/updates notification settings
+### React Query Hooks (Built)
+- `useDiagnostic()` — ✅ Step 4c
+- `useDiagnosticHistory()` — ✅ Step 4c
+- `useProducts(filters)` — ✅ Step 4c
+- `useProductRecommendations(filters?)` — ✅ Step 4d (422→empty fallback, 5min staleTime)
+- `useApplyProduct()` — ✅ Step 4d (mutation, opens URL in new tab)
+- `useNotificationPreferences()` — ⬜ Step 4e
 
-### New Zustand Store (Planned)
-- `use-diagnostic-store.ts` — tracks selected factor for detail view, last refresh timestamp
+### Zustand Store (Built)
+- `use-diagnostic-store.ts` — ✅ Step 4c (no persist, tracks selectedFactor + lastRefreshAt)
 
 ---
 
@@ -341,3 +342,29 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 - 7 diagnostic-header tests (score display, progress bar, timestamps, disclaimer toggle, refresh)
 - 6 page tests (loading skeleton, error state, 5 factor cards, mock disclaimer, next action, "see cards" link)
 - 3 store tests (initial state, selectedFactor, lastRefreshAt)
+
+---
+
+## Implementation Notes (Step 4d)
+
+### Recommendation Components (`src/components/recommendations/`)
+- **advertiser-disclosure.tsx** — FTC-required collapsible disclosure banner. Amber/gold accent, starts expanded, toggles via useState. Always rendered at top of recommendations page.
+- **product-filter-bar.tsx** — Category tabs (All, Travel, Cash Back, Balance Transfer, Secured, Student, Business, Rewards) with horizontal scroll snap + sort dropdown (Best Match, Lowest Fee, Highest Bonus). Props: selectedCategory, onCategoryChange, sortBy, onSortChange.
+- **product-card.tsx** — `<article>` root. Gradient hero (deep-navy→electric-blue) with issuer + product name + ApprovalBadge + match percentage. Highlights row (annual fee in dollars from cents, signup bonus, category). Criteria checklist (pass=checkmark, fail=X, unknown=warning, not_applicable filtered out) with user_value vs threshold. Special requirements. Two CTAs: Apply (calls useApplyProduct) and Details (Link to `/cards/score-builder/${product.id}`).
+
+### ApprovalBadge Extension
+- Added "Low Match" level to union type and `bg-red-400 text-white` to badgeStyles
+
+### Recommendations Page (`/cards/recommendations`)
+- Route: `src/app/(protected)/cards/recommendations/page.tsx`
+- Hooks: `useProductRecommendations(filters?)`, `useApplyProduct()`
+- Layout: AdvertiserDisclosure → ProductFilterBar → product grid
+- Client-side sort: Best Match (likelihood desc), Lowest Fee (annual_fee asc), Highest Bonus (signup_bonus null-last)
+- States: loading (3 skeleton cards), error (ErrorDisplay + retry), empty no-scores (CTA to add credit info), empty filtered (try different category)
+- Category filter state drives `useProductRecommendations({ category })` refetch
+
+### Tests (17 new, 122 total)
+- 3 advertiser-disclosure tests (header text, expanded default, toggle collapse)
+- 4 product-filter-bar tests (all tabs, active highlight, category click, sort change)
+- 5 product-card tests (name+issuer, badge level, criteria checklist, apply handler, fee display)
+- 5 page tests (render with recs, loading skeleton, empty no-scores CTA, filter interaction, apply mutation)

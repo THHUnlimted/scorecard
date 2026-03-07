@@ -2,7 +2,7 @@
 
 > Source: Phase 4 planning notes, February 2026
 > Scope: Card/product criteria database, approval matching logic, affiliate monetization surface
-> Last updated: 2026-02-27 (Phase 4 staging — initial specification)
+> Last updated: 2026-03-06 (Step 4d complete — approval matching implemented)
 
 ---
 
@@ -51,48 +51,53 @@ Not all criteria are known for every product. A `NULL` field means "unknown," no
 
 ---
 
-## 2. API Endpoints (Planned)
+## 2. API Endpoints (Implemented)
 
-### Public-facing (authenticated)
+### Public-facing (authenticated) — ✅ Steps 4a + 4d
 - `GET /api/v1/products` — list with filtering (issuer, category, product_type, min_score)
 - `GET /api/v1/products/{id}` — full criteria detail
-- `GET /api/v1/products/recommendations` — personalized recommendations based on user profile + diagnostic
+- `GET /api/v1/products/recommendations` — personalized recommendations via ApprovalMatchingService
+- `POST /api/v1/products/{id}/apply` — affiliate click logging (structured `logger.info()`)
 
-### Admin (internal use — guarded by admin role or separate admin middleware)
+### Admin (internal use — guarded by ADMIN_USER_IDS env var) — ✅ Step 4a
 - `POST /api/v1/admin/products` — create product
 - `PUT /api/v1/admin/products/{id}` — update product criteria
 - `DELETE /api/v1/admin/products/{id}` — soft delete (set `is_active = false`)
 - `POST /api/v1/admin/products/seed` — bulk import from structured JSON
 
-**Note:** Admin endpoints are Phase 4 scope but do NOT need to be user-facing. A simple admin guard (e.g., check against a hardcoded admin user_id list or Clerk metadata) is sufficient for MVP. Full RBAC is Phase 5+.
+**Note:** Admin endpoints use `get_admin_user_id()` dependency — checks `ADMIN_USER_IDS` env var. Full RBAC is Phase 5+.
 
 ---
 
-## 3. Approval Matching Logic
+## 3. Approval Matching Logic — ✅ Implemented (Step 4d)
+
+**Service:** `app/services/approval_matching.py` (pure-function pattern, same as `credit_diagnostic.py`)
 
 ### Matching Algorithm
 
-For a given user profile + diagnostic output, the matching engine:
+For a given user profile, the ApprovalMatchingService:
 
-1. **Filter:** Exclude products where user definitively fails a hard criterion (score < min_fico_score, income < min_income)
-2. **Score:** For remaining products, compute an approval likelihood score based on how well the user meets each criterion
-3. **Rank:** Order by approval likelihood descending
-4. **Classify:** Map likelihood to badge (Outstanding ≥ 85%, Very Good ≥ 70%, Good ≥ 55%, Fair ≥ 40%)
+1. **Build profile:** `build_user_credit_profile()` assembles `UserCreditProfile` from User + Accounts + Scores (aggregate utilization, DTI, accounts opened in 24mo, average account age)
+2. **Select score:** `_select_score_for_product()` uses fallback chain: exact model+bureau → same model any bureau → FICO 8 with 5% penalty → any score with 10% penalty
+3. **Evaluate criteria:** 5 criterion evaluators (credit_score 0-30pts, utilization 0-15pts, DTI 0-15pts, account_age 0-10pts, inquiries 0-10pts) + data confidence bonus (+5 verified, -5 estimated) + special requirements bonus (+10 pass, -5 fail)
+4. **Filter:** Hard-fail on score >50pts below minimum, income below minimum, Chase 5/24 fail
+5. **Rank:** Order by likelihood descending
+6. **Classify:** `classify_match()` — Outstanding >=85, Very Good >=70, Good >=55, Fair >=40, Low Match <40
 
 ### Scoring-Model-Aware Matching
 
-Different products use different FICO models. A user with FICO 8 = 740 but FICO Bankcard 8 = 710 should be matched against the correct model per product. The `preferred_scoring_model` field drives this.
+Different products use different FICO models. The `preferred_scoring_model` + `preferred_bureau` fields drive score selection. Fallback chain applies penalty to account for model differences.
 
-If the user doesn't have a score for the product's preferred model, fall back to FICO 8 with reduced confidence.
+### Special Requirements (Implemented)
 
-### Special Requirements
+- **Chase 5/24:** Count `accounts_opened_last_24mo`, hard-fail if >=5
+- **pulls_all_three_bureaus:** Use lowest bureau score for evaluation
+- **secured_deposit:** Info-only display (no scoring impact)
+- **Unknown keys:** Return `status: "unknown"` (graceful degradation)
 
-Some issuers have unique rules:
-- **Chase 5/24:** Deny if user has opened 5+ new accounts in 24 months
-- **Amex once-per-lifetime:** Deny if user previously held the same card
-- **Income + existing relationship:** Some issuers favor existing customers
+### Dataclasses
 
-These are encoded in `special_requirements` JSONB and evaluated by product-specific rule handlers.
+`UserCreditProfile`, `CriterionResult`, `SpecialRequirementResult`, `ApprovalResult`, `ProductRecommendation`
 
 ---
 

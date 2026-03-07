@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard frontend)
+> Last updated: 2026-03-06 (Step 4d complete — card recommendations page)
 
 ---
 
@@ -99,7 +99,7 @@ scorecard-api/
 │   │   ├── simulation.py        # Score simulation estimate, history
 │   │   ├── paths.py             # Credit path generation, list, get, step updates
 │   │   ├── products.py          # ✅ Step 4a: Product catalog (public list/detail + admin CRUD/seed)
-│   │   ├── diagnostic.py        # ⬜ Phase 4: Credit diagnostic, history, refresh
+│   │   ├── diagnostic.py        # ✅ Step 4b: Credit diagnostic, history, refresh
 │   │   └── notifications.py     # ⬜ Phase 4: Notification preferences, delivery
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
@@ -115,8 +115,8 @@ scorecard-api/
 │   │   ├── step_workflow.py    # Step state machine (6 transitions, dependency resolution, contingency)
 │   │   ├── path_generation.py # Extracted path generation logic (callable from HTTP + Celery)
 │   │   ├── recalculation.py   # Change detection, path diff computation, identity matching
-│   │   ├── credit_diagnostic.py # ⬜ Phase 4: Factor breakdown engine (5 FICO categories)
-│   │   ├── approval_matching.py # ⬜ Phase 4: Product matching + approval likelihood scoring
+│   │   ├── credit_diagnostic.py # ✅ Step 4b: Factor breakdown engine (5 FICO categories)
+│   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
@@ -148,7 +148,7 @@ scorecard-api/
 
 **`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
-### API Endpoints (51 total — through Step 4b. Phase 4 projected: ~55)
+### API Endpoints (53 total — through Step 4d. Phase 4 projected: ~55)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -200,12 +200,15 @@ scorecard-api/
 | Diagnostic | `/api/v1/diagnostic` | GET (current 5-factor breakdown, cached) | Step 4b |
 | | `/api/v1/diagnostic/history` | GET (paginated historical diagnostics) | Step 4b |
 | | `/api/v1/diagnostic/refresh` | POST (force regeneration, 1/hr rate limit) | Step 4b |
+| Recommendations | `/api/v1/products/recommendations` | GET (personalized, approval matching) | Step 4d |
+| | `/api/v1/products/{id}/apply` | POST (affiliate click, structured log) | Step 4d |
 
 **Frontend routes (through Step 4c):**
 
 | Route | Page | Added |
 |---|---|---|
 | `/credit-builder/diagnostic` | Diagnostic Dashboard — 5-factor breakdown, carousel, next action CTA | Step 4c |
+| `/cards/recommendations` | Card Recommendations — personalized product list, approval matching, FTC disclosure | Step 4d |
 | `/credit-builder/paths` | Path Selection — 3 strategy cards | Step 3f-pages |
 | `/credit-builder/paths/[pathId]` | Path Detail — progress bar, step timeline | Step 3f-pages |
 | `/credit-builder/paths/[pathId]/steps/[stepId]` | Step Detail — actions, verification, contingencies | Step 3f-pages |
