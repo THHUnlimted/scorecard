@@ -2,7 +2,7 @@
 
 > Source: Open Source Component Map Review, February 2026
 > Scope: Consolidated tool decisions — what to use, what to drop, what to add
-> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard components + hooks + store built)
+> Last updated: 2026-03-06 (Step 4d complete — card recommendations components + hooks built)
 
 ---
 
@@ -107,12 +107,19 @@
 - Dashboard page at `/credit-builder/diagnostic`
 - Navigation: Diagnostic | Paths | Simulate
 
+### Built (Step 4d) ✅
+**Python backend:** ApprovalMatchingService (`app/services/approval_matching.py`) — pure-function approval matching with score fallback chain, 5 criterion evaluators, special requirements, 46 backend tests
+
+**Frontend (Step 4d):**
+- `src/components/recommendations/` — 3 new components: `advertiser-disclosure.tsx`, `product-filter-bar.tsx`, `product-card.tsx`
+- `src/hooks/use-products.ts` — extended with `useProductRecommendations()`, `useApplyProduct()`
+- `src/lib/api-client.ts` — 6 new interfaces, 2 new API methods (recommendations, apply)
+- `src/components/score-builder/approval-badge.tsx` — added "Low Match" level
+- Recommendations page at `/cards/recommendations`
+- 17 new frontend tests (3 advertiser-disclosure, 4 product-filter-bar, 5 product-card, 5 page)
+
 ### Planned (Phase 4 remaining)
-**Python backend:** Approval matching service
-
 **Infrastructure:** Novu (notifications), pgAudit (DB audit)
-
-**Frontend:** Card Recommendations page
 
 ### Planned (Phase 5+)
 **Python backend:** scikit-learn, LightGBM/XGBoost (trained prediction model), pandas (structured comparison), SHAP (explainability)

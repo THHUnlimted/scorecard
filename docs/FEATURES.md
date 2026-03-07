@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Payment reminders, notifications, regulatory monitoring
-> Last updated: 2026-03-04 (Step 4c complete — diagnostic dashboard frontend built)
+> Last updated: 2026-03-06 (Step 4d complete — card recommendations page built)
 
 ---
 
@@ -42,7 +42,7 @@ This requires knowing or estimating each card's statement close date, not just t
 
 Matches users with financial products where approval odds are highest. **Primary revenue mechanism** via affiliate commissions. Detailed product data model, matching algorithm, scoring-model-aware logic, and affiliate transparency rules are in `docs/PRODUCTS.md`.
 
-**Phase 4 implementation:** Step 4a (Products table + API) → Step 4d (Card Recommendations page) → Step 4f (Outcome tracking).
+**Phase 4 implementation:** Step 4a (Products table + API) ✅ → Step 4d (Card Recommendations page) ✅ → Step 4f (Outcome tracking).
 
 ---
 
@@ -83,5 +83,6 @@ Phase 4 builds on this foundation:
 - **Products API** (`docs/PRODUCTS.md`) provides the card criteria database for diagnostic contextualization and card recommendations — ✅ Built in Step 4a
 - **CreditDiagnosticService** (`docs/CREDIT_INTELLIGENCE.md` § 5) provides the analytical layer for personalized factor breakdown — ✅ Built in Step 4b
 - **Diagnostic Dashboard** at `/credit-builder/diagnostic` — frontend visualization of diagnostic data with 5-factor carousel, next action CTA, mock data fallback — ✅ Built in Step 4c
+- **Card Recommendations** at `/cards/recommendations` — personalized product matching with ApprovalMatchingService, FTC-compliant advertiser disclosure, category filtering, affiliate apply CTA — ✅ Built in Step 4d
 
-**Note:** Payment reminders and regulatory monitoring are scoped for Phase 4 but may be deferred to Phase 5 depending on Step 4d–4f velocity. The diagnostic + products + recommendations pipeline is the Phase 4 priority. Steps 4a–4c are complete.
+**Note:** Payment reminders and regulatory monitoring are scoped for Phase 4 but may be deferred to Phase 5 depending on Step 4e–4f velocity. The diagnostic + products + recommendations pipeline is the Phase 4 priority. Steps 4a–4d are complete.
