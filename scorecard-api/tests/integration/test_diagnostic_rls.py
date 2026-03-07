@@ -140,7 +140,7 @@ def _insert_diagnostic(session, user_id, primary_drag="payment_history", score_p
             "INSERT INTO diagnostic_results (id, user_id, report_data, "
             "overall_score_potential, primary_drag_factor, staleness_trigger, "
             "generated_at, created_at, updated_at) "
-            "VALUES (:id, :uid, :data::jsonb, :potential, :drag, 'initial', now(), now(), now())"
+            "VALUES (:id, :uid, CAST(:data AS jsonb), :potential, :drag, 'initial', now(), now(), now())"
         ),
         {
             "id": diag_id,

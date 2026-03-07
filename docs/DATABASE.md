@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-03-06 (Step 4e — notifications + notification_preferences tables built)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
 
 ---
 
@@ -41,6 +41,8 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 **Tables with RLS enabled (Step 4b):** diagnostic_results. Verified by 5 RLS integration tests in `tests/integration/test_diagnostic_rls.py`.
 
 **Tables with RLS enabled (Step 4e):** notifications, notification_preferences. SELECT + INSERT + UPDATE grants to `scorecard_app` (mutable — status updates, preference toggles). Verified by 5 RLS integration tests in `tests/integration/test_notifications_rls.py`.
+
+**Tables with RLS enabled (Step 4f):** product_outcomes. SELECT + INSERT + UPDATE grants to `scorecard_app` (mutable — outcome transitions from pending → approved/denied). Verified by 5 RLS integration tests in `tests/integration/test_outcomes_rls.py`.
 
 ## Audit Logging
 
@@ -90,9 +92,9 @@ Do not store data you do not need. After bureau report processing and tradeline 
 
 Use **Alembic** for schema migrations. Every migration must be reversible. No raw SQL in application code.
 
-### Migration Status (Phase 2)
+### Migration Status (through Phase 4)
 
-10 migrations, single head at `0010`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009 → 0010`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+13 migrations, single head at `0013`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 

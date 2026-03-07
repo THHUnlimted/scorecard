@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-03-06 (Step 4d complete — card recommendations page implementation notes)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, 4f-patch deferred items documented)
 
 ---
 
@@ -295,7 +295,12 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 - `useProducts(filters)` — ✅ Step 4c
 - `useProductRecommendations(filters?)` — ✅ Step 4d (422→empty fallback, 5min staleTime)
 - `useApplyProduct()` — ✅ Step 4d (mutation, opens URL in new tab)
-- `useNotificationPreferences()` — ⬜ Step 4e
+
+### React Query Hooks (Deferred to Phase 5 — 4f-patch skipped)
+- `useNotifications()` — list + unread count
+- `useNotificationPreferences()` — preference management
+- `useOutcomes()` — outcome list + reporting
+- `useOutcomeDetail(id)` — individual outcome detail
 
 ### Zustand Store (Built)
 - `use-diagnostic-store.ts` — ✅ Step 4c (no persist, tracks selectedFactor + lastRefreshAt)
@@ -368,3 +373,15 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 - 4 product-filter-bar tests (all tabs, active highlight, category click, sort change)
 - 5 product-card tests (name+issuer, badge level, criteria checklist, apply handler, fee display)
 - 5 page tests (render with recs, loading skeleton, empty no-scores CTA, filter interaction, apply mutation)
+
+---
+
+## Deferred to Phase 5 (4f-patch skipped)
+
+Step 4f-patch (frontend outcome/notification UI) was deferred. Backend endpoints are complete; frontend integration is not built. Phase 5 should implement:
+
+- **Outcome reporting UI** — form to report approval/denial, outcome list page, outcome detail with diagnostic snapshot
+- **Notification badge/bell** — unread count indicator in navigation, notification list drawer/page
+- **use-outcomes.ts** — React Query hooks for POST/GET/PATCH outcomes endpoints
+- **use-notifications.ts** — React Query hooks for notifications list, unread count, preferences, mark-read
+- **API client extensions** — TypeScript interfaces + API namespace methods for outcomes and notifications

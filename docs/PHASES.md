@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-06 (Step 4d complete — card recommendations page)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
 
 ---
 
@@ -133,23 +133,23 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 | Card Recommendations page (approval matching) | Consumes diagnostic + products data, ranked by approval odds, affiliate CTA | ✅ Step 4d |
 | Notification infrastructure (Novu) | Multi-channel delivery (in-app, push, email), user preferences, path progress alerts | ✅ Step 4e |
 | Outcome tracking + feedback loop | User reports approval/denial, feeds statistical outcome data for diagnostic framing | ✅ Step 4f |
-| Test hardening + documentation + v0.4.0 tag | Guiding file updates, test reconciliation, phase boundary tag | ⬜ Step 4g |
+| Test hardening + documentation + v0.4.0 tag | Guiding file updates, test reconciliation, phase boundary tag | ✅ Step 4g |
 
 **Depends on:** Phase 3 complete ✅
 
-### Step breakdown (tentative)
+### Step breakdown
 
-| Step | Scope | Depends On |
+| Step | Scope | Status |
 |---|---|---|
-| 4a | Products table + API: migration, model, CRUD endpoints, admin seeding | Phase 3 infra | ✅ |
-| 4b | CreditDiagnosticService: rule-based factor engine, statistical framing, compliance gating | 4a (products reference data), Phase 3 accounts/scores models | ✅ |
-| 4-patch | Stabilization: 4a/4b debt cleanup | 4b | ⬜ |
-| 4c | Score Builder rebuild: diagnostic dashboard frontend, factor breakdown cards | 4b (diagnostic API) | ✅ |
-| 4d | Card Recommendations page: approval matching, replaces current Score Builder gauge | 4a (products), 4b (diagnostic) | ✅ |
-| 4e | Notification system: Novu integration, multi-channel, preference management | 4b (diagnostic triggers) |
-| 4f | Outcome tracking: approval/denial reporting, statistical data collection | 4d (card recommendations) |
-| 4f-patch | Frontend + integration stabilization | 4f |
-| 4g | Test hardening + guiding file updates + v0.4.0 tag | All above |
+| 4a | Products table + API: migration, model, CRUD endpoints, admin seeding | ✅ |
+| 4b | CreditDiagnosticService: rule-based factor engine, statistical framing, compliance gating | ✅ |
+| 4-patch | Stabilization: 4a/4b debt cleanup | ⏭️ Not needed |
+| 4c | Score Builder rebuild: diagnostic dashboard frontend, factor breakdown cards | ✅ |
+| 4d | Card Recommendations page: approval matching, replaces current Score Builder gauge | ✅ |
+| 4e | Notification system: Novu integration, multi-channel, preference management | ✅ |
+| 4f | Outcome tracking: approval/denial reporting, statistical data collection | ✅ |
+| 4f-patch | Frontend outcome/notification UI | ⏭️ Deferred to Phase 5 |
+| 4g | Test hardening + guiding file updates + v0.4.0 tag | ✅ |
 
 Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
 
@@ -226,17 +226,49 @@ Phase 3: Credit Building Intelligence — COMPLETE ✅
   ✅ Step 3g — Test hardening + documentation + v0.3.0 tag (635+1x backend, 38 integ, 74 frontend)
   Tagged v0.3.0
 
-Phase 4: Diagnostic Intelligence & Product Matching — IN PROGRESS
+Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4a — Products table + API (678 backend tests, migration 0010)
   ✅ Step 4b — CreditDiagnosticService (758 backend tests, migration 0011)
-  ⬜ 4-patch — Stabilization
   ✅ Step 4c — Diagnostic dashboard frontend (105 frontend tests, /credit-builder/diagnostic)
   ✅ Step 4d — Card Recommendations page (804 backend tests, 122 frontend tests, /cards/recommendations)
   ✅ Step 4e — Notification system (839 backend tests, migration 0012)
   ✅ Step 4f — Outcome tracking + feedback loop (872 backend tests, migration 0013)
-  ⬜ 4f-patch — Frontend + integration stabilization
-  ⬜ Step 4g — Test hardening + documentation + v0.4.0 tag
+  ⏭️ 4f-patch — Frontend outcome/notification UI (deferred to Phase 5)
+  ✅ Step 4g — Test hardening + documentation + v0.4.0 tag (872+1x backend, 60 integ, 122 frontend)
+  Tagged v0.4.0
+
+Phase 5: iOS Transition — NEXT
 ```
+
+### Phase 4 — What was built
+
+**Backend (scorecard-api):**
+- 62 API endpoints (+20 from Phase 3's 42)
+- CreditDiagnosticService: 5 pure-function FICO factor assessors, caching, staleness detection
+- ApprovalMatchingService: score fallback chain, 5 criterion evaluators, special requirements (Chase 5/24), match classification
+- NovuNotificationService: multi-channel delivery (in-app, push, email), graceful degradation, user preferences
+- OutcomeStatsService: cross-user outcome aggregation, approval rates, data confidence recommendations
+- 3 Celery tasks: send_notification, check_approval_thresholds (daily), check_payment_reminders (stub)
+- 4 Alembic migrations (0010–0013), single head at 0013
+- Compliance extended: DIAGNOSTIC_LANGUAGE content type (superset of simulation + guarantee rules)
+- Admin guard: `get_admin_user_id()` with `ADMIN_USER_IDS` env var
+
+**Frontend (scorecard-web):**
+- 2 new pages: Diagnostic Dashboard, Card Recommendations
+- 6 new components: diagnostic-header, diagnostic-factor-card, next-action-card, advertiser-disclosure, product-filter-bar, product-card
+- 2 new hooks: useDiagnostic, useProductRecommendations
+- 1 new store: useDiagnosticStore
+- ApprovalBadge extended with "Low Match" level
+
+**Deferred to Phase 5 (4f-patch skipped):**
+- Outcome reporting UI components
+- Notification badge/bell component
+- use-outcomes.ts and use-notifications.ts React Query hooks
+- API client extensions for outcomes/notifications
+
+**Infrastructure:**
+- 872 backend unit tests + 1 xfail, 60 integration tests, 122 frontend tests
+- All 3 CI workflows passing
 
 ### Phase 3 — What was built
 
@@ -266,6 +298,15 @@ Phase 4: Diagnostic Intelligence & Product Matching — IN PROGRESS
 - JWT auth on all endpoints via JWTAuthMiddleware
 - 635 backend unit tests + 1 xfail, 38 integration tests, 74 frontend tests
 
-### Known technical debt (entering Phase 4)
+### Known technical debt (entering Phase 5)
 
-See Phase 4 section above for the consolidated debt list.
+- 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — evaluated in 4g, keeping SQLite)
+- No pagination on disputes list endpoint
+- No rate limiting on any endpoint
+- Redis credentials still pending rotation before deployment
+- Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
+- localStorage cleanup TODO on recalculation-banner.tsx
+- Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
+- Deferred: outcome/notification frontend UI (4f-patch skipped)
+- Payment reminders stubbed (requires due_date on accounts, Phase 5)
+- Regulatory monitoring not built (Phase 5+)

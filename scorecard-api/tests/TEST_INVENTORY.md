@@ -1,7 +1,6 @@
 # Test Inventory — Scorecard API
 
-Generated: Step 3c
-Updated: Step 3g
+Generated: Step 3c / Updated: Step 4g
 Python: 3.12.12
 Pytest: 8.4.2
 
@@ -11,13 +10,16 @@ Pytest: 8.4.2
 |---|---|---|---|
 | test_account_endpoints.py | 11 | 3b | Account CRUD endpoints |
 | test_ai_paths.py | 11 | 3c | AI path generation, tool schema, retry, degradation |
-| test_ai_schemas.py | 32 | 2a | +8 from parametrize (5 letter types × 2 checks) |
+| test_ai_schemas.py | 32 | 2a | +8 from parametrize (5 letter types x 2 checks) |
+| test_approval_matching.py | 46 | 4d | ApprovalMatchingService: score fallback, criteria, special requirements |
 | test_audit_boundary.py | 7 | 2d | Audit logging boundary tests |
 | test_auth_gap.py | 2 | 2g/3a | 1 xfail remaining |
+| test_compliance_diagnostic.py | 19 | 4b | DIAGNOSTIC_LANGUAGE compliance checks |
 | test_compliance_paths.py | 6 | 3c | PATH_RECOMMENDATION compliance checks |
 | test_compliance_simulation.py | 15 | 3b | SCORE_PREDICTION compliance checks |
 | test_compliance_status.py | 8 | 2c | Compliance status model tests |
-| test_compliance_validator.py | 65 | 2c/3g | +3 from ContentType parametrize meta-test (3g) |
+| test_compliance_validator.py | 66 | 2c/3g | +3 from ContentType parametrize meta-test (3g), +1 (4b) |
+| test_diagnostic.py | 60 | 4b | CreditDiagnosticService: 5 assessors, caching, staleness |
 | test_disputes_list.py | 6 | 2g | Disputes list endpoint tests |
 | test_encryption.py | 11 | 2d | Field-level encryption tests |
 | test_errors.py | 2 | 2b | Structured error response tests |
@@ -33,11 +35,14 @@ Pytest: 8.4.2
 | test_letter_endpoints.py | 10 | 2c | Letter generation endpoint tests |
 | test_letter_service.py | 22 | 2c | +4 from parametrize (letter types) |
 | test_normalization.py | 28 | 2e | Tradeline normalization tests |
+| test_notifications.py | 35 | 4e | Notification endpoints, Novu service, Celery tasks |
+| test_outcomes.py | 33 | 4f | Outcome endpoints, OutcomeStatsService, diagnostic enrichment |
 | test_path_endpoints.py | 16 | 3c | Path generation, list, get, step updates |
 | test_path_generation_service.py | 8 | 3e | Extracted path generation service tests |
 | test_path_models.py | 18 | 3c | Model instantiation, enums, versioned, mixins |
 | test_path_service.py | 19 | 3c | DAG validation, financial constraints, step order |
 | test_pdf_service.py | 6 | 2c | PDF export service tests |
+| test_product_endpoints.py | 43 | 4a | Product CRUD, admin guard, seed, public/admin responses |
 | test_recalculation.py | 31 | 3e | Recalculation endpoints, triggers, Celery task |
 | test_recalculation_service.py | 37 | 3e | Recalculation service: detect changes, compute diff, carry-over |
 | test_rls.py | 0 | 2a/2g-patch | Empty — integration tests superseded |
@@ -50,7 +55,7 @@ Pytest: 8.4.2
 | test_user_endpoints.py | 7 | 3b | User profile CRUD |
 | test_workflow.py | 44 | 2d | Dispute state machine tests |
 | test_workflow_endpoints.py | 11 | 2d | Workflow API endpoint tests |
-| **Unit total** | **670** | | 635 pass + 34 skip + 1 xfail |
+| **Unit total** | **873** | | 872 pass + 1 xfail |
 
 ## Integration Tests (tests/integration/)
 
@@ -64,9 +69,15 @@ Pytest: 8.4.2
 | test_phase3d_rls.py | 4 | 3g | RLS for path_step_transitions, path_recalculations |
 | test_rls_comprehensive.py | 10 | 2g/2g-patch | ORM-level RLS for all 5 tables |
 | test_rls_docker.py | 5 | 2g | Raw SQL RLS isolation tests |
-| **Integration total** | **38** | | Requires Docker Postgres |
+| test_diagnostic_rls.py | 5 | 4b | RLS for diagnostic_results, JSONB structure |
+| test_notifications_rls.py | 5 | 4e | RLS for notifications + notification_preferences |
+| test_outcomes_rls.py | 5 | 4f | RLS for product_outcomes, FK constraints |
+| test_phase4_pipeline.py | 3 | 4g | Full Phase 4 pipeline: diagnostic -> recs -> outcomes |
+| test_notification_pipeline.py | 3 | 4g | Notification lifecycle: all types, preferences, isolation |
+| test_cross_phase_journey.py | 1 | 4g | Phase 2-4 user journey: dispute -> diagnostic -> recs -> outcome |
+| **Integration total** | **60** | | Requires Docker Postgres |
 
-## Grand Total: 708 collected (670 unit + 38 integration), 635 pass + 34 skip + 1 xfail
+## Grand Total: 933 collected (873 unit + 60 integration), 872 unit pass + 1 xfail + 60 integration pass
 
 ## Frontend Tests (scorecard-web)
 
@@ -74,7 +85,7 @@ Pytest: 8.4.2
 |---|---|---|---|
 | credit-builder/progress-bar.test.tsx | 3 | 3f-patch | Percentage clamping, render |
 | credit-builder/step-card.test.tsx | 4 | 3f-patch | Title, status badge, ring highlight |
-| credit-builder/step-actions.test.tsx | 7 | 3f-patch | 7 status variants × correct buttons |
+| credit-builder/step-actions.test.tsx | 7 | 3f-patch | 7 status variants x correct buttons |
 | credit-builder/step-verification.test.tsx | 4 | 3f-patch | Null when no type, labels |
 | credit-builder/step-contingencies.test.tsx | 2 | 3f-patch | Null for empty, renders options |
 | credit-builder/score-range-bar.test.tsx | 3 | 3f-patch | Model name, positive=green, negative=red |
@@ -84,7 +95,7 @@ Pytest: 8.4.2
 | credit-builder/paths/page.test.tsx | 3 | 3g | Path Selection page: loading, empty, data render |
 | credit-builder/simulate/page.test.tsx | 2 | 3g | Simulation page: header, action buttons |
 | score-builder/hero-card.test.tsx | 3 | 3f-patch | Brand/name, badge, offer link |
-| score-builder/approval-badge.test.tsx | 5 | 3f-patch | 4 levels + correct colors, aria-label |
+| score-builder/approval-badge.test.tsx | 5 | 3f-patch | 5 levels (incl. Low Match) + correct colors, aria-label |
 | score-builder/score-goal.test.tsx | 3 | 3f-patch | Current/target scores, model label |
 | score-builder/factor-card.test.tsx | 3 | 3f-patch | Factor name, status badge, percentile |
 | score-builder/factor-gauge.test.tsx | 3 | 3f-patch | Valid range, aria-label, null for invalid |
@@ -93,7 +104,16 @@ Pytest: 8.4.2
 | score-builder/factor-carousel.test.tsx | 3 | 3f-patch | All cards + tip, dot nav count, carousel |
 | stores/use-path-store.test.ts | 4 | 3f-patch | Initial null, setter, persist key |
 | stores/use-simulation-store.test.ts | 4 | 3f-patch | Initial state, setters, reset |
-| **Frontend total** | **74** | | All pass (Vitest + Testing Library) |
+| diagnostic/diagnostic-header.test.tsx | 7 | 4c | Score display, progress bar, timestamps, disclaimer, refresh |
+| diagnostic/diagnostic-factor-card.test.tsx | 10 | 4c | Status badges, hex colors, impact range, selection, click |
+| diagnostic/next-action-card.test.tsx | 5 | 4c | Action text, simulate link, conditional Go to Step |
+| diagnostic/page.test.tsx | 6 | 4c | Loading, error, 5 factors, mock disclaimer, next action |
+| stores/use-diagnostic-store.test.ts | 3 | 4c | Initial state, selectedFactor, lastRefreshAt |
+| recommendations/advertiser-disclosure.test.tsx | 3 | 4d | Header text, expanded default, toggle collapse |
+| recommendations/product-filter-bar.test.tsx | 4 | 4d | All tabs, active highlight, category click, sort change |
+| recommendations/product-card.test.tsx | 5 | 4d | Name+issuer, badge level, criteria checklist, apply, fee |
+| recommendations/page.test.tsx | 5 | 4d | Render with recs, loading, empty no-scores, filter, apply |
+| **Frontend total** | **122** | | All pass (Vitest + Testing Library) |
 
 ## Test Helpers (tests/)
 
@@ -102,7 +122,7 @@ Pytest: 8.4.2
 | helpers.py | `assert_error_response()` for structured error checking | 3c |
 | conftest.py | `auth_headers_for()`, `create_test_token()`, `MockJWKSClient` | 3a |
 | README.md | Mock target reference docs, running instructions | 3g |
-| SQLITE_DEBT.md | SQLite workaround inventory + Phase 3 evaluation | 2c/3g |
+| SQLITE_DEBT.md | SQLite workaround inventory + Phase 4 evaluation | 2c/3g/4g |
 
 ## xfailed Tests
 
@@ -116,3 +136,11 @@ Pytest: 8.4.2
 |---|---|---|
 | test_user_a_cannot_see_user_b_disputes | test_rls.py | Superseded by test_rls_docker.py |
 | test_user_a_sees_own_disputes | test_rls.py | Superseded by test_rls_comprehensive.py |
+
+## 4f-patch SKIPPED
+
+Step 4f-patch (frontend outcome/notification UI) was deferred to Phase 5. This means:
+- No `use-outcomes.ts` or `use-notifications.ts` React Query hooks
+- No outcome reporting UI components
+- No notification badge/bell component
+- Backend endpoints are complete; frontend integration is deferred

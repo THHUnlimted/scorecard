@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-06 (Step 4f complete — outcome tracking + feedback loop)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
 
 ---
 
@@ -140,7 +140,7 @@ scorecard-api/
 │   ├── helpers.py               # assert_error_response() test utility
 │   ├── README.md                # Mock target reference, running tests
 │   ├── SQLITE_DEBT.md           # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md        # Complete test reconciliation (708 total)
+│   └── TEST_INVENTORY.md        # Complete test reconciliation (933 total)
 ├── Dockerfile.test              # Python 3.12 test container
 └── pyproject.toml               # requires-python >= 3.12
 ```

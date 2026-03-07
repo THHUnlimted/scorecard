@@ -31,7 +31,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 ```
 
 **GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
-**Current tag:** `v0.3.0` (Phase 3 complete)
+**Current tag:** `v0.4.0` (Phase 4 complete)
 
 ## Read Before You Build
 
@@ -136,7 +136,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 ### JWT Authentication (Implemented in Step 3a)
 - `JWTAuthMiddleware` in `app/middleware/auth.py` validates Clerk JWTs at the middleware level — a forgotten decorator cannot bypass auth
 - `get_current_user_id()` dependency extracts verified user_id from `request.state.user_id` (set by middleware)
-- All 42 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
+- All 62 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
 - JWKS keys cached for 1 hour via `PyJWKClient(cache_jwk_set=True, lifespan=3600)`
 - Tests use `MockJWKSClient` + RSA key pair in `conftest.py` — call `auth_headers_for(user_id)` in all endpoint tests
 - Public paths exempt from auth: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`
@@ -146,7 +146,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 635 backend pass + 1 xfail, 38 integration, 74 frontend (post-Step 3g)
+- Test count: 872 backend pass + 1 xfail, 60 integration, 122 frontend (post-Step 4g)
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 
@@ -177,31 +177,43 @@ These are known constraints and lessons from previous build steps. Follow them t
 
 ---
 
-## Backend Structure (As Built — Phase 2)
+## Backend Structure (As Built — Phase 4)
 
 ```
 scorecard-api/
 ├── app/
 │   ├── ai/                  # AI abstraction layer
-│   │   ├── prompts/         # Versioned prompt templates (app/ai/prompts/disputes/v1/)
-│   │   └── services/        # CreditAIService ABC → ClaudeDisputeService
+│   │   ├── prompts/         # Versioned prompt templates (disputes/v1, simulation/v1, paths/v1)
+│   │   └── services/        # CreditAIService ABC → ClaudeDisputeService, ClaudeCreditService
 │   ├── models/              # SQLAlchemy models with RLS, continuum versioning
 │   ├── middleware/           # Auth (JWT verification), correlation ID, error handlers
-│   ├── routers/             # FastAPI route modules (workflow, letters, gaps, health)
+│   ├── routers/             # FastAPI route modules (12 routers)
+│   │   ├── products.py      # Product catalog (public + admin endpoints)
+│   │   ├── diagnostic.py    # Credit diagnostic endpoints
+│   │   ├── notifications.py # Notification endpoints
+│   │   └── outcomes.py      # Outcome tracking endpoints
 │   ├── schemas/             # Pydantic v2 request/response models
-│   ├── services/            # Business logic (workflow, letters, gap_detection, encryption, compliance)
+│   ├── services/            # Business logic
+│   │   ├── credit_diagnostic.py  # 5-factor FICO diagnostic engine
+│   │   ├── approval_matching.py  # Product recommendation scoring
+│   │   ├── notification_service.py # Novu-backed notifications
+│   │   └── outcome_stats.py      # Cross-user outcome aggregation
+│   ├── tasks/               # Celery background tasks
+│   │   └── notifications.py # send, approval thresholds, payment reminders (stub)
+│   ├── dependencies.py      # get_authed_db, get_admin_user_id
 │   └── database.py          # Session management, RLS context, after_begin listener
-├── migrations/              # Alembic (9 migrations, single head at 0009)
+├── alembic/                 # Alembic (13 migrations, single head at 0013)
+├── data/                    # Seed data (products_seed.json)
 ├── tests/
-│   ├── integration/         # Docker Postgres tests (RLS, encryption, E2E lifecycle)
+│   ├── integration/         # Docker Postgres tests (RLS, encryption, pipeline, E2E)
 │   ├── test_*.py            # Unit tests (SQLite)
 │   ├── SQLITE_DEBT.md       # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md    # Complete test reconciliation
+│   └── TEST_INVENTORY.md    # Complete test reconciliation (933 total)
 ├── Dockerfile.test          # Python 3.12 test container
 └── pyproject.toml           # Dependencies, requires-python >= 3.12
 ```
 
-### API Endpoints (42 total)
+### API Endpoints (62 total)
 - Health: `GET /api/v1/health`
 - Disputes: `GET /api/v1/disputes` (list by user)
 - Workflow: `GET /disputes/{id}/state`, `POST /disputes/{id}/transition`, `GET /disputes/{id}/history`
@@ -212,8 +224,14 @@ scorecard-api/
 - Scores: `POST /scores`, `GET /scores`, `GET /scores/latest`
 - Simulation: `POST /simulation/estimate`, `GET /simulation/history`
 - Paths: `POST /paths/generate`, `GET /paths`, `GET /paths/{id}`, `GET /paths/{id}/steps`, `PATCH /paths/{id}/steps/{stepId}`
-- Step Workflow: `POST /paths/{id}/steps/{stepId}/start`, `POST /paths/{id}/steps/{stepId}/complete`, `POST /paths/{id}/steps/{stepId}/fail`, `GET /paths/{id}/progress`, `POST /paths/{id}/steps/{stepId}/contingency`
+- Step Workflow: `POST /paths/{id}/steps/{stepId}/start`, `POST .../complete`, `POST .../fail`, `GET /paths/{id}/progress`, `POST .../contingency`
 - Recalculation: `GET /paths/recalculations`, `GET /paths/recalculations/{id}`, `POST /paths/recalculate`
+- Products: `GET /products`, `GET /products/{id}` (public, filtered)
+- Products Admin: `POST /admin/products`, `PUT /admin/products/{id}`, `DELETE /admin/products/{id}`, `POST /admin/products/seed`
+- Diagnostic: `GET /diagnostic`, `GET /diagnostic/history`, `POST /diagnostic/refresh`
+- Recommendations: `GET /products/recommendations`, `POST /products/{id}/apply`
+- Notifications: `GET /notifications`, `GET /notifications/unread-count`, `GET /notifications/preferences`, `PUT /notifications/preferences`, `PATCH /notifications/{id}/read`
+- Outcomes: `POST /outcomes`, `GET /outcomes`, `GET /outcomes/{id}`, `PATCH /outcomes/{id}`
 
 ### AI Abstraction Methods
 - `generate_dispute_letter()` — implemented in ClaudeDisputeService
@@ -245,7 +263,7 @@ main
 └── phase-4/patch
 ```
 
-**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete (current). `v0.4.0` = Phase 4 target.
+**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete. `v0.4.0` = Phase 4 complete (current).
 
 **Branch protection on `main`:**
 - ✅ Restrict deletions
@@ -299,12 +317,16 @@ Phase 3: Credit Building Intelligence — COMPLETE
   ✅ Step 3g — Test hardening + documentation + v0.3.0 tag
   Tagged v0.3.0
 
-Phase 4: Diagnostic Intelligence & Product Matching — NEXT
-  ⬜ Step 4a — Products table + API
-  ⬜ Step 4b — CreditDiagnosticService
-  ⬜ Step 4c — Score Builder rebuild
-  ⬜ Step 4d — Card Recommendations page
-  ⬜ Step 4e — Notification system (Novu)
-  ⬜ Step 4f — Outcome tracking
-  ⬜ Step 4g — Test hardening + v0.4.0 tag
+Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
+  ✅ Step 4a — Products table + API (678 tests, migration 0010)
+  ✅ Step 4b — CreditDiagnosticService (758 tests, migration 0011)
+  ✅ Step 4c — Diagnostic dashboard frontend (105 frontend tests)
+  ✅ Step 4d — Card Recommendations page (804 backend, 122 frontend)
+  ✅ Step 4e — Notification system (839 tests, migration 0012)
+  ✅ Step 4f — Outcome tracking + feedback loop (872 tests, migration 0013)
+  ⏭️ 4f-patch — Frontend outcome/notification UI (deferred to Phase 5)
+  ✅ Step 4g — Test hardening + documentation + v0.4.0 tag
+  Tagged v0.4.0
+
+Phase 5: iOS Transition — NEXT
 ```

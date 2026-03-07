@@ -118,9 +118,38 @@ for the unit test suite at this time.
 
 ### Re-evaluate Triggers
 
-Re-evaluate this decision in Phase 4 if:
+Re-evaluate this decision if:
 - Workaround count grows beyond 8
 - A SQLite/Postgres behavioral difference causes a production bug
 - Test suite exceeds 1000 unit tests (speed delta becomes more significant)
 - New features require Postgres-specific capabilities in unit tests (e.g., CTEs,
   window functions in application code that tests need to exercise)
+
+---
+
+## Phase 4 Evaluation (Step 4g)
+
+**Recommendation: Keep SQLite for unit tests.** No changes to the strategy.
+
+### Rationale
+
+- **Workaround count: 6 (unchanged).** Phase 4 added 4 new tables (products,
+  diagnostic_results, notifications/preferences, product_outcomes) and 236 new
+  unit tests, but required no new SQLite workarounds.
+- **Speed:** 872+ unit tests run in ~22s on SQLite. Docker Postgres estimated at
+  60-90s for this count. Fast feedback loops remain critical.
+- **Integration coverage:** 7 new Phase 4 integration tests verify RLS, JSONB
+  structure, cross-user isolation, and full pipeline behavior against real Postgres.
+  Total integration tests: 60.
+- **Enum name quirk:** SQLAlchemy `Enum(PythonEnum)` stores by enum **name** (uppercase)
+  on Postgres, but the enum **value** (lowercase) on SQLite. This is transparent when
+  using ORM for both reads and writes (unit tests), but matters for raw SQL inserts
+  in integration tests. Documented in `tests/README.md` Phase 4 patterns section.
+- **No false positives:** No test failures caused by SQLite/Postgres divergence in
+  Phase 4.
+
+### Re-evaluate Triggers for Phase 5
+
+- Test count approaching 1000 (currently 872)
+- If Phase 5 iOS/React Native layer adds Postgres-specific query patterns
+- If notification scheduling or payment reminders require CTEs or window functions
