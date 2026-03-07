@@ -704,6 +704,64 @@ def validate_report_compliance(report: DiagnosticReport) -> ComplianceResult | N
 
 
 # ---------------------------------------------------------------------------
+# Outcome enrichment (Step 4f)
+# ---------------------------------------------------------------------------
+
+def _enrich_factors_with_outcome_data(
+    factors: list[FactorAssessment],
+    user_id: str,
+    db: Session,
+) -> None:
+    """Enrich factor assessments with outcome-based statistical data.
+
+    If the user has reported outcomes and cross-user stats have sufficient
+    sample size, updates matching factors' data_source and statistical_framing.
+    Graceful: no change if no outcomes or insufficient sample.
+    """
+    from app.models.outcome import ProductOutcome, OutcomeStatus
+    from app.services.outcome_stats import OutcomeStatsService
+
+    # Check if user has any resolved outcomes (via RLS session — user's own data)
+    user_outcomes = (
+        db.query(ProductOutcome)
+        .filter(
+            ProductOutcome.user_id == user_id,
+            ProductOutcome.outcome != OutcomeStatus.PENDING.value,
+        )
+        .all()
+    )
+
+    if not user_outcomes:
+        return
+
+    # Get cross-user stats via non-RLS session for aggregation
+    try:
+        from app.database import get_session_local
+        stats_db = get_session_local()()
+    except Exception:
+        logger.warning("Could not create stats session for outcome enrichment")
+        return
+
+    try:
+        product_ids = {o.product_id for o in user_outcomes}
+        for product_id in product_ids:
+            stats = OutcomeStatsService.get_product_approval_rate(product_id, stats_db)
+            if stats.sample_sufficient:
+                pct = int(stats.approval_rate * 100)
+                for factor in factors:
+                    if factor.data_source == "community_data":
+                        factor.data_source = "outcome_data"
+                        factor.statistical_framing = (
+                            f"Based on {stats.total_outcomes} reported outcomes, "
+                            f"{pct}% of applicants were approved for this product"
+                        )
+    except Exception:
+        logger.warning("Outcome enrichment failed; continuing without enrichment")
+    finally:
+        stats_db.close()
+
+
+# ---------------------------------------------------------------------------
 # Core service functions
 # ---------------------------------------------------------------------------
 
@@ -750,6 +808,9 @@ def generate_diagnostic(
 
     # Products contextualization
     contextualize_with_products(factors, products, current_score, aggregate_util)
+
+    # Outcome data enrichment (Step 4f)
+    _enrich_factors_with_outcome_data(factors, user_id, db)
 
     # Find primary drag factor (highest remediation potential)
     primary_drag = max(factors, key=lambda f: f.remediation_estimate_high)

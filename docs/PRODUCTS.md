@@ -108,7 +108,7 @@ Different products use different FICO models. The `preferred_scoring_model` + `p
 | Issuer disclosure documents | High | Quarterly review |
 | Community data (myFICO, Credit Karma forums) | Medium | Ongoing aggregation |
 | Partnership agreements | High | Per-agreement |
-| Inference from approval/denial outcomes | Growing | As user base grows (Phase 5+) |
+| Inference from approval/denial outcomes | Growing | ✅ OutcomeStatsService aggregates cross-user data; `should_update_data_confidence()` recommends upgrade when >= 20 outcomes (Step 4f) |
 
 ### Seeding Strategy
 
@@ -137,7 +137,7 @@ Scale to 50+ products as data confidence improves and partnerships are establish
 | **CreditDiagnosticService** | Products thresholds inform factor assessments ("your score is 30 points below the Chase Sapphire threshold") |
 | **Score Builder** (current) | Phase 3's static mock data replaced by live products data |
 | **Card Recommendations** (new) | Primary consumer — ranked product list with approval odds |
-| **Outcome tracking** | User reports approval/denial → feeds back into data_confidence |
+| **Outcome tracking** | ✅ User reports approval/denial → OutcomeStatsService aggregates cross-user stats → enriches CreditDiagnosticService factor framing (Step 4f) |
 | **Notification system** | "Your score just crossed the threshold for Capital One Venture" alerts |
 
 ---

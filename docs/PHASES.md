@@ -131,8 +131,8 @@ When deploying to Railway or any hosting provider, the `DATABASE_URL` environmen
 | CreditDiagnosticService (factor breakdown engine) | 5-factor FICO breakdown from user profile, per-factor contribution estimates, CROA-safe statistical framing | ✅ Step 4b |
 | Score Builder rebuild (diagnostic dashboard) | Factor breakdown cards, remediation estimates, recommended next action, replaces current gauge UI | ✅ Step 4c |
 | Card Recommendations page (approval matching) | Consumes diagnostic + products data, ranked by approval odds, affiliate CTA | ✅ Step 4d |
-| Notification infrastructure (Novu) | Multi-channel delivery (in-app, push, email), user preferences, path progress alerts | ⬜ Step 4e |
-| Outcome tracking + feedback loop | User reports approval/denial, feeds statistical outcome data for diagnostic framing | ⬜ Step 4f |
+| Notification infrastructure (Novu) | Multi-channel delivery (in-app, push, email), user preferences, path progress alerts | ✅ Step 4e |
+| Outcome tracking + feedback loop | User reports approval/denial, feeds statistical outcome data for diagnostic framing | ✅ Step 4f |
 | Test hardening + documentation + v0.4.0 tag | Guiding file updates, test reconciliation, phase boundary tag | ⬜ Step 4g |
 
 **Depends on:** Phase 3 complete ✅
@@ -232,8 +232,8 @@ Phase 4: Diagnostic Intelligence & Product Matching — IN PROGRESS
   ⬜ 4-patch — Stabilization
   ✅ Step 4c — Diagnostic dashboard frontend (105 frontend tests, /credit-builder/diagnostic)
   ✅ Step 4d — Card Recommendations page (804 backend tests, 122 frontend tests, /cards/recommendations)
-  ⬜ Step 4e — Notification system (Novu)
-  ⬜ Step 4f — Outcome tracking + feedback loop
+  ✅ Step 4e — Notification system (839 backend tests, migration 0012)
+  ✅ Step 4f — Outcome tracking + feedback loop (872 backend tests, migration 0013)
   ⬜ 4f-patch — Frontend + integration stabilization
   ⬜ Step 4g — Test hardening + documentation + v0.4.0 tag
 ```
