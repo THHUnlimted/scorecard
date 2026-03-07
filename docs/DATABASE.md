@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-02-27 (Phase 4 staging — products, diagnostic_results, product_outcomes, notifications tables specified)
+> Last updated: 2026-03-06 (Step 4e — notifications + notification_preferences tables built)
 
 ---
 
@@ -37,6 +37,10 @@ Enable RLS on **all user-facing tables**. A user must never access another user'
 **Tables with RLS enabled (Step 3d):** path_step_transitions. Append-only audit trail for step workflow state transitions. Verified by 2 RLS integration tests in `tests/integration/test_phase3d_rls.py`.
 
 **Tables with RLS enabled (Step 3e):** path_recalculations. Verified by 2 RLS integration tests in `tests/integration/test_phase3d_rls.py`.
+
+**Tables with RLS enabled (Step 4b):** diagnostic_results. Verified by 5 RLS integration tests in `tests/integration/test_diagnostic_rls.py`.
+
+**Tables with RLS enabled (Step 4e):** notifications, notification_preferences. SELECT + INSERT + UPDATE grants to `scorecard_app` (mutable — status updates, preference toggles). Verified by 5 RLS integration tests in `tests/integration/test_notifications_rls.py`.
 
 ## Audit Logging
 
@@ -126,13 +130,13 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 ### Built (Step 4b)
 - **diagnostic_results** — Cached CreditDiagnosticService output per user. UUID PK (`generate_uuid`). Columns: `id`, `user_id`, `report_data` (JSONB — full 5-factor breakdown with contribution estimates, specific items, remediation estimates, status per factor), `overall_score_potential` (integer, nullable), `primary_drag_factor` (String 50), `staleness_trigger` (String 50, nullable — score_change, utilization_change, new_account, dispute_resolved, manual, initial), `generated_at`, `expires_at`, timestamps. RLS via UserOwnedMixin. **No continuum versioning** — append-only (diagnostics created, never mutated). Index on `(user_id, generated_at DESC)`. GRANT SELECT, INSERT to `scorecard_app` (no UPDATE/DELETE). Migration: 0011.
 
+### Built (Step 4e)
+- **notifications** — Multi-channel delivery tracking. UUID PK (`generate_uuid`). Columns: `id`, `user_id`, `notification_type` (path_progress, recalculation_alert, payment_reminder, approval_threshold, regulatory_change), `channel` (in_app, push, email), `title`, `body`, `delivery_status` (pending, delivered, failed, read), `delivered_at`, `read_at`, `metadata` (JSONB), timestamps. RLS via UserOwnedMixin. Mutable — delivery_status and read_at updated after creation. Indexes on `(user_id, created_at DESC)`, `(user_id, delivery_status)`. GRANT SELECT, INSERT, UPDATE to `scorecard_app`. Migration: 0012.
+- **notification_preferences** — Per-user channel preferences. UUID PK (`generate_uuid`). Columns: `id`, `user_id`, `notification_type`, `channel`, `enabled` (boolean, default true), timestamps. RLS via UserOwnedMixin. Unique constraint on `(user_id, notification_type, channel)`. GRANT SELECT, INSERT, UPDATE to `scorecard_app`. Migration: 0012.
+
 ### Not yet built (Phase 4 — planned)
 
 - **product_outcomes** — User-reported approval/denial outcomes for statistical data collection. UUID PK. Columns: `id`, `user_id`, `product_id` (FK → products.id), `outcome` (approved, denied, pending), `reported_at`, `credit_line_amount` (nullable — if approved), `denial_reason` (nullable — user-reported), `diagnostic_snapshot_id` (FK → diagnostic_results.id, nullable — captures user's factor state at time of application), timestamps. RLS via UserOwnedMixin. Feeds into statistical outcome framing for CreditDiagnosticService.
-
-- **notifications** — Multi-channel delivery tracking. UUID PK. Columns: `id`, `user_id`, `notification_type` (path_progress, recalculation_alert, payment_reminder, approval_threshold, regulatory_change), `channel` (in_app, push, email), `title`, `body`, `delivery_status` (pending, delivered, failed, read), `delivered_at`, `read_at`, `metadata` (JSONB), timestamps. RLS via UserOwnedMixin.
-
-- **notification_preferences** — Per-user channel preferences. UUID PK. Columns: `id`, `user_id`, `notification_type`, `channel`, `enabled` (boolean), timestamps. RLS via UserOwnedMixin. Unique constraint on `(user_id, notification_type, channel)`.
 
 ### Not yet built (Phase 5+)
 - **regulatory_changes** — Monitored regulatory updates with impact classification

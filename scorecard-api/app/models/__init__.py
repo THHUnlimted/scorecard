@@ -41,3 +41,10 @@ from app.models.diagnostic import (  # noqa: F401
     FactorStatus,
     StalenessTrigger,
 )
+from app.models.notification import (  # noqa: F401
+    DeliveryStatus,
+    Notification,
+    NotificationChannel,
+    NotificationPreference,
+    NotificationType,
+)

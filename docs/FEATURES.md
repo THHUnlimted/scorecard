@@ -78,11 +78,12 @@ Phase 3 built the infrastructure these features depend on:
 
 Phase 4 builds on this foundation:
 - **Payment reminders** leverage accounts data (statement close dates, due dates) + Celery Beat (already running for FCRA timers)
-- **Notification system** (Novu) provides multi-channel delivery for reminders, path progress alerts, and approval threshold crossings
+- **Notification system** (Novu) provides multi-channel delivery for reminders, path progress alerts, and approval threshold crossings — ✅ Built in Step 4e
 - **Regulatory monitoring** leverages path recalculation triggers for strategy invalidation when rules change
 - **Products API** (`docs/PRODUCTS.md`) provides the card criteria database for diagnostic contextualization and card recommendations — ✅ Built in Step 4a
 - **CreditDiagnosticService** (`docs/CREDIT_INTELLIGENCE.md` § 5) provides the analytical layer for personalized factor breakdown — ✅ Built in Step 4b
 - **Diagnostic Dashboard** at `/credit-builder/diagnostic` — frontend visualization of diagnostic data with 5-factor carousel, next action CTA, mock data fallback — ✅ Built in Step 4c
 - **Card Recommendations** at `/cards/recommendations` — personalized product matching with ApprovalMatchingService, FTC-compliant advertiser disclosure, category filtering, affiliate apply CTA — ✅ Built in Step 4d
+- **Notification System** — NovuNotificationService with graceful degradation (log-only when no API key), 5 notification types, 3 channels, user preferences, step completion hooks, recalculation triggers, approval threshold daily checks, payment reminder stub — ✅ Built in Step 4e
 
-**Note:** Payment reminders and regulatory monitoring are scoped for Phase 4 but may be deferred to Phase 5 depending on Step 4e–4f velocity. The diagnostic + products + recommendations pipeline is the Phase 4 priority. Steps 4a–4d are complete.
+**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is scoped for Phase 4 but may be deferred. Steps 4a–4e are complete.

@@ -107,12 +107,17 @@ def create_app() -> FastAPI:
 
     app.include_router(diagnostic.router)
 
-    # Import gap detection task module to register the
-    # resolved_success → cross_bureau_check hook
+    # Step 4e: notifications
+    from app.routers import notifications  # noqa: E402
+
+    app.include_router(notifications.router)
+
+    # Import task modules to register hooks
     import importlib  # noqa: E402
 
     importlib.import_module("app.tasks.gap_detection")
     importlib.import_module("app.tasks.path_recalculation")
+    importlib.import_module("app.tasks.notifications")
 
     return app
 

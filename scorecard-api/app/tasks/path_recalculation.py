@@ -178,6 +178,19 @@ def recalculate_path_task(
 
         db.commit()
 
+        # Dispatch recalculation_alert notification (best-effort)
+        try:
+            from app.tasks.notifications import send_notification_task
+            send_notification_task.delay(
+                user_id=user_id,
+                notification_type="recalculation_alert",
+                title="Path updated",
+                body="Your credit path has been recalculated based on your updated profile.",
+                metadata={"old_path_id": old_path.id, "new_path_id": new_recommended.id},
+            )
+        except Exception:
+            logger.warning("Failed to send recalculation_alert notification", exc_info=True)
+
         return {
             "status": "completed",
             "recalculation_id": recalc.id,

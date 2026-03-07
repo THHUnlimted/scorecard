@@ -28,7 +28,7 @@ celery_app.conf.update(
     # Retry connection on startup so worker doesn't crash if Redis is slow
     broker_connection_retry_on_startup=True,
     # Autodiscover tasks in app.tasks modules
-    include=["app.tasks.scheduled", "app.tasks.gap_detection", "app.tasks.step_verification", "app.tasks.path_recalculation"],
+    include=["app.tasks.scheduled", "app.tasks.gap_detection", "app.tasks.step_verification", "app.tasks.path_recalculation", "app.tasks.notifications"],
 )
 
 # Celery Beat schedule — placeholder for Phase 2 timer tasks (Step 2d)
@@ -42,5 +42,15 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.step_verification.check_step_verification",
         # Run every 6 hours
         "schedule": crontab(hour="*/6", minute=0),
+    },
+    "check-approval-thresholds": {
+        "task": "app.tasks.notifications.check_approval_thresholds_task",
+        # Run daily at 08:00 UTC
+        "schedule": crontab(hour=8, minute=0),
+    },
+    "check-payment-reminders": {
+        "task": "app.tasks.notifications.check_payment_reminders_task",
+        # Run daily at 09:00 UTC
+        "schedule": crontab(hour=9, minute=0),
     },
 }
