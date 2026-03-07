@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Score simulation, personalized paths, progress tracking, path recalculation, credit diagnostics
-> Last updated: 2026-03-04 (Step 4c — diagnostic dashboard frontend notes added)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, outcome enrichment documented)
 
 ---
 
@@ -415,6 +415,32 @@ The diagnostic service is a *consumer* of existing infrastructure, not a replace
 - **State:** `useDiagnosticStore` (Zustand, no persist) — selectedFactor, lastRefreshAt
 - **Navigation:** Credit Builder layout updated to `Diagnostic | Paths | Simulate`
 - **Tests:** 36 new frontend tests (105 total), `pnpm build` clean
+
+### Outcome Enrichment (Built — Step 4f)
+
+The diagnostic service integrates outcome data from `OutcomeStatsService` to enhance factor assessments with real user outcome statistics.
+
+**How it works:**
+1. `_enrich_factors_with_outcome_data(factors, db)` is called after factor assessment
+2. For each factor, queries `OutcomeStatsService` for products where that factor is a common drag
+3. If sufficient data exists (MIN_SAMPLE_SIZE = 20 outcomes), switches `data_source` from `"community_data"` to `"own_user_outcomes"` and updates `statistical_framing` with actual approval rates
+4. `OutcomeStatsService.should_update_data_confidence()` recommends upgrading product `data_confidence` from `estimated`/`community` to `verified` when ≥20 outcomes exist
+
+**Key design decisions:**
+- Enrichment uses a non-RLS session (`get_session_local()`) for cross-user aggregation — Celery tasks run outside request context
+- MIN_SAMPLE_SIZE prevents statistical claims from small samples
+- `data_source` field on each factor tracks provenance: `"community_data"` (default) vs `"own_user_outcomes"` (enriched)
+- All enriched statistical framing passes through CROA compliance validation
+
+**Data flow:**
+```
+User reports outcome (POST /outcomes)
+  → ProductOutcome stored with diagnostic_snapshot_id
+  → OutcomeStatsService.get_product_approval_rate() aggregates cross-user data
+  → Next diagnostic generation calls _enrich_factors_with_outcome_data()
+  → Factor statistical_framing updated with real approval rates
+  → data_source switches to "own_user_outcomes"
+```
 
 ### Recommended Tools
 

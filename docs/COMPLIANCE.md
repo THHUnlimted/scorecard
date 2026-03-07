@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: CROA provisions, guardrail implementation, prohibited actions, language filtering
-> Last updated: 2026-02-27 (Phase 4 staging — DIAGNOSTIC_LANGUAGE content type planned)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, all 4 ContentTypes implemented)
 
 ---
 
@@ -128,17 +128,18 @@ The compliance validator now covers **dispute letters, simulation output, and pa
 
 **Allowed language (paths):** "could improve", "may result in", "estimated increase of 15-30 points", "potential improvement"
 
-### Phase 3 Compliance Test Coverage Summary (Step 3g)
+### Compliance Test Coverage Summary (Step 4g)
 
 | ContentType | Test file | Test count | Covers |
 |---|---|---|---|
-| DISPUTE_LETTER | test_compliance_validator.py | 62 | Prohibited phrases, patterns, guarantees, edge cases |
+| DISPUTE_LETTER | test_compliance_validator.py | 66 | Prohibited phrases, patterns, guarantees, edge cases |
 | SIMULATION_LANGUAGE | test_compliance_simulation.py | 15 | Simulation-specific phrases, patterns, backward compat |
 | PATH_RECOMMENDATION | test_compliance_paths.py | 6 | Path-specific validation, hedging language |
+| DIAGNOSTIC_LANGUAGE | test_compliance_diagnostic.py | 19 | Diagnostic-specific patterns, statistical framing, guarantee language |
 | All types | test_compliance_validator.py | 3 | Parametrized meta-test: every ContentType has rules loaded |
-| **Total** | | **86** | |
+| **Total** | | **109** | |
 
-Compliance blocks all 3 content types with HTTP 422 (`COMPLIANCE_FAILED`). Failed records are stored for audit.
+Compliance blocks all 4 content types with HTTP 422 (`COMPLIANCE_FAILED`). Failed records are stored for audit.
 **Blocked language (paths):** "will improve your score", "guaranteed increase", "credit repair service", "definitely raise"
 
 Verified by 6 tests in `tests/test_compliance_paths.py` covering hedging language (pass), guarantee language (fail), credit repair terminology (fail), educational language (pass), outcome promises (fail), and empty text (pass).

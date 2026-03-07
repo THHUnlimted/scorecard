@@ -2,7 +2,7 @@
 
 > Source: Phase 4 planning notes, February 2026
 > Scope: Card/product criteria database, approval matching logic, affiliate monetization surface
-> Last updated: 2026-03-06 (Step 4d complete — approval matching implemented)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, outcome tracking endpoints documented)
 
 ---
 
@@ -137,7 +137,7 @@ Scale to 50+ products as data confidence improves and partnerships are establish
 | **CreditDiagnosticService** | Products thresholds inform factor assessments ("your score is 30 points below the Chase Sapphire threshold") |
 | **Score Builder** (current) | Phase 3's static mock data replaced by live products data |
 | **Card Recommendations** (new) | Primary consumer — ranked product list with approval odds |
-| **Outcome tracking** | ✅ User reports approval/denial → OutcomeStatsService aggregates cross-user stats → enriches CreditDiagnosticService factor framing (Step 4f) |
+| **Outcome tracking** | ✅ User reports approval/denial → OutcomeStatsService aggregates cross-user stats → enriches CreditDiagnosticService factor framing (Step 4f). Endpoints: POST/GET/GET/{id}/PATCH `/api/v1/outcomes`. Frontend UI deferred to Phase 5 (4f-patch skipped). |
 | **Notification system** | "Your score just crossed the threshold for Capital One Venture" alerts |
 
 ---

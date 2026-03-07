@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Clerk configuration, MFA requirements, session management, security framework, SOC 2 readiness
-> Last updated: 2026-02-27 (Phase 4 staging — Novu credential added, env template filename corrected)
+> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, admin guard documented)
 
 ---
 
@@ -119,16 +119,27 @@ Backend JWT verification is **fully implemented** as of Step 3a:
 - `pyjwt[crypto]>=2.9.0` installed for JWKS verification (lighter than full Clerk Python SDK)
 - `JWTAuthMiddleware` in `app/middleware/auth.py` validates tokens at middleware level
 - `get_current_user_id()` dependency in `app/middleware/auth.py` provides verified user_id to endpoints
-- All 42 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
+- All 62 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
 - `actor_id` on transitions and prefill requests comes from JWT, not request body
 
 ### From Step 3f (Frontend Auth)
 - `AuthTokenProvider` component in `scorecard-web/src/components/auth/` registers Clerk's `getToken()` so all API requests include `Authorization: Bearer <JWT>` automatically
 - Blob-based authenticated downloads for DOCX/PDF (fetch with auth headers, create blob URL, trigger download)
 
+### Admin Guard (Step 4a)
+
+Products admin endpoints use `get_admin_user_id()` from `app/dependencies.py`:
+- Chains to `get_current_user_id()` (JWT verification first)
+- Checks if user_id is in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs)
+- Raises 403 `FORBIDDEN` if not in the list
+- Full RBAC is Phase 5+ — this is a simple allowlist guard
+
+**Protected endpoints:** POST/PUT/DELETE `/api/v1/admin/products/*` and POST `/api/v1/admin/products/seed`
+
 ### Production Security Checklist
 - [ ] `DATABASE_URL` must use `scorecard_app` role (NOT superuser `scorecard`)
 - [ ] `FIELD_ENCRYPTION_KEY` set to a fresh 256-bit key (not the test key)
+- [ ] `ADMIN_USER_IDS` set to production Clerk user IDs for admin access
 - [ ] Redis credentials rotated from Docker defaults
 - [ ] Clerk `sk_test_` replaced with `sk_live_` keys
 - [ ] GitHub Actions secrets configured (`CLERK_SECRET_KEY`, `ANTHROPIC_API_KEY`)
