@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-06 (Step 4d complete — card recommendations page)
+> Last updated: 2026-03-06 (Step 4e complete — notification system)
 
 ---
 
@@ -100,7 +100,7 @@ scorecard-api/
 │   │   ├── paths.py             # Credit path generation, list, get, step updates
 │   │   ├── products.py          # ✅ Step 4a: Product catalog (public list/detail + admin CRUD/seed)
 │   │   ├── diagnostic.py        # ✅ Step 4b: Credit diagnostic, history, refresh
-│   │   └── notifications.py     # ⬜ Phase 4: Notification preferences, delivery
+│   │   └── notifications.py     # ✅ Step 4e: Notification list, unread-count, preferences, mark-read
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
 │   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
@@ -117,6 +117,7 @@ scorecard-api/
 │   │   ├── recalculation.py   # Change detection, path diff computation, identity matching
 │   │   ├── credit_diagnostic.py # ✅ Step 4b: Factor breakdown engine (5 FICO categories)
 │   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
+│   │   ├── notification_service.py # ✅ Step 4e: Novu-backed notification service (graceful degradation)
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
@@ -126,9 +127,10 @@ scorecard-api/
 │   ├── tasks/                   # Celery background tasks
 │   │   ├── celery_app.py        # Celery app configuration (Redis broker)
 │   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
-│   │   └── path_recalculation.py # Recalculation task (triggered by score/utilization change)
+│   │   ├── path_recalculation.py # Recalculation task (triggered by score/utilization change)
+│   │   └── notifications.py     # ✅ Step 4e: send, approval thresholds (daily), payment reminders (stub)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (10 migrations, single head at 0010)
+├── migrations/                  # Alembic (12 migrations, single head at 0012)
 ├── data/                        # Seed data files
 │   └── products_seed.json       # 15 products, 5 issuers (Phase 4 prerequisite)
 ├── tests/
@@ -148,7 +150,7 @@ scorecard-api/
 
 **`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
-### API Endpoints (53 total — through Step 4d. Phase 4 projected: ~55)
+### API Endpoints (58 total — through Step 4e)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -202,6 +204,11 @@ scorecard-api/
 | | `/api/v1/diagnostic/refresh` | POST (force regeneration, 1/hr rate limit) | Step 4b |
 | Recommendations | `/api/v1/products/recommendations` | GET (personalized, approval matching) | Step 4d |
 | | `/api/v1/products/{id}/apply` | POST (affiliate click, structured log) | Step 4d |
+| Notifications | `/api/v1/notifications` | GET (list, filter by type/status, paginated) | Step 4e |
+| | `/api/v1/notifications/unread-count` | GET (count non-read) | Step 4e |
+| | `/api/v1/notifications/preferences` | GET (list preferences) | Step 4e |
+| | `/api/v1/notifications/preferences` | PUT (bulk upsert) | Step 4e |
+| | `/api/v1/notifications/{id}/read` | PATCH (mark as read) | Step 4e |
 
 **Frontend routes (through Step 4c):**
 
