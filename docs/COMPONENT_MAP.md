@@ -33,9 +33,9 @@
 | | pandas | ADD | Structured comparison with domain rules | ⬜ Not yet needed |
 | **Score Simulation** | scorecardpy | DROP | Lender risk scoring, wrong problem | — |
 | | OptBinning | DROP | Lender risk scoring, wrong problem | — |
-| | SHAP | KEEP | Explainability for predictions | ⬜ Phase 5+ (rule-based approach used instead) |
-| | scikit-learn | KEEP | For later regression model | ⬜ Phase 5+ |
-| | LightGBM/XGBoost | ADD | Nonlinear feature interactions | ⬜ Phase 5+ |
+| | SHAP | KEEP | Explainability for predictions | ⬜ Phase 6+ (rule-based approach used instead) |
+| | scikit-learn | KEEP | For later regression model | ⬜ Phase 6+ |
+| | LightGBM/XGBoost | ADD | Nonlinear feature interactions | ⬜ Phase 6+ |
 | | FICO factor research | ADD | Rule-based foundation for demo phase | ✅ In use (Phase 3 simulation engine) |
 | **Credit Paths** | OPA | DROP | K8s admission control, not business rules | — |
 | | Cerbos | DROP | Authorization engine, wrong category | — |
@@ -121,7 +121,7 @@
 ### Planned (Phase 4 remaining)
 **Infrastructure:** Novu (notifications), pgAudit (DB audit)
 
-### Planned (Phase 5+)
+### Planned (Phase 6+)
 **Python backend:** scikit-learn, LightGBM/XGBoost (trained prediction model), pandas (structured comparison), SHAP (explainability)
 
 **Infrastructure:** changedetection.io, RSSHub (regulatory monitoring)

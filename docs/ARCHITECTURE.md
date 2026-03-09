@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
+> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
 
 ---
 
@@ -18,7 +18,7 @@
 | Hosting (Scale) | AWS ECS + RDS + ElastiCache | SOC 2 path; VPC isolation; fine-grained IAM |
 | Authentication | Clerk | MFA from day one; compliance documentation |
 | Version Control | GitHub (private) + `gh` CLI | Branch protection, PR workflow, tags at phase boundaries |
-| iOS Transition | React Native | Shares business logic with Next.js; 2-3 month port |
+| iOS Transition | React Native | Phase 6: shares business logic with Next.js; 2-3 month port |
 
 **Python version note:** Target runtime is 3.12.x. Dev machine runs 3.14. Code must not use 3.13+ features. Final test runs happen inside a Python 3.12 Docker container (`Dockerfile.test`). Great Expectations 0.18.22 works on 3.12 but not 3.14.
 
@@ -149,7 +149,7 @@ scorecard-api/
 
 **`get_authed_db()` pattern.** All 8 user-scoped routers use `get_authed_db()` from `app/dependencies.py` as a single FastAPI dependency that combines `get_current_user_id()` + `get_db()` + `set_rls_user()`. Endpoints never call `set_rls_user()` directly.
 
-**`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 5+. Products router uses `get_db()` directly (no RLS on products table — shared data).
+**`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 6+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
 ### API Endpoints (62 total — through Step 4f)
 
@@ -251,11 +251,23 @@ Each method accepts structured input objects and returns structured output objec
 
 **Cost tracking.** Log token usage per request per feature. Informs economic viability at scale and identifies prompt optimization targets.
 
-## iOS Transition Strategy
+## Deployment Strategy (Phase 5)
 
-**API contract as bridge.** FastAPI backend serves web and mobile identically. OpenAPI spec becomes the contract React Native codes against. No backend changes for iOS launch.
+**Demo tier (10K users).** Vercel (frontend) + Railway (backend, DB, Redis, Celery workers). Docker-ready for AWS migration when scaling beyond demo.
 
-**Business logic in the API, not the frontend.** Score simulation, path generation, dispute workflows, compliance validation — all backend. Frontend is a rendering layer.
+**Vercel.** Next.js app with automatic deploys from `main`. Project `scorecard` under team `scorecard1`, root directory `scorecard-web`. Production URL: `https://scorecard-rose.vercel.app`. Environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL` (pointing to Railway backend). Clerk production keys (`sk_live_`, `pk_live_`). Node.js 20.x. Ignored build step: `git diff --quiet HEAD^ HEAD -- scorecard-web/` (skips API-only changes). GitHub repo connected for auto-deploy.
+
+**Railway.** FastAPI backend as Docker container. Separate services for: API server, Celery worker (same image, different entrypoint), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
+
+**Production hardening.** Rate limiting on all public-facing endpoints (not built yet). Pagination on disputes list endpoint (not built yet). Redis credentials rotated from Docker defaults. Fresh `FIELD_ENCRYPTION_KEY` (not the test key). `ADMIN_USER_IDS` set to production Clerk user IDs.
+
+**Environment separation.** Dev (local Docker Compose), staging (Railway preview), production (Railway main). GitHub Actions CI/CD with repository secrets for each environment.
+
+**API contract as bridge.** FastAPI backend serves web and mobile identically. OpenAPI spec becomes the contract React Native codes against in Phase 6. No backend changes for iOS launch.
+
+**Business logic in the API, not the frontend.** Score simulation, path generation, dispute workflows, compliance validation — all backend. Frontend is a rendering layer. This is critical for the Phase 6 iOS transition — all business logic is already server-side.
+
+## iOS Transition Strategy (Phase 6)
 
 **Component mapping.** Maintain a correspondence map between React (web) and React Native (iOS). Same prop interfaces, native implementations for glassmorphism tabbar, vortex cards, and gauges.
 

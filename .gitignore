@@ -41,3 +41,7 @@ scorecard-api/test.db
 scorecard-api/tests/*.db
 htmlcov/
 .coverage
+
+# Vercel
+.vercel/
+.vercel
