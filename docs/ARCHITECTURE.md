@@ -255,7 +255,7 @@ Each method accepts structured input objects and returns structured output objec
 
 **Demo tier (10K users).** Vercel (frontend) + Railway (backend, DB, Redis, Celery workers). Docker-ready for AWS migration when scaling beyond demo.
 
-**Vercel.** Next.js app with automatic deploys from `main`. Project `scorecard` under team `scorecard1`, root directory `scorecard-web`. Production URL: `https://scorecard-rose.vercel.app`. Environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL` (pointing to Railway backend). Clerk production keys (`sk_live_`, `pk_live_`). Node.js 20.x. Ignored build step: `git diff --quiet HEAD^ HEAD -- scorecard-web/` (skips API-only changes). GitHub repo connected for auto-deploy.
+**Vercel.** Next.js app with automatic deploys from `main`. Project `scorecard` under team `scorecard1`, root directory `scorecard-web`. Production URL: `https://scorecard.credit`. Environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL` (pointing to Railway backend). Clerk production keys (`sk_live_`, `pk_live_`). Node.js 20.x. Ignored build step: `git diff --quiet HEAD^ HEAD -- scorecard-web/` (skips API-only changes). GitHub repo connected for auto-deploy.
 
 **Railway.** FastAPI backend as Docker container. Separate services for: API server, Celery worker (same image, different entrypoint), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
 
