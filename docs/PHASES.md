@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
+> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
 
 ---
 
@@ -186,7 +186,63 @@ Detailed step instructions maintained in prompt package outside the repo. See CL
 
 ---
 
-## Phase 5: iOS Transition (Weeks 17–24)
+## Phase 5: Deployment & Production Readiness (Weeks 17–20) — NEXT
+
+| Deliverable | Acceptance Criteria |
+|---|---|
+| Deferred frontend UI (4f-patch) | Outcome reporting UI, notification badge/bell, React Query hooks, API client extensions all functional |
+| User onboarding flow | New users guided through credit profile entry; mock data removed from Score Builder after onboarding completes |
+| Railway backend deployment | FastAPI + PostgreSQL 16 + Redis on Railway; `scorecard_app` role verified; Celery workers running; all 62 endpoints accessible |
+| Vercel frontend deployment | Next.js app on Vercel; Clerk production keys (`sk_live_`); `NEXT_PUBLIC_API_BASE_URL` pointing to Railway |
+| Production hardening | Rate limiting on all public endpoints; pagination on disputes list; Redis credentials rotated; production encryption key |
+| Production security checklist | All items in AUTH_SECURITY.md checklist verified green |
+| Environment configuration | Separate dev/staging/production env configs; GitHub Actions secrets for CI/CD |
+| Test hardening + documentation + v0.5.0 tag | Guiding file updates, deployment runbook, phase boundary tag |
+
+**Depends on:** Phase 4 complete ✅
+
+### Why deployment before iOS
+
+The web app has never been deployed. All development through Phases 1–4 has been local (Docker Compose). Before any mobile transition, the web app needs to be live, production-hardened, and serving real users. This validates the full stack end-to-end in a production environment, surfaces deployment-specific issues (CORS, environment config, credential management, Celery worker orchestration), and establishes the onboarding flow that removes mock data dependencies.
+
+### Known technical debt (entering Phase 5)
+
+- 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — evaluated in 4g, keeping SQLite)
+- No pagination on disputes list endpoint
+- No rate limiting on any endpoint
+- Redis credentials still pending rotation before deployment
+- Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
+- localStorage cleanup TODO on recalculation-banner.tsx
+- Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
+- Deferred: outcome/notification frontend UI (4f-patch skipped)
+- Payment reminders stubbed (requires due_date on accounts)
+- Regulatory monitoring not built (Phase 6+)
+
+### Deployment architecture
+
+**Demo tier (10K users):**
+- **Frontend:** Vercel (Next.js) — automatic deploys from `main` branch
+- **Backend:** Railway (FastAPI) — Docker container, auto-deploy from `main`
+- **Database:** Railway PostgreSQL 16 — `scorecard_app` role for application connections, `scorecard` superuser for migrations only
+- **Cache/Broker:** Railway Redis 7 — Celery broker + caching layer
+- **Workers:** Railway Celery worker service — same Docker image, different entrypoint
+- **Critical:** `DATABASE_URL` must use `scorecard_app` role. Superuser bypasses all RLS.
+
+### Production credential checklist
+
+- [ ] `DATABASE_URL` → `scorecard_app` connection string (NOT superuser)
+- [ ] `FIELD_ENCRYPTION_KEY` → fresh 256-bit key (not test key)
+- [ ] `ADMIN_USER_IDS` → production Clerk user IDs
+- [ ] Redis credentials rotated from Docker defaults
+- [ ] Clerk `sk_test_` → `sk_live_` keys
+- [ ] `NOVU_API_KEY` → production key
+- [ ] `ANTHROPIC_API_KEY` → production key with billing
+- [ ] GitHub Actions secrets configured
+- [ ] TLS 1.3 enforced on all external connections
+
+---
+
+## Phase 6: iOS Transition (Weeks 21–28)
 
 | Deliverable | Acceptance Criteria |
 |---|---|
@@ -195,7 +251,7 @@ Detailed step instructions maintained in prompt package outside the repo. See CL
 | Biometric auth + APNs | Face ID/Touch ID as MFA, push notifications via APNs |
 | Native React Native app (v2) | Replaces Capacitor wrapper, full feature parity |
 
-**Depends on:** Phase 4 complete (all features working on web)
+**Depends on:** Phase 5 complete (web app live and production-hardened)
 
 ---
 
@@ -237,7 +293,9 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4g — Test hardening + documentation + v0.4.0 tag (872+1x backend, 60 integ, 122 frontend)
   Tagged v0.4.0
 
-Phase 5: iOS Transition — NEXT
+Phase 5: Deployment & Production Readiness — IN PROGRESS
+  ✅ Pre-step — Vercel project setup (scorecard-web linked, auto-deploy from main)
+Phase 6: iOS Transition
 ```
 
 ### Phase 4 — What was built
@@ -260,7 +318,7 @@ Phase 5: iOS Transition — NEXT
 - 1 new store: useDiagnosticStore
 - ApprovalBadge extended with "Low Match" level
 
-**Deferred to Phase 5 (4f-patch skipped):**
+**Deferred to Phase 5:**
 - Outcome reporting UI components
 - Notification badge/bell component
 - use-outcomes.ts and use-notifications.ts React Query hooks
@@ -297,16 +355,3 @@ Phase 5: iOS Transition — NEXT
 - 3 CI/CD workflows (backend-tests, frontend-build with Vitest, migration-check)
 - JWT auth on all endpoints via JWTAuthMiddleware
 - 635 backend unit tests + 1 xfail, 38 integration tests, 74 frontend tests
-
-### Known technical debt (entering Phase 5)
-
-- 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — evaluated in 4g, keeping SQLite)
-- No pagination on disputes list endpoint
-- No rate limiting on any endpoint
-- Redis credentials still pending rotation before deployment
-- Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
-- localStorage cleanup TODO on recalculation-banner.tsx
-- Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
-- Deferred: outcome/notification frontend UI (4f-patch skipped)
-- Payment reminders stubbed (requires due_date on accounts, Phase 5)
-- Regulatory monitoring not built (Phase 5+)

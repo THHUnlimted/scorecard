@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Clerk configuration, MFA requirements, session management, security framework, SOC 2 readiness
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, admin guard documented)
+> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
 
 ---
 
@@ -132,7 +132,7 @@ Products admin endpoints use `get_admin_user_id()` from `app/dependencies.py`:
 - Chains to `get_current_user_id()` (JWT verification first)
 - Checks if user_id is in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs)
 - Raises 403 `FORBIDDEN` if not in the list
-- Full RBAC is Phase 5+ — this is a simple allowlist guard
+- Full RBAC is Phase 6+ — this is a simple allowlist guard
 
 **Protected endpoints:** POST/PUT/DELETE `/api/v1/admin/products/*` and POST `/api/v1/admin/products/seed`
 

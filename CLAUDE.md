@@ -1,6 +1,6 @@
 # CLAUDE.md — Scorecard Project Instructions
 
-Scorecard is a consumer fintech app for credit improvement: automated disputes, personalized multi-path credit building, and pre-approval matching with affiliate monetization. Target: 10K-user web demo with iOS transition path.
+Scorecard is a consumer fintech app for credit improvement: automated disputes, personalized multi-path credit building, and pre-approval matching with affiliate monetization. Target: 10K-user web app deployed on Vercel + Railway, with iOS transition planned for Phase 6.
 
 ---
 
@@ -13,7 +13,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 ├── .gitignore                           ← Python, Node, env, IDE, Docker, test artifacts
 ├── .gitattributes                       ← Enforces LF line endings
 ├── docs/                                ← Specifications and reference
-│   ├── ARCHITECTURE.md                  ← Stack, backend conventions, AI abstraction, iOS strategy
+│   ├── ARCHITECTURE.md                  ← Stack, backend conventions, AI abstraction, deployment strategy
 │   ├── AUTH_SECURITY.md                 ← Clerk config, MFA, sessions, SOC 2 readiness
 │   ├── COMPLIANCE.md                    ← CROA provisions, prohibited actions, language filter
 │   ├── COMPONENT_MAP.md                 ← Tool decisions: 16 dropped, 12 kept, 14 added
@@ -328,5 +328,6 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4g — Test hardening + documentation + v0.4.0 tag
   Tagged v0.4.0
 
-Phase 5: iOS Transition — NEXT
+Phase 5: Deployment & Production Readiness — NEXT
+Phase 6: iOS Transition
 ```
