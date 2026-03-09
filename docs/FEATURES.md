@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Payment reminders, notifications, regulatory monitoring
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
+> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
 
 ---
 
@@ -86,4 +86,4 @@ Phase 4 builds on this foundation:
 - **Card Recommendations** at `/cards/recommendations` — personalized product matching with ApprovalMatchingService, FTC-compliant advertiser disclosure, category filtering, affiliate apply CTA — ✅ Built in Step 4d
 - **Notification System** — NovuNotificationService with graceful degradation (log-only when no API key), 5 notification types, 3 channels, user preferences, step completion hooks, recalculation triggers, approval threshold daily checks, payment reminder stub — ✅ Built in Step 4e
 
-**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 5+. Outcome tracking backend is complete (Step 4f); frontend UI deferred (4f-patch skipped). Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.
+**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 6+. Outcome tracking backend is complete (Step 4f); frontend UI deferred (4f-patch skipped → Phase 5). Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.

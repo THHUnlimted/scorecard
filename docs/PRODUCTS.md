@@ -65,7 +65,7 @@ Not all criteria are known for every product. A `NULL` field means "unknown," no
 - `DELETE /api/v1/admin/products/{id}` — soft delete (set `is_active = false`)
 - `POST /api/v1/admin/products/seed` — bulk import from structured JSON
 
-**Note:** Admin endpoints use `get_admin_user_id()` dependency — checks `ADMIN_USER_IDS` env var. Full RBAC is Phase 5+.
+**Note:** Admin endpoints use `get_admin_user_id()` dependency — checks `ADMIN_USER_IDS` env var. Full RBAC is Phase 6+.
 
 ---
 

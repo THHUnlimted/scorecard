@@ -361,7 +361,7 @@ The diagnostic service is a *consumer* of existing infrastructure, not a replace
 
 **Phase 4 MVP: Rule-based diagnostic.** Utilization math is deterministic. Late payment impact follows known FICO curves (30-day vs 60-day vs 90-day, recency decay). Inquiry impact follows documented decay patterns. No ML required for a useful diagnostic.
 
-**Phase 5+: Trained prediction model.** Gradient boosted trees (LightGBM/XGBoost) for tabular financial data. Training data from own user outcomes over time. Fine-tuned LLM for natural language explanations calibrated to individual profiles.
+**Phase 6+: Trained prediction model.** Gradient boosted trees (LightGBM/XGBoost) for tabular financial data. Training data from own user outcomes over time. Fine-tuned LLM for natural language explanations calibrated to individual profiles.
 
 ### Service Design
 
@@ -386,7 +386,7 @@ The diagnostic service is a *consumer* of existing infrastructure, not a replace
 |---|---|---|
 | FICO scoring documentation | Factor weight ranges, known curves | Phase 4 MVP |
 | Community data (myFICO forums, Credit Karma) | Reported outcomes by profile type | Phase 4 MVP |
-| Own user outcomes | Actual before/after data from Scorecard users | Phase 5+ (requires sufficient user base) |
+| Own user outcomes | Actual before/after data from Scorecard users | Phase 6+ (requires sufficient user base) |
 | Bureau scoring model documentation | Model-specific weight variations | Phase 4 MVP |
 
 ### API Endpoints (Built — Step 4b)
@@ -448,5 +448,5 @@ User reports outcome (POST /outcomes)
 |---|---|---|
 | Rule-based engine (custom) | ADD | FICO factor curves, deterministic calculations |
 | Community data aggregation | ADD | Statistical outcome data for CROA-safe framing |
-| LightGBM/XGBoost | KEEP (Phase 5+) | Trained prediction model for personalized estimates |
-| scikit-learn | KEEP (Phase 5+) | Model training and evaluation |
+| LightGBM/XGBoost | KEEP (Phase 6+) | Trained prediction model for personalized estimates |
+| scikit-learn | KEEP (Phase 6+) | Model training and evaluation |
