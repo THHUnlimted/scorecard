@@ -107,8 +107,15 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
     # --- Middleware (last added = outermost = runs first) ---
-    # Execution order: CorrelationID → JWTAuth → SecurityHeaders → CORS → SlowAPI → route
+    # Execution order: CORS → CorrelationID → JWTAuth → SecurityHeaders → SlowAPI → route
+    # CORS must be outermost so it adds Access-Control-Allow-Origin to ALL
+    # responses, including 401s from JWTAuthMiddleware. If CORS is inner to
+    # JWTAuth, short-circuited 401 responses bypass CORSMiddleware and the
+    # browser rejects them as CORS errors.
     app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(JWTAuthMiddleware)
+    app.add_middleware(CorrelationIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -116,9 +123,6 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(JWTAuthMiddleware)
-    app.add_middleware(CorrelationIDMiddleware)
 
     # --- Exception handlers ---
     register_exception_handlers(app)
