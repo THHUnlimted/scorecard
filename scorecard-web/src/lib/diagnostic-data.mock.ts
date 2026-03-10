@@ -7,7 +7,7 @@
 import type { DiagnosticReportResponse } from "@/lib/api-client";
 
 export const MOCK_DATA_DISCLAIMER =
-  "You're viewing sample data. Connect your accounts to see your personalized diagnostic report.";
+  "Sample data — complete setup to see your real scores.";
 
 export const MOCK_DIAGNOSTIC_REPORT: DiagnosticReportResponse = {
   user_id: "mock",

@@ -2,6 +2,7 @@
 
 import { formatDate } from "@/lib/format";
 import { SimulationDisclaimer } from "@/components/credit-builder/simulation-disclaimer";
+import { MOCK_DATA_DISCLAIMER } from "@/lib/diagnostic-data.mock";
 
 interface DiagnosticHeaderProps {
   currentScore: number;
@@ -31,7 +32,7 @@ export function DiagnosticHeader({
     <div className="rounded-card bg-white p-6 shadow-lg">
       {isMockData && (
         <div className="mb-4">
-          <SimulationDisclaimer text="You're viewing sample data. Connect your accounts to see your personalized diagnostic report." />
+          <SimulationDisclaimer text={MOCK_DATA_DISCLAIMER} />
         </div>
       )}
 

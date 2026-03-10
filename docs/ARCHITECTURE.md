@@ -215,6 +215,8 @@ scorecard-api/
 | | `/api/v1/outcomes/{id}` | GET (detail) | Step 4f |
 | | `/api/v1/outcomes/{id}` | PATCH (update pending outcome) | Step 4f |
 
+**Routing guard (Step 5b):** `OnboardingGuard` wraps all `(protected)` layout children. New users without a profile are redirected to `/onboarding`. Two-signal check: `useUserProfile()` API call (authoritative) + `onboardingComplete` localStorage flag (fast-path UX optimization). The guard is a client component imported into the server layout via standard Next.js composition.
+
 **Frontend hooks (through Step 5a):**
 
 | Hook File | Hooks | Added |
@@ -244,6 +246,7 @@ scorecard-api/
 | `/credit-builder/paths/[pathId]/steps/[stepId]` | Step Detail — actions, verification, contingencies | Step 3f-pages |
 | `/credit-builder/simulate` | Simulation — action selector, range bars | Step 3f-pages |
 | `/cards/score-builder/[productId]` | Per-product Score Builder — hero, gauge carousel | Step 3f-pages |
+| `/onboarding` | Onboarding wizard — 5-slide score/accounts/goal collection | Step 5b |
 | `/disputes` | Dispute list | Phase 2 |
 | `/disputes/[instanceId]` | Dispute detail | Phase 2 |
 

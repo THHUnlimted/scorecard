@@ -1,5 +1,6 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { OnboardingGuard } from "@/components/onboarding/onboarding-guard";
 
 // Force dynamic rendering — 2FA gate requires runtime auth check
 export const dynamic = "force-dynamic";
@@ -32,5 +33,5 @@ export default async function ProtectedLayout({
     redirect("/setup-2fa");
   }
 
-  return <>{children}</>;
+  return <OnboardingGuard>{children}</OnboardingGuard>;
 }
