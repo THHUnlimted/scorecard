@@ -18,11 +18,17 @@ from fastapi.middleware.cors import CORSMiddleware
 # the primary tables during migration.
 sqlalchemy_continuum.make_versioned(user_cls=None)
 
+from slowapi import _rate_limit_exceeded_handler as _slowapi_default_handler  # noqa: E402
+from slowapi.errors import RateLimitExceeded  # noqa: E402
+from slowapi.middleware import SlowAPIMiddleware  # noqa: E402
+
 from app.config import settings  # noqa: E402
 from app.database import _LazyEngine  # noqa: E402
 from app.middleware.auth import JWTAuthMiddleware  # noqa: E402
 from app.middleware.correlation import CorrelationIDMiddleware  # noqa: E402
 from app.middleware.errors import register_exception_handlers  # noqa: E402
+from app.middleware.rate_limit import limiter, rate_limit_exceeded_handler  # noqa: E402
+from app.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
 from app.models import Base  # noqa: E402  — triggers model registration
 from app.routers import health, letters  # noqa: E402
 
@@ -81,6 +87,7 @@ def _validate_production_config() -> None:
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle for the FastAPI application."""
     _validate_production_config()
+    logger.info("CORS origins: %s", settings.cors_origin_list)
     yield
     # Dispose engine on shutdown to release all pooled connections
     _LazyEngine.dispose()
@@ -95,8 +102,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # --- Rate limiter state ---
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+
     # --- Middleware (last added = outermost = runs first) ---
-    # Execution order: CorrelationID → JWTAuth → CORS → route
+    # Execution order: CorrelationID → JWTAuth → SecurityHeaders → CORS → SlowAPI → route
+    app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -104,6 +116,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(JWTAuthMiddleware)
     app.add_middleware(CorrelationIDMiddleware)
 

@@ -5,12 +5,13 @@ All endpoints use get_authed_db() (diagnostic_results has RLS).
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
+from app.middleware.rate_limit import AI_LIMIT, limiter
 from app.models.account import Account
 from app.models.diagnostic import DiagnosticResult
 from app.models.score import Score
@@ -142,7 +143,9 @@ def get_diagnostic_history(
 
 
 @router.post("/refresh", response_model=DiagnosticRefreshResponse)
+@limiter.limit(AI_LIMIT)
 def refresh_diagnostic(
+    request: Request,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_authed_db),
 ):

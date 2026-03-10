@@ -89,4 +89,6 @@ Phase 4 builds on this foundation:
 - **Outcome Reporting UI** — OutcomeSheet modal triggered after product application, outcome status badges on ProductCards, React Query hooks for outcomes CRUD — ✅ Built in Step 5a
 - **Notification Badge + Dropdown** — Bell icon with unread count in credit-builder nav, 5-item dropdown with mark-read and timeAgo — ✅ Built in Step 5a
 
+- **Rate Limiting** — slowapi middleware with 3 tiers (default 60/min, AI 10/min, admin 30/min), health exempt — ✅ Built in Step 5e
+
 **Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 6+. Outcome tracking backend complete (Step 4f), frontend complete (Step 5a). Full notification list page and preferences UI deferred. Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.

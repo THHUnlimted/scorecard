@@ -80,4 +80,6 @@ class DisputeListResponse(BaseModel):
 
     disputes: list[DisputeListItem]
     total: int
+    page: int
+    per_page: int
     correlation_id: str

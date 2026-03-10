@@ -151,7 +151,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 872 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5b, 38 test files)
+- Test count: 906 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5e, 42 test files)
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.
 - Zustand stores with `persist` middleware capture `window.localStorage` at module definition time. Component tests that transitively import a persisted store must mock the store via `vi.mock(...)` — do not import the real store. Standalone store tests use `beforeAll(async () => import(...))` to defer import after localStorage is mocked.
@@ -341,5 +341,6 @@ Phase 5: Deployment & Production Readiness — IN PROGRESS
   ✅ Step 5b — User onboarding flow (5-slide wizard, routing guard)
   ✅ Step 5c Part 1 — Railway backend deployment (Dockerfile, health checks, startup validation)
   ✅ Step 5d — Vercel frontend wiring (security fixes, env var hardening)
+  ✅ Step 5e — Production hardening (rate limiting, security headers, pagination, path stripping)
 Phase 6: iOS Transition
 ```

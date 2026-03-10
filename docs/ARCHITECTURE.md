@@ -290,7 +290,7 @@ Each method accepts structured input objects and returns structured output objec
 
 **Health check.** `GET /api/v1/health` now checks DB (`SELECT 1`) and Redis (`PING`) connectivity. Returns `status: "healthy"` if both pass, `"degraded"` otherwise. Always returns 200 (standard composite health pattern). Response includes `db: bool` and `redis: bool` fields.
 
-**Production hardening.** Rate limiting on all public-facing endpoints (not built yet). Pagination on disputes list endpoint (not built yet). Redis credentials rotated from Docker defaults. Fresh `FIELD_ENCRYPTION_KEY` (not the test key). `ADMIN_USER_IDS` set to production Clerk user IDs.
+**Production hardening.** Rate limiting on all public-facing endpoints via slowapi: 60/min default, 10/min AI endpoints, health exempt. Pagination on disputes list endpoint (page/per_page query params, max 100). Security headers middleware: HSTS, X-Content-Type-Options, X-Frame-Options on all responses. Redis credentials rotated from Docker defaults. Fresh `FIELD_ENCRYPTION_KEY` (not the test key). `ADMIN_USER_IDS` set to production Clerk user IDs.
 
 **Environment separation.** Dev (local Docker Compose), staging (Railway preview), production (Railway main). GitHub Actions CI/CD with repository secrets for each environment.
 

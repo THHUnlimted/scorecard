@@ -34,6 +34,8 @@ dependencies = [
     "pandas>=2.1.0,<3.0",
     # Step 3a: Clerk JWT verification
     "pyjwt[crypto]>=2.9.0,<3.0",
+    # Step 5e: Rate limiting
+    "slowapi>=0.1.9,<1.0",
 ]
 
 [project.optional-dependencies]

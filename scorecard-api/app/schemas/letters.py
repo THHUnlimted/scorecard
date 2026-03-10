@@ -40,8 +40,8 @@ class LetterRenderResponse(BaseModel):
     version: int
     letter_type: str
     status: str
-    docx_path: str
-    pdf_path: str | None = None
+    has_docx: bool
+    has_pdf: bool
     correlation_id: str
 
 
@@ -55,7 +55,7 @@ class LetterExportPdfResponse(BaseModel):
     """Response after PDF export."""
 
     letter_id: uuid.UUID
-    pdf_path: str
+    has_pdf: bool = True
     correlation_id: str
 
 
@@ -68,8 +68,8 @@ class LetterDetailResponse(BaseModel):
     version: int
     status: str
     content: dict | None = None
-    docx_path: str | None = None
-    pdf_path: str | None = None
+    has_docx: bool
+    has_pdf: bool
     created_at: datetime
     correlation_id: str
 

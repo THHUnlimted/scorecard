@@ -147,7 +147,20 @@ Products admin endpoints use `get_admin_user_id()` from `app/dependencies.py`:
 - [ ] GitHub Actions secrets configured (`CLERK_SECRET_KEY`, `ANTHROPIC_API_KEY`)
 - [ ] `NOVU_API_KEY` set to production key (Phase 4 Step 4e)
 - [ ] TLS 1.3 enforced on all external connections
-- [ ] Rate limiting configured on public-facing endpoints
+- [x] Rate limiting configured on public-facing endpoints (slowapi — 60/min default, 10/min AI, health exempt)
+
+### Security Headers (Step 5e)
+
+Backend (`SecurityHeadersMiddleware` in `app/middleware/security_headers.py`):
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+
+Frontend (`next.config.mjs` headers):
+- `X-Frame-Options: DENY`
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Content-Security-Policy` (self + Clerk + Google Fonts + Railway API)
 
 ### Production Startup Validation (Step 5c)
 
