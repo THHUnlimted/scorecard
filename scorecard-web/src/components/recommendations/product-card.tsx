@@ -8,6 +8,7 @@ interface ProductCardProps {
   recommendation: ProductRecommendation;
   onApply: (productId: string) => void;
   isApplying: boolean;
+  existingOutcome?: { outcome: string; credit_line_amount?: number | null } | null;
 }
 
 function formatFee(cents: number): string {
@@ -26,10 +27,22 @@ function criterionIcon(status: string) {
   }
 }
 
+function outcomeBadge(outcome: string) {
+  switch (outcome) {
+    case "approved":
+      return "bg-green-100 text-green-800";
+    case "denied":
+      return "bg-red-100 text-red-800";
+    default:
+      return "bg-amber-100 text-amber-800";
+  }
+}
+
 export function ProductCard({
   recommendation,
   onApply,
   isApplying,
+  existingOutcome,
 }: ProductCardProps) {
   const { product, likelihood, badge, criteria_breakdown, special_requirements } =
     recommendation;
@@ -57,6 +70,13 @@ export function ProductCard({
             <span className="text-xs font-semibold text-white/90">
               {likelihood}% Match
             </span>
+            {existingOutcome && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${outcomeBadge(existingOutcome.outcome)}`}
+              >
+                {existingOutcome.outcome}
+              </span>
+            )}
           </div>
         </div>
       </div>

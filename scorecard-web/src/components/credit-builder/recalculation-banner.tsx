@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { RecalculationResponse } from "@/lib/api-client";
 
@@ -10,19 +10,11 @@ interface RecalculationBannerProps {
 }
 
 export function RecalculationBanner({ recalculation, pathId }: RecalculationBannerProps) {
-  // TODO(Phase 4): localStorage keys accumulate with no cleanup — add periodic
-  // pruning or move dismissed state to server-side user preferences.
-  const storageKey = `recalc-dismissed-${pathId}-${recalculation.id}`;
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    setDismissed(localStorage.getItem(storageKey) === "true");
-  }, [storageKey]);
+  const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
 
   function handleDismiss() {
-    localStorage.setItem(storageKey, "true");
     setDismissed(true);
   }
 

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { NotificationBadge } from "@/components/notifications/notification-badge";
 
 export default function CreditBuilderLayout({
   children,
@@ -31,6 +34,9 @@ export default function CreditBuilderLayout({
           >
             Simulate
           </Link>
+          <div className="ml-auto">
+            <NotificationBadge />
+          </div>
         </div>
       </nav>
       {children}
