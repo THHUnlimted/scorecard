@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
+from app.middleware.rate_limit import AI_LIMIT, limiter
 from app.models.path import (
     CreditPath,
     GoalType,
@@ -151,6 +152,7 @@ def _path_to_response(p: CreditPath) -> PathResponse:
 
 
 @router.post("/generate", response_model=PathGenerateResponse, status_code=201)
+@limiter.limit(AI_LIMIT)
 def generate_paths(
     body: PathGenerateRequest,
     request: Request,

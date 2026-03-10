@@ -11,7 +11,8 @@ Every endpoint uses verified JWT user_id for ownership and RLS.
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
@@ -52,22 +53,32 @@ def _correlation_id(request: Request) -> str:
 )
 def list_disputes(
     request: Request,
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=20, ge=1, le=100),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_authed_db),
 ) -> DisputeListResponse:
-    """List all dispute instances for a user.
+    """List all dispute instances for a user (paginated).
 
     Returns summary information for each instance including current state,
     creditor name, and response due dates.  RLS enforced via set_rls_user().
     """
     cid = _correlation_id(request)
 
-
-    instances = (
+    base_query = (
         db.query(DisputeInstance)
         .join(Dispute, DisputeInstance.dispute_id == Dispute.id)
         .filter(DisputeInstance.user_id == user_id)
+    )
+
+    total = base_query.with_entities(func.count(DisputeInstance.id)).scalar()
+
+    offset = (page - 1) * per_page
+    instances = (
+        base_query
         .order_by(DisputeInstance.created_at.desc())
+        .offset(offset)
+        .limit(per_page)
         .all()
     )
 
@@ -92,7 +103,9 @@ def list_disputes(
 
     return DisputeListResponse(
         disputes=items,
-        total=len(items),
+        total=total,
+        page=page,
+        per_page=per_page,
         correlation_id=cid,
     )
 

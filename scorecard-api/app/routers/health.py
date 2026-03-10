@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database import SessionLocal
+from app.middleware.rate_limit import limiter
 from app.schemas.health import HealthResponse
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/api/v1", tags=["health"])
 
 
 @router.get("/health", response_model=HealthResponse)
+@limiter.exempt
 def health_check(request: Request) -> HealthResponse:
     """Returns service health with DB and Redis connectivity checks."""
     db_ok = False

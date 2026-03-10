@@ -136,8 +136,8 @@ def render_letter(
             status=letter.status.value
             if hasattr(letter.status, "value")
             else letter.status,
-            docx_path=letter.docx_path or "",
-            pdf_path=letter.pdf_path,
+            has_docx=bool(letter.docx_path),
+            has_pdf=bool(letter.pdf_path),
             correlation_id=cid,
         )
 
@@ -187,7 +187,7 @@ def export_letter_pdf(
         letter = service.export_pdf(letter_id=letter_id, db=db)
         return LetterExportPdfResponse(
             letter_id=letter.id,
-            pdf_path=letter.pdf_path or "",
+            has_pdf=True,
             correlation_id=cid,
         )
 
@@ -269,8 +269,8 @@ def get_letter(
         if hasattr(letter.status, "value")
         else letter.status,
         content=letter.content if compliance_passed else None,
-        docx_path=letter.docx_path if compliance_passed else None,
-        pdf_path=letter.pdf_path if compliance_passed else None,
+        has_docx=bool(letter.docx_path) if compliance_passed else False,
+        has_pdf=bool(letter.pdf_path) if compliance_passed else False,
         created_at=letter.created_at,
         correlation_id=cid,
     )
@@ -317,8 +317,8 @@ def list_letter_versions(
                 if hasattr(letter.status, "value")
                 else letter.status,
                 content=letter.content if compliance_passed else None,
-                docx_path=letter.docx_path if compliance_passed else None,
-                pdf_path=letter.pdf_path if compliance_passed else None,
+                has_docx=bool(letter.docx_path) if compliance_passed else False,
+                has_pdf=bool(letter.pdf_path) if compliance_passed else False,
                 created_at=letter.created_at,
                 correlation_id=cid,
             )

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
+from app.middleware.rate_limit import AI_LIMIT, limiter
 from app.models.account import Account
 from app.models.score import (
     ComplianceStatus,
@@ -95,6 +96,7 @@ def _build_credit_profile(
 
 
 @router.post("/estimate", response_model=SimulationResult, status_code=200)
+@limiter.limit(AI_LIMIT)
 def run_simulation(
     body: SimulationRequest,
     request: Request,
