@@ -130,6 +130,16 @@
 - `src/components/recommendations/product-card.tsx` — Extended with outcome status pill badge
 - `src/app/(protected)/credit-builder/layout.tsx` — Now client component with NotificationBadge in nav
 
+### Built (Step 5b) ✅
+**Frontend (Step 5b):**
+- `src/lib/score-sources.ts` — Constants: `SCORE_SOURCES` (6 entries), `SCORING_MODELS` (6), `BUREAUS` (3), `GOAL_TYPES` (3), `ACCOUNT_TYPES` (8)
+- `src/stores/use-onboarding-store.ts` — Zustand persist store (partialize: only `onboardingComplete`), `setScoreSource` auto-populates model/bureau
+- `src/components/onboarding/onboarding-guard.tsx` — Client routing guard: profile API check + localStorage flag, `useEffect` redirect
+- `src/app/(protected)/onboarding/page.tsx` — 5-slide wizard: Welcome, Score, Accounts, Goal, Confirmation. Dark UI (`bg-[#04040E]`), ambient orbs, frosted glass inputs
+- `src/app/(protected)/layout.tsx` — Modified: wrapped children in `<OnboardingGuard>`
+- `src/lib/diagnostic-data.mock.ts` — Modified: shortened disclaimer text
+- `src/components/diagnostic/diagnostic-header.tsx` — Modified: uses `MOCK_DATA_DISCLAIMER` constant
+
 ### Planned (Phase 5 remaining)
 **Infrastructure:** pgAudit (DB audit)
 

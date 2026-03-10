@@ -407,3 +407,28 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 - Full notification list page (`/notifications` route)
 - Notification preferences UI
 - Outcome list page / detail view
+
+---
+
+## Implementation Notes (Step 5b)
+
+### Onboarding Wizard Visual System
+- **Background:** `bg-[#04040E]` — near-black, distinct from the main app `#E8E8EA` background
+- **Ambient orbs:** 3 absolutely-positioned divs with radial gradients (blue, purple, indigo), `blur-[80px]`, CSS `@keyframes drift` animations (slow positional drift, 20-30s durations)
+- **Slide container:** `max-w-[400px] w-full` centered, 70vh height with conditional slide rendering
+- **Frosted glass inputs:** `bg-white/[0.08] border border-white/[0.15] backdrop-blur-sm rounded-xl text-white placeholder:text-white/40`
+- **Selected cards:** `border-blue-500/60 bg-blue-600/15` — consistent across source cards, goal cards
+- **Typography:** `font-display` (Playfair Display) for headlines ("Scorecard", "All Set"), `font-sans` (Inter) for body/labels
+- **Progress bar:** 4-segment horizontal bar with filled (blue-500), active (blue-500/50), and empty (white/10) states
+- **Score preview ring:** Radial gradient circle with "760" centered, used on welcome slide as visual anchor
+- **Buttons:** Primary CTA `bg-blue-600 hover:bg-blue-700`, secondary `bg-white/[0.08] hover:bg-white/[0.12]`
+
+### Onboarding Components
+- **OnboardingGuard** (`src/components/onboarding/onboarding-guard.tsx`) — Client routing guard wrapping `(protected)` layout. Checks `useUserProfile()` + `onboardingComplete` store flag. Shows `LoadingSpinner` while resolving. Uses `useEffect` + `router.replace("/onboarding")` (not render-time redirect — `redirect()` is server-only).
+- **OnboardingPage** (`src/app/(protected)/onboarding/page.tsx`) — 5-slide wizard: Welcome → Score → Accounts → Goal → Confirmation. Sequential API submission on final slide: `createProfile` → `createScore` → `Promise.all(createAccount)` → `completeOnboarding` → `router.push`.
+
+### Zustand Store
+- `use-onboarding-store.ts` — persist middleware with `partialize`: only `onboardingComplete` survives page refresh. `setScoreSource` auto-populates `scoringModel`/`bureau` from `SCORE_SOURCES` lookup. `completeOnboarding` resets wizard state + sets flag.
+
+### Constants Module
+- `src/lib/score-sources.ts` — `SCORE_SOURCES` (6 entries with locked/unlocked model/bureau), `SCORING_MODELS` (6), `BUREAUS` (3), `GOAL_TYPES` (3), `ACCOUNT_TYPES` (8)

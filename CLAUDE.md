@@ -115,6 +115,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - `/_not-found` always statically prerenders — root layout must handle missing Clerk keys gracefully
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
+- In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 
 ### FastAPI / Python (Backend)
@@ -146,8 +147,10 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 872 backend pass + 1 xfail, 60 integration, 144 frontend (post-Step 5a)
+- Test count: 872 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5b, 38 test files)
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
+- Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.
+- Zustand stores with `persist` middleware capture `window.localStorage` at module definition time. Component tests that transitively import a persisted store must mock the store via `vi.mock(...)` — do not import the real store. Standalone store tests use `beforeAll(async () => import(...))` to defer import after localStorage is mocked.
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 
@@ -329,6 +332,8 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4g — Test hardening + documentation + v0.4.0 tag
   Tagged v0.4.0
 
-Phase 5: Deployment & Production Readiness — NEXT
+Phase 5: Deployment & Production Readiness — IN PROGRESS
+  ✅ Step 5a — Outcome/notification UI (deferred 4f-patch)
+  ✅ Step 5b — User onboarding flow (5-slide wizard, routing guard)
 Phase 6: iOS Transition
 ```
