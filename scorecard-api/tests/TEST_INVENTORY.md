@@ -1,6 +1,6 @@
 # Test Inventory — Scorecard API
 
-Generated: Step 3c / Updated: Step 4g
+Generated: Step 3c / Updated: Step 5f
 Python: 3.12.12
 Pytest: 8.4.2
 
@@ -21,6 +21,7 @@ Pytest: 8.4.2
 | test_compliance_validator.py | 66 | 2c/3g | +3 from ContentType parametrize meta-test (3g), +1 (4b) |
 | test_diagnostic.py | 60 | 4b | CreditDiagnosticService: 5 assessors, caching, staleness |
 | test_disputes_list.py | 6 | 2g | Disputes list endpoint tests |
+| test_disputes_pagination.py | 8 | 5e | Disputes list pagination: page/per_page params, max cap, total count |
 | test_encryption.py | 11 | 2d | Field-level encryption tests |
 | test_errors.py | 2 | 2b | Structured error response tests |
 | test_full_journey.py | 2 | 3g | E2E user lifecycle + score change recalculation |
@@ -33,6 +34,7 @@ Pytest: 8.4.2
 | test_letter_download.py | 11 | 2c | Letter download endpoint tests |
 | test_letter_encryption.py | 5 | 2d | Letter PII encryption tests |
 | test_letter_endpoints.py | 10 | 2c | Letter generation endpoint tests |
+| test_letter_path_stripping.py | 7 | 5e | Letter API path stripping: docx_path/pdf_path → has_docx/has_pdf |
 | test_letter_service.py | 22 | 2c | +4 from parametrize (letter types) |
 | test_normalization.py | 28 | 2e | Tradeline normalization tests |
 | test_notifications.py | 35 | 4e | Notification endpoints, Novu service, Celery tasks |
@@ -43,11 +45,14 @@ Pytest: 8.4.2
 | test_path_service.py | 19 | 3c | DAG validation, financial constraints, step order |
 | test_pdf_service.py | 6 | 2c | PDF export service tests |
 | test_product_endpoints.py | 43 | 4a | Product CRUD, admin guard, seed, public/admin responses |
+| test_production_config.py | 6 | 5c | Production startup validation: superuser URL, issuer checks |
+| test_rate_limiting.py | 4 | 5e | slowapi rate limiting: exempt health, 429 format, AI stricter limit |
 | test_recalculation.py | 31 | 3e | Recalculation endpoints, triggers, Celery task |
 | test_recalculation_service.py | 37 | 3e | Recalculation service: detect changes, compute diff, carry-over |
 | test_rls.py | 0 | 2a/2g-patch | Empty — integration tests superseded |
 | test_score_endpoints.py | 9 | 3b | Score recording, listing, latest |
 | test_score_simulation.py | 53 | 3b | Score simulation engine (rule-based) |
+| test_security_headers.py | 6 | 5e/5f | Security headers: HSTS, nosniff, DENY on health, auth, 404, 401 |
 | test_simulation_endpoints.py | 8 | 3b | Simulation estimate + history |
 | test_step_endpoints.py | 10 | 3d | Step workflow endpoints (start, complete, fail, progress, contingency) |
 | test_step_verification.py | 19 | 3g | Auto-verification Celery task: score/account criteria + full task |
@@ -55,7 +60,7 @@ Pytest: 8.4.2
 | test_user_endpoints.py | 7 | 3b | User profile CRUD |
 | test_workflow.py | 44 | 2d | Dispute state machine tests |
 | test_workflow_endpoints.py | 11 | 2d | Workflow API endpoint tests |
-| **Unit total** | **873** | | 872 pass + 1 xfail |
+| **Unit total** | **908** | | 907 pass + 1 xfail |
 
 ## Integration Tests (tests/integration/)
 
@@ -77,7 +82,7 @@ Pytest: 8.4.2
 | test_cross_phase_journey.py | 1 | 4g | Phase 2-4 user journey: dispute -> diagnostic -> recs -> outcome |
 | **Integration total** | **60** | | Requires Docker Postgres |
 
-## Grand Total: 933 collected (873 unit + 60 integration), 872 unit pass + 1 xfail + 60 integration pass
+## Grand Total: 968 collected (908 unit + 60 integration), 907 unit pass + 1 xfail + 60 integration pass
 
 ## Frontend Tests (scorecard-web)
 
@@ -91,7 +96,7 @@ Pytest: 8.4.2
 | credit-builder/score-range-bar.test.tsx | 3 | 3f-patch | Model name, positive=green, negative=red |
 | credit-builder/simulation-disclaimer.test.tsx | 2 | 3f-patch | Text content, role="alert" |
 | credit-builder/action-params-form.test.tsx | 7 | 3f-patch | Correct fields per action type |
-| credit-builder/recalculation-banner.test.tsx | 3 | 3f-patch | Show/hide/dismiss via localStorage |
+| credit-builder/recalculation-banner.test.tsx | 2 | 3f-patch/5a | Show/dismiss (localStorage removed in 5a) |
 | credit-builder/paths/page.test.tsx | 3 | 3g | Path Selection page: loading, empty, data render |
 | credit-builder/simulate/page.test.tsx | 2 | 3g | Simulation page: header, action buttons |
 | score-builder/hero-card.test.tsx | 3 | 3f-patch | Brand/name, badge, offer link |
@@ -113,7 +118,15 @@ Pytest: 8.4.2
 | recommendations/product-filter-bar.test.tsx | 4 | 4d | All tabs, active highlight, category click, sort change |
 | recommendations/product-card.test.tsx | 5 | 4d | Name+issuer, badge level, criteria checklist, apply, fee |
 | recommendations/page.test.tsx | 5 | 4d | Render with recs, loading, empty no-scores, filter, apply |
-| **Frontend total** | **122** | | All pass (Vitest + Testing Library) |
+| recommendations/outcome-sheet.test.tsx | 5 | 5a | 3 outcome buttons, conditional fields, submit/skip |
+| notifications/notification-badge.test.tsx | 3 | 5a | Bell icon, unread count, click toggle |
+| notifications/notification-dropdown.test.tsx | 4 | 5a | Item list, timeAgo, mark-read, empty state |
+| hooks/use-outcomes.test.ts | 6 | 5a | React Query hooks: list, detail, report, update |
+| hooks/use-notifications.test.ts | 5 | 5a | React Query hooks: list, unread count, mark read |
+| onboarding/onboarding-guard.test.tsx | 5 | 5b | Routing guard: redirect, loading, skip if complete |
+| onboarding/page.test.tsx | 12 | 5b | 5-slide wizard: navigation, validation, API submission |
+| stores/use-onboarding-store.test.ts | 6 | 5b | Persist middleware, setScoreSource auto-populate, completeOnboarding |
+| **Frontend total** | **167** | | All pass (Vitest + Testing Library), 38 test files |
 
 ## Test Helpers (tests/)
 
@@ -121,7 +134,7 @@ Pytest: 8.4.2
 |---|---|---|
 | helpers.py | `assert_error_response()` for structured error checking | 3c |
 | conftest.py | `auth_headers_for()`, `create_test_token()`, `MockJWKSClient` | 3a |
-| README.md | Mock target reference docs, running instructions | 3g |
+| README.md | Mock target reference docs, running instructions, `client.app` pattern | 3g/5f |
 | SQLITE_DEBT.md | SQLite workaround inventory + Phase 4 evaluation | 2c/3g/4g |
 
 ## xfailed Tests
@@ -136,11 +149,3 @@ Pytest: 8.4.2
 |---|---|---|
 | test_user_a_cannot_see_user_b_disputes | test_rls.py | Superseded by test_rls_docker.py |
 | test_user_a_sees_own_disputes | test_rls.py | Superseded by test_rls_comprehensive.py |
-
-## 4f-patch SKIPPED
-
-Step 4f-patch (frontend outcome/notification UI) was deferred to Phase 5. This means:
-- No `use-outcomes.ts` or `use-notifications.ts` React Query hooks
-- No outcome reporting UI components
-- No notification badge/bell component
-- Backend endpoints are complete; frontend integration is deferred

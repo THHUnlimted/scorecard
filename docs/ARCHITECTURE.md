@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 
@@ -50,13 +50,15 @@
 
 ## Backend Architecture
 
-### Middleware Stack (Step 3a)
+### Middleware Stack (through Step 5e)
 
 Request processing order (outermost → innermost):
 
-1. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
-2. **JWTAuthMiddleware** — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
-3. **CORSMiddleware** — Standard CORS handling
+1. **SecurityHeadersMiddleware** (`app/middleware/security_headers.py`) — Adds HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY to all responses. Note: 401 responses from JWTAuthMiddleware also include these headers directly (because SecurityHeadersMiddleware's `call_next` never reaches the route on short-circuit).
+2. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
+3. **JWTAuthMiddleware** (`app/middleware/auth.py`) — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
+4. **RateLimitMiddleware** (`app/middleware/rate_limit.py`) — slowapi: 60/min default, 10/min AI endpoints (simulation, path gen, diagnostic refresh), 30/min admin. Health exempt via `@limiter.exempt`. Rate limit key: JWT user_id or client IP.
+5. **CORSMiddleware** — Standard CORS handling. Origins logged on startup.
 
 JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. Keys refreshed automatically on cache miss.
 
@@ -284,7 +286,7 @@ Each method accepts structured input objects and returns structured output objec
 
 **Railway production URL:** `https://api-production-875f.up.railway.app`
 
-**Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
+**Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat --concurrency=2`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS. Celery worker requires `C_FORCE_ROOT=true` (Railway runs as root). See `docs/DEPLOYMENT.md` for full setup.
 
 **Production startup validation.** `_validate_production_config()` in `app/main.py` runs on lifespan startup. When `ALLOW_DEV_AUTH=false`: raises `RuntimeError` if `DATABASE_URL` uses superuser role or `CLERK_ISSUER` is blank. When `ALLOW_DEV_AUTH=true` (local dev default): logs warnings instead.
 

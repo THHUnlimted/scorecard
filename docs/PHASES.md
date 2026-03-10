@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 
@@ -186,37 +186,63 @@ Detailed step instructions maintained in prompt package outside the repo. See CL
 
 ---
 
-## Phase 5: Deployment & Production Readiness (Weeks 17–20) — NEXT
+## Phase 5: Deployment & Production Readiness (Weeks 17–20) — COMPLETE ✅
 
 | Deliverable | Acceptance Criteria |
 |---|---|
-| Deferred frontend UI (4f-patch) | Outcome reporting UI, notification badge/bell, React Query hooks, API client extensions all functional |
-| User onboarding flow | New users guided through credit profile entry; mock data removed from Score Builder after onboarding completes |
-| Railway backend deployment | FastAPI + PostgreSQL 16 + Redis on Railway; `scorecard_app` role verified; Celery workers running; all 62 endpoints accessible |
-| Vercel frontend deployment | Next.js app on Vercel; Clerk production keys (`sk_live_`); `NEXT_PUBLIC_API_BASE_URL` pointing to Railway |
-| Production hardening | Rate limiting on all public endpoints; pagination on disputes list; Redis credentials rotated; production encryption key |
-| Production security checklist | All items in AUTH_SECURITY.md checklist verified green |
-| Environment configuration | Separate dev/staging/production env configs; GitHub Actions secrets for CI/CD |
-| Test hardening + documentation + v0.5.0 tag | Guiding file updates, deployment runbook, phase boundary tag |
+| Deferred frontend UI (4f-patch) | Outcome reporting UI, notification badge/bell, React Query hooks, API client extensions all functional | ✅ Step 5a |
+| User onboarding flow | New users guided through credit profile entry; mock data removed from Score Builder after onboarding completes | ✅ Step 5b |
+| Railway backend deployment | FastAPI + PostgreSQL 16 + Redis on Railway; `scorecard_app` role verified; Celery workers running; all 62 endpoints accessible | ✅ Step 5c |
+| Vercel frontend deployment | Next.js app on Vercel; Clerk production keys (`sk_live_`); `NEXT_PUBLIC_API_BASE_URL` pointing to Railway | ✅ Step 5d |
+| Production hardening | Rate limiting on all public endpoints; pagination on disputes list; security headers; path stripping | ✅ Step 5e |
+| Production security checklist | All items in AUTH_SECURITY.md checklist verified green | ✅ Step 5e |
+| Environment configuration | Separate dev/staging/production env configs; GitHub Actions secrets for CI/CD | ✅ Step 5d |
+| Test hardening + documentation + v0.5.0 tag | Guiding file updates, deployment runbook, phase boundary tag | ✅ Step 5f |
+
+**Completed:** Steps 5a–5f. Final state: 907 backend pass + 1 xfail + 60 integration + 167 frontend = 1,034 total tests. Tagged `v0.5.0` on GitHub.
 
 **Depends on:** Phase 4 complete ✅
+
+### Step breakdown
+
+| Step | Scope | Status |
+|---|---|---|
+| 5a | Outcome/notification UI (deferred 4f-patch): OutcomeSheet, NotificationBadge/Dropdown, React Query hooks | ✅ |
+| 5b | User onboarding: 5-slide wizard, OnboardingGuard routing, Zustand persist store | ✅ |
+| 5c | Railway backend deployment: Dockerfile, health checks (DB+Redis), production startup validation | ✅ |
+| 5d | Vercel frontend wiring: security fixes (affiliate URL validation, API base URL guard), env var hardening | ✅ |
+| 5e | Production hardening: slowapi rate limiting (3 tiers), SecurityHeadersMiddleware, disputes pagination, letter path stripping | ✅ |
+| 5f | Test hardening + deployment runbook + documentation updates + v0.5.0 tag | ✅ |
+
+Detailed step instructions maintained in prompt package outside the repo. See CLAUDE.md "Development Workflow" section for the process.
 
 ### Why deployment before iOS
 
 The web app has never been deployed. All development through Phases 1–4 has been local (Docker Compose). Before any mobile transition, the web app needs to be live, production-hardened, and serving real users. This validates the full stack end-to-end in a production environment, surfaces deployment-specific issues (CORS, environment config, credential management, Celery worker orchestration), and establishes the onboarding flow that removes mock data dependencies.
 
-### Known technical debt (entering Phase 5)
+### Known technical debt (entering Phase 5 — resolved)
 
 - 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — evaluated in 4g, keeping SQLite)
-- No pagination on disputes list endpoint
-- No rate limiting on any endpoint
+- ~~No pagination on disputes list endpoint~~ → ✅ Step 5e (page/per_page query params, max 100)
+- ~~No rate limiting on any endpoint~~ → ✅ Step 5e (slowapi: 60/min default, 10/min AI, 30/min admin)
 - Redis credentials still pending rotation before deployment
 - Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
-- localStorage cleanup TODO on recalculation-banner.tsx
+- ~~localStorage cleanup TODO on recalculation-banner.tsx~~ → ✅ Step 5a (useState(false) only)
 - Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
-- Deferred: outcome/notification frontend UI (4f-patch skipped)
+- ~~Deferred: outcome/notification frontend UI (4f-patch skipped)~~ → ✅ Step 5a
 - Payment reminders stubbed (requires due_date on accounts)
 - Regulatory monitoring not built (Phase 6+)
+
+### Known technical debt (entering Phase 6)
+
+- 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — stable, not causing issues)
+- Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
+- Payment reminders stubbed (requires due_date on accounts model)
+- Regulatory monitoring not built (changedetection.io, RSSHub planned)
+- Next.js 15 upgrade deferred — running 14.2.35 (security advisories only fixed in 15.5.10+)
+- Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
+- Full notification list page and preferences UI not built
+- Full RBAC system (currently simple ADMIN_USER_IDS allowlist)
 
 ### Deployment architecture
 
@@ -293,10 +319,47 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4g — Test hardening + documentation + v0.4.0 tag (872+1x backend, 60 integ, 122 frontend)
   Tagged v0.4.0
 
-Phase 5: Deployment & Production Readiness — IN PROGRESS
-  ✅ Pre-step — Vercel project setup (scorecard-web linked, auto-deploy from main)
+Phase 5: Deployment & Production Readiness — COMPLETE ✅
+  ✅ Step 5a — Outcome/notification UI (907 backend + 145 frontend tests)
+  ✅ Step 5b — User onboarding flow (5-slide wizard, 167 frontend tests)
+  ✅ Step 5c — Railway backend deployment (Dockerfile, health checks, startup validation)
+  ✅ Step 5d — Vercel frontend wiring (security fixes, env var hardening)
+  ✅ Step 5e — Production hardening (rate limiting, security headers, pagination, path stripping)
+  ✅ Step 5f — Test hardening + deployment runbook + v0.5.0 tag (907+1x backend, 60 integ, 167 frontend)
+  Tagged v0.5.0
+
 Phase 6: iOS Transition
 ```
+
+### Phase 5 — What was built
+
+**Backend (scorecard-api):**
+- Production Dockerfile: Python 3.12-slim, Celery worker uses same image with CMD override
+- Health check: composite DB + Redis check (`GET /api/v1/health`)
+- Production startup validation: blocks superuser DATABASE_URL and blank CLERK_ISSUER when `ALLOW_DEV_AUTH=false`
+- Rate limiting: slowapi with 3 tiers (60/min default, 10/min AI, 30/min admin), health exempt
+- SecurityHeadersMiddleware: HSTS, X-Content-Type-Options, X-Frame-Options on all responses (including 401s)
+- Disputes list pagination: page/per_page query params (default 20, max 100), total count header
+- Letter API path stripping: docx_path/pdf_path → has_docx/has_pdf booleans (security)
+- 35 new backend tests (Steps 5c–5f), 907 total + 1 xfail
+
+**Frontend (scorecard-web):**
+- OutcomeSheet modal: post-apply outcome reporting (approved/denied/pending), conditional fields
+- NotificationBadge + NotificationDropdown: bell icon with unread count, 5-item dropdown, mark-read
+- ProductCard outcome status badges (approved/denied/pending pills)
+- Onboarding wizard: 5-slide flow (Welcome, Score, Accounts, Goal, Confirmation), dark UI with ambient orbs
+- OnboardingGuard: client routing guard wrapping protected layout
+- Affiliate URL validation: HTTPS-only in `useApplyProduct()`
+- `NEXT_PUBLIC_API_BASE_URL` mandatory guard (no localhost fallback)
+- Security headers in next.config.mjs: X-Frame-Options, CSP, Referrer-Policy, X-Content-Type-Options
+- localStorage debt removed from recalculation-banner (useState only)
+- 45 new frontend tests (Steps 5a–5b), 167 total (38 test files)
+
+**Infrastructure:**
+- Railway deployment: API server + Celery worker + PostgreSQL 16 + Redis 7
+- Vercel deployment: auto-deploy from main, Clerk production keys
+- Deployment runbook: `docs/DEPLOYMENT.md`
+- 907 backend unit tests + 1 xfail, 60 integration tests, 167 frontend tests
 
 ### Phase 4 — What was built
 

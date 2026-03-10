@@ -55,9 +55,14 @@ def set_jwks_client(client: PyJWKClient | None) -> None:
 
 
 def _unauthorized_response(request: Request, message: str) -> JSONResponse:
-    """Build a structured 401 response matching the global error format."""
+    """Build a structured 401 response matching the global error format.
+
+    Security headers are added directly here because SecurityHeadersMiddleware
+    runs after JWTAuthMiddleware — when JWT short-circuits with 401, the
+    security headers middleware's call_next never reaches the route.
+    """
     cid = getattr(request.state, "correlation_id", "unknown")
-    return JSONResponse(
+    response = JSONResponse(
         status_code=401,
         content={
             "error_code": "UNAUTHORIZED",
@@ -65,6 +70,10 @@ def _unauthorized_response(request: Request, message: str) -> JSONResponse:
             "correlation_id": cid,
         },
     )
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
 
 
 class JWTAuthMiddleware(BaseHTTPMiddleware):

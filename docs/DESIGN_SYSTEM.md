@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, 4f-patch deferred items documented)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 

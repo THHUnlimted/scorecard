@@ -31,7 +31,7 @@ scorecard/                               ← GitHub repo root (C:/Users/micha/sc
 ```
 
 **GitHub repo:** `https://github.com/THHUnlimted/scorecard` (private)
-**Current tag:** `v0.4.0` (Phase 4 complete)
+**Current tag:** `v0.5.0` (Phase 5 complete)
 
 ## Read Before You Build
 
@@ -119,6 +119,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
+- Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)
@@ -147,11 +148,20 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Public paths exempt from auth: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`
 - Frontend `AuthTokenProvider` component registers Clerk's `getToken()` so all API requests include `Authorization: Bearer <JWT>` automatically
 
+### Rate Limiting
+- All endpoints have a default rate limit of 60/min via slowapi
+- AI endpoints (simulation, path generation, diagnostic refresh) have 10/min limit
+- Admin endpoints have 30/min limit
+- Health endpoint is exempt via `@limiter.exempt` decorator
+- All endpoints exempt from rate limiting must use `@limiter.exempt` decorator — new public or webhook endpoints need this or they get the 60/min default
+- Rate limit middleware is in `app/middleware/rate_limit.py`
+
 ### Testing
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 906 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5e, 42 test files)
+- Test count: 907 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5f, 38 test files)
+- Dependency overrides in tests must use `client.app` (test fixture's app instance), not `from app.main import app` (module singleton) — these are different instances
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.
 - Zustand stores with `persist` middleware capture `window.localStorage` at module definition time. Component tests that transitively import a persisted store must mock the store via `vi.mock(...)` — do not import the real store. Standalone store tests use `beforeAll(async () => import(...))` to defer import after localStorage is mocked.
@@ -180,12 +190,15 @@ These are known constraints and lessons from previous build steps. Follow them t
 - GitHub CLI (`gh`) installed at `C:\Program Files\GitHub CLI\gh.exe` — authenticated as `THHUnlimted`
 - Line endings: `.gitattributes` enforces LF everywhere. Windows CRLF warnings are cosmetic.
 - Docker Compose stack in `scorecard-api/`: PostgreSQL 16, Redis 7, Gotenberg 8
+- Production frontend: `https://scorecard.credit` (Vercel)
+- Production backend: `https://api-production-875f.up.railway.app` (Railway)
+- Deployment runbook: `docs/DEPLOYMENT.md`
 - Branch strategy: `phase-3/step-3a` through `phase-3/step-3g`, merge to `main` after CI passes
 - Branch protection on `main`: require PRs, block force pushes, restrict deletions. Status checks added after Step 3a CI/CD setup.
 
 ---
 
-## Backend Structure (As Built — Phase 4)
+## Backend Structure (As Built — Phase 5)
 
 ```
 scorecard-api/
@@ -194,7 +207,10 @@ scorecard-api/
 │   │   ├── prompts/         # Versioned prompt templates (disputes/v1, simulation/v1, paths/v1)
 │   │   └── services/        # CreditAIService ABC → ClaudeDisputeService, ClaudeCreditService
 │   ├── models/              # SQLAlchemy models with RLS, continuum versioning
-│   ├── middleware/           # Auth (JWT verification), correlation ID, error handlers
+│   ├── middleware/           # Auth (JWT), correlation ID, rate limiting, security headers, error handlers
+│   │   ├── auth.py           # JWTAuthMiddleware + get_current_user_id
+│   │   ├── rate_limit.py     # slowapi limiter (60/min default, 10/min AI, 30/min admin)
+│   │   └── security_headers.py # HSTS, X-Content-Type-Options, X-Frame-Options
 │   ├── routers/             # FastAPI route modules (12 routers)
 │   │   ├── products.py      # Product catalog (public + admin endpoints)
 │   │   ├── diagnostic.py    # Credit diagnostic endpoints
@@ -216,7 +232,7 @@ scorecard-api/
 │   ├── integration/         # Docker Postgres tests (RLS, encryption, pipeline, E2E)
 │   ├── test_*.py            # Unit tests (SQLite)
 │   ├── SQLITE_DEBT.md       # 6 documented SQLite workarounds
-│   └── TEST_INVENTORY.md    # Complete test reconciliation (933 total)
+│   └── TEST_INVENTORY.md    # Complete test reconciliation (1034 total)
 ├── Dockerfile.test          # Python 3.12 test container
 └── pyproject.toml           # Dependencies, requires-python >= 3.12
 ```
@@ -271,7 +287,7 @@ main
 └── phase-4/patch
 ```
 
-**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete. `v0.4.0` = Phase 4 complete (current).
+**Tags:** `v0.2.0` = Phase 2 complete. `v0.3.0` = Phase 3 complete. `v0.4.0` = Phase 4 complete. `v0.5.0` = Phase 5 complete (current).
 
 **Branch protection on `main`:**
 - ✅ Restrict deletions
@@ -336,11 +352,14 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
   ✅ Step 4g — Test hardening + documentation + v0.4.0 tag
   Tagged v0.4.0
 
-Phase 5: Deployment & Production Readiness — IN PROGRESS
+Phase 5: Deployment & Production Readiness — COMPLETE ✅
   ✅ Step 5a — Outcome/notification UI (deferred 4f-patch)
   ✅ Step 5b — User onboarding flow (5-slide wizard, routing guard)
   ✅ Step 5c Part 1 — Railway backend deployment (Dockerfile, health checks, startup validation)
   ✅ Step 5d — Vercel frontend wiring (security fixes, env var hardening)
   ✅ Step 5e — Production hardening (rate limiting, security headers, pagination, path stripping)
+  ✅ Step 5f — Test hardening + deployment runbook + v0.5.0 tag (907+1x backend, 60 integ, 167 frontend)
+  Tagged v0.5.0
+
 Phase 6: iOS Transition
 ```

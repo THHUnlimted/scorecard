@@ -36,3 +36,11 @@ class TestSecurityHeaders:
         assert resp.status_code == 404
         assert resp.headers.get("X-Content-Type-Options") == "nosniff"
         assert resp.headers.get("X-Frame-Options") == "DENY"
+
+    def test_security_headers_on_401_response(self, client):
+        """Security headers present on 401 responses (no auth header)."""
+        resp = client.get("/api/v1/users/profile")
+        assert resp.status_code == 401
+        assert resp.headers.get("Strict-Transport-Security") == "max-age=31536000; includeSubDomains"
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        assert resp.headers.get("X-Frame-Options") == "DENY"

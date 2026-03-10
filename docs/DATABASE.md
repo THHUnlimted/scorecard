@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: PostgreSQL schema principles, row-level security, audit logging, encryption, migrations
-> Last updated: 2026-03-06 (Step 4g — Phase 4 complete, tagged v0.4.0)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, no schema changes in Phase 5, tagged v0.5.0)
 
 ---
 
