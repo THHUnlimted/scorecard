@@ -113,6 +113,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Real Clerk keys go in `.env.local` (gitignored). Placeholders in `.env` (committable). Template in `.env.example`
 - `@clerk/nextjs` pinned to `^6.12.0` (currently installed at 6.38.2)
 - `/_not-found` always statically prerenders — root layout must handle missing Clerk keys gracefully
+- `NEXT_PUBLIC_API_BASE_URL` is **required** — build-time error if missing (no localhost fallback). Set in `.env.local` for dev, Vercel dashboard for production
+- Affiliate URLs validated to `https://` before `window.open()` — non-HTTPS blocked in `useApplyProduct()`
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
@@ -338,5 +340,6 @@ Phase 5: Deployment & Production Readiness — IN PROGRESS
   ✅ Step 5a — Outcome/notification UI (deferred 4f-patch)
   ✅ Step 5b — User onboarding flow (5-slide wizard, routing guard)
   ✅ Step 5c Part 1 — Railway backend deployment (Dockerfile, health checks, startup validation)
+  ✅ Step 5d — Vercel frontend wiring (security fixes, env var hardening)
 Phase 6: iOS Transition
 ```

@@ -278,6 +278,12 @@ Each method accepts structured input objects and returns structured output objec
 
 **Vercel.** Next.js app with automatic deploys from `main`. Project `scorecard` under team `scorecard1`, root directory `scorecard-web`. Production URL: `https://scorecard.credit`. Environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL` (pointing to Railway backend). Clerk production keys (`sk_live_`, `pk_live_`). Node.js 20.x. Ignored build step: `git diff --quiet HEAD^ HEAD -- scorecard-web/` (skips API-only changes). GitHub repo connected for auto-deploy.
 
+**`NEXT_PUBLIC_API_BASE_URL` is mandatory** — no localhost fallback. The API client (`src/lib/api-client.ts`) throws at module load if the env var is missing. This prevents credential exfiltration: without this guard, a missing env var in production would silently send Clerk JWTs to `localhost`. Set in `.env.local` for dev, in Vercel dashboard for production.
+
+**Affiliate URL validation.** `useApplyProduct()` in `src/hooks/use-products.ts` validates that affiliate URLs use `https://` before calling `window.open()`. Non-HTTPS or malformed URLs are blocked and logged to console. This prevents open-redirect/phishing if hostile product URLs enter the database.
+
+**Railway production URL:** `https://api-production-875f.up.railway.app`
+
 **Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
 
 **Production startup validation.** `_validate_production_config()` in `app/main.py` runs on lifespan startup. When `ALLOW_DEV_AUTH=false`: raises `RuntimeError` if `DATABASE_URL` uses superuser role or `CLERK_ISSUER` is blank. When `ALLOW_DEV_AUTH=true` (local dev default): logs warnings instead.

@@ -8,8 +8,12 @@
  * supply the async getToken function from Clerk's useAuth() hook.
  */
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+if (!API_BASE_URL) {
+  throw new Error(
+    "NEXT_PUBLIC_API_BASE_URL is required. Set it in .env.local for development or in Vercel for production."
+  );
+}
 
 // ─── Auth token provider ───────────────────────────────────────
 
