@@ -2,11 +2,11 @@
 
 > Source: Open Source Component Map Review, February 2026
 > Scope: Consolidated tool decisions — what to use, what to drop, what to add
-> Last updated: 2026-03-06 (Step 4d complete — card recommendations components + hooks built)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 
-## Summary: 17 Dropped · 12 Retained · 14 Added
+## Summary: 17 Dropped · 12 Retained · 16 Added
 
 ---
 
@@ -140,7 +140,16 @@
 - `src/lib/diagnostic-data.mock.ts` — Modified: shortened disclaimer text
 - `src/components/diagnostic/diagnostic-header.tsx` — Modified: uses `MOCK_DATA_DISCLAIMER` constant
 
-### Planned (Phase 5 remaining)
+### Built (Step 5c–5e) ✅
+**Python backend:** slowapi rate limiting (3 tiers: 60/min default, 10/min AI, 30/min admin), SecurityHeadersMiddleware (HSTS, X-Content-Type-Options, X-Frame-Options), production startup validation
+
+**Infrastructure:** Railway deployment (API server + Celery worker + PostgreSQL 16 + Redis 7), Vercel deployment (Next.js auto-deploy from main)
+
+**Frontend (Step 5b):**
+- `src/components/onboarding/onboarding-guard.tsx` — Client routing guard
+- `src/app/(protected)/onboarding/page.tsx` — 5-slide wizard
+
+### Planned (Phase 6+)
 **Infrastructure:** pgAudit (DB audit)
 
 ### Planned (Phase 6+)

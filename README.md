@@ -11,7 +11,7 @@ Consumer fintech application for credit improvement: automated dispute filing, p
 | Database | PostgreSQL 16, Redis 7 |
 | AI | Anthropic Claude API (abstracted) |
 | Hosting | Vercel (frontend) + Railway (backend, DB, Redis) |
-| Testing | pytest (933 tests), Vitest, pnpm build |
+| Testing | pytest (1,034 tests), Vitest, pnpm build |
 
 ## Quick Start
 
@@ -55,8 +55,18 @@ All specifications live in [`docs/`](docs/):
 
 ## Current Status
 
-**Phase 4 (Diagnostic Intelligence & Product Matching) — Complete.** Tagged v0.4.0. Phase 5 (Deployment & Production Readiness) is next.
+**Phase 5 (Deployment & Production Readiness) — Complete.** Tagged v0.5.0. Live at [scorecard.credit](https://scorecard.credit).
 
-62 API endpoints, 872 backend + 60 integration + 122 frontend = 933 total tests.
+62 API endpoints, 907 backend + 60 integration + 167 frontend = 1,034 total tests.
 
 See [CLAUDE.md](CLAUDE.md) for agent onboarding and [docs/PHASES.md](docs/PHASES.md) for full timeline.
+
+## Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full deployment runbook.
+
+| Service | URL |
+|---|---|
+| Frontend | `https://scorecard.credit` (Vercel) |
+| Backend API | `https://api-production-875f.up.railway.app` (Railway) |
+| Health Check | `https://api-production-875f.up.railway.app/api/v1/health` |

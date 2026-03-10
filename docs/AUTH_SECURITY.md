@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Clerk configuration, MFA requirements, session management, security framework, SOC 2 readiness
-> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 
@@ -149,12 +149,14 @@ Products admin endpoints use `get_admin_user_id()` from `app/dependencies.py`:
 - [ ] TLS 1.3 enforced on all external connections
 - [x] Rate limiting configured on public-facing endpoints (slowapi — 60/min default, 10/min AI, health exempt)
 
-### Security Headers (Step 5e)
+### Security Headers (Step 5e/5f)
 
 Backend (`SecurityHeadersMiddleware` in `app/middleware/security_headers.py`):
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
+
+**401 responses:** Security headers are also added directly in `_unauthorized_response()` in `app/middleware/auth.py`. This is necessary because when JWTAuthMiddleware short-circuits with a 401, SecurityHeadersMiddleware's `call_next` never reaches the route — the 401 response would bypass security headers entirely. Fixed in Step 5f pre-fix.
 
 Frontend (`next.config.mjs` headers):
 - `X-Frame-Options: DENY`

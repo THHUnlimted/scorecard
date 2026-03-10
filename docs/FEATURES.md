@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Payment reminders, notifications, regulatory monitoring
-> Last updated: 2026-03-07 (Phase 5 paradigm shift — Deployment & Production Readiness before iOS)
+> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
 
 ---
 
@@ -91,4 +91,4 @@ Phase 4 builds on this foundation:
 
 - **Rate Limiting** — slowapi middleware with 3 tiers (default 60/min, AI 10/min, admin 30/min), health exempt — ✅ Built in Step 5e
 
-**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 6+. Outcome tracking backend complete (Step 4f), frontend complete (Step 5a). Full notification list page and preferences UI deferred. Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.
+**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 6). Regulatory monitoring is not built — deferred to Phase 6+. Outcome tracking backend complete (Step 4f), frontend complete (Step 5a). Notification badge/dropdown complete (Step 5a). Full notification list page and preferences UI deferred to Phase 6. Rate limiting active (Step 5e) — slowapi: 60/min default, 10/min AI, 30/min admin, health exempt. Tagged v0.5.0.

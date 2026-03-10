@@ -54,6 +54,22 @@ body. To test:
 | Explicit `localStorage` mock | jsdom does not persist `localStorage` between tests — mock with `vi.stubGlobal` |
 | `@testing-library/react` `render` | Use `test-utils.tsx` wrapper for providers (QueryClient, etc.) |
 
+## Dependency Override Convention
+
+Dependency overrides must use `client.app` (the test fixture's app instance), not
+`from app.main import app` (module singleton). These are different instances — the
+TestClient creates its own app, and overrides on the module singleton have no effect
+on the test client's app.
+
+```python
+# Correct
+client.app.dependency_overrides[get_db] = lambda: test_db
+
+# Wrong — overrides a different app instance
+from app.main import app
+app.dependency_overrides[get_db] = lambda: test_db
+```
+
 ## Phase 4 Test Patterns
 
 ### `get_session_local()()` double-call mock pattern
