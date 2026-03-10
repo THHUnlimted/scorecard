@@ -735,6 +735,70 @@ export interface ProductFilters {
   offset?: number;
 }
 
+// ─── Outcome type definitions ────────────────────────────────────
+
+export interface OutcomeCreateRequest {
+  product_id: string;
+  outcome?: string;
+  credit_line_amount?: number | null;
+  denial_reason?: string | null;
+}
+
+export interface OutcomeUpdateRequest {
+  outcome?: string | null;
+  credit_line_amount?: number | null;
+  denial_reason?: string | null;
+}
+
+export interface OutcomeResponse {
+  id: string;
+  user_id: string;
+  product_id: string;
+  outcome: string;
+  reported_at: string;
+  credit_line_amount: number | null;
+  denial_reason: string | null;
+  diagnostic_snapshot_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutcomeListResponse {
+  items: OutcomeResponse[];
+  total: number;
+}
+
+// ─── Notification type definitions ───────────────────────────────
+
+export interface NotificationResponse {
+  id: string;
+  notification_type: string;
+  channel: string;
+  title: string;
+  body: string;
+  delivery_status: string;
+  delivered_at: string | null;
+  read_at: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  notifications: NotificationResponse[];
+  total: number;
+}
+
+export interface UnreadCountResponse {
+  count: number;
+}
+
+export interface NotificationFilters {
+  notification_type?: string;
+  status?: string;
+  limit?: number;
+  offset?: number;
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -1028,6 +1092,55 @@ export const api = {
     apply: (productId: string) =>
       request<ApplyResponse>(`/api/v1/products/${productId}/apply`, {
         method: "POST",
+      }),
+  },
+
+  // ── Outcomes ──
+  outcomes: {
+    create: (data: OutcomeCreateRequest) =>
+      request<OutcomeResponse>("/api/v1/outcomes", {
+        method: "POST",
+        body: data,
+      }),
+
+    list: (limit?: number, offset?: number) =>
+      request<OutcomeListResponse>("/api/v1/outcomes", {
+        params: {
+          limit: limit?.toString(),
+          offset: offset?.toString(),
+        },
+      }),
+
+    get: (id: string) =>
+      request<OutcomeResponse>(`/api/v1/outcomes/${id}`),
+
+    update: (id: string, data: OutcomeUpdateRequest) =>
+      request<OutcomeResponse>(`/api/v1/outcomes/${id}`, {
+        method: "PATCH",
+        body: data,
+      }),
+  },
+
+  // ── Notifications ──
+  notifications: {
+    list: (filters?: NotificationFilters) =>
+      request<NotificationListResponse>("/api/v1/notifications", {
+        params: filters
+          ? {
+              notification_type: filters.notification_type,
+              status: filters.status,
+              limit: filters.limit?.toString(),
+              offset: filters.offset?.toString(),
+            }
+          : undefined,
+      }),
+
+    unreadCount: () =>
+      request<UnreadCountResponse>("/api/v1/notifications/unread-count"),
+
+    markRead: (id: string) =>
+      request<NotificationResponse>(`/api/v1/notifications/${id}/read`, {
+        method: "PATCH",
       }),
   },
 };

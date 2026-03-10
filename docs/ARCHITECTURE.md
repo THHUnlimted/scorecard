@@ -215,12 +215,30 @@ scorecard-api/
 | | `/api/v1/outcomes/{id}` | GET (detail) | Step 4f |
 | | `/api/v1/outcomes/{id}` | PATCH (update pending outcome) | Step 4f |
 
-**Frontend routes (through Step 4c):**
+**Frontend hooks (through Step 5a):**
+
+| Hook File | Hooks | Added |
+|---|---|---|
+| `use-disputes.ts` | useDisputes, useDisputeState, useTransitionHistory, useTransition | Phase 2 |
+| `use-users.ts` | useUserProfile, useCreateProfile | Step 3f-infra |
+| `use-accounts.ts` | useAccounts, useCreateAccount, useUpdateAccount | Step 3f-infra |
+| `use-scores.ts` | useScores, useLatestScores, useCreateScore | Step 3f-infra |
+| `use-simulation.ts` | useSimulationHistory, useRunSimulation | Step 3f-infra |
+| `use-paths.ts` | usePaths, usePath, usePathProgress, useGeneratePaths, step workflow hooks | Step 3f-infra |
+| `use-recalculations.ts` | useRecalculations, useRecalculation, useTriggerRecalculation | Step 3f-infra |
+| `use-diagnostic.ts` | useDiagnostic, useDiagnosticHistory, useDiagnosticRefresh | Step 4c |
+| `use-products.ts` | useProducts, useProduct, useProductRecommendations, useApplyProduct | Step 4c/4d |
+| `use-outcomes.ts` | useOutcomes, useOutcome, useReportOutcome, useUpdateOutcome | Step 5a |
+| `use-notifications.ts` | useNotifications, useUnreadCount, useMarkRead | Step 5a |
+
+**API client namespaces (through Step 5a):** `disputes`, `letters`, `gaps`, `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`, `diagnostic`, `products`, `outcomes`, `notifications`
+
+**Frontend routes (through Step 5a):**
 
 | Route | Page | Added |
 |---|---|---|
 | `/credit-builder/diagnostic` | Diagnostic Dashboard — 5-factor breakdown, carousel, next action CTA | Step 4c |
-| `/cards/recommendations` | Card Recommendations — personalized product list, approval matching, FTC disclosure | Step 4d |
+| `/cards/recommendations` | Card Recommendations — product list, outcome sheet, outcome badges | Step 4d/5a |
 | `/credit-builder/paths` | Path Selection — 3 strategy cards | Step 3f-pages |
 | `/credit-builder/paths/[pathId]` | Path Detail — progress bar, step timeline | Step 3f-pages |
 | `/credit-builder/paths/[pathId]/steps/[stepId]` | Step Detail — actions, verification, contingencies | Step 3f-pages |

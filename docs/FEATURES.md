@@ -86,4 +86,7 @@ Phase 4 builds on this foundation:
 - **Card Recommendations** at `/cards/recommendations` — personalized product matching with ApprovalMatchingService, FTC-compliant advertiser disclosure, category filtering, affiliate apply CTA — ✅ Built in Step 4d
 - **Notification System** — NovuNotificationService with graceful degradation (log-only when no API key), 5 notification types, 3 channels, user preferences, step completion hooks, recalculation triggers, approval threshold daily checks, payment reminder stub — ✅ Built in Step 4e
 
-**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 6+. Outcome tracking backend is complete (Step 4f); frontend UI deferred (4f-patch skipped → Phase 5). Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.
+- **Outcome Reporting UI** — OutcomeSheet modal triggered after product application, outcome status badges on ProductCards, React Query hooks for outcomes CRUD — ✅ Built in Step 5a
+- **Notification Badge + Dropdown** — Bell icon with unread count in credit-builder nav, 5-item dropdown with mark-read and timeAgo — ✅ Built in Step 5a
+
+**Note:** Payment reminders are stubbed in Step 4e (requires due_date on accounts, Phase 5). Regulatory monitoring is not built in Phase 4 — deferred to Phase 6+. Outcome tracking backend complete (Step 4f), frontend complete (Step 5a). Full notification list page and preferences UI deferred. Steps 4a–4f complete, 4f-patch skipped, 4g completes Phase 4. Tagged v0.4.0.

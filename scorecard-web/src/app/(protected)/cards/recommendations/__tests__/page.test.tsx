@@ -62,6 +62,14 @@ vi.mock("@/hooks/use-products", () => ({
   useApplyProduct: () => mockUseApplyProduct(),
 }));
 
+vi.mock("@/hooks/use-outcomes", () => ({
+  useOutcomes: () => ({ data: { items: [], total: 0 } }),
+}));
+
+vi.mock("@/components/recommendations/outcome-sheet", () => ({
+  OutcomeSheet: function MockOutcomeSheet() { return null; },
+}));
+
 describe("RecommendationsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -145,6 +153,6 @@ describe("RecommendationsPage", () => {
     renderWithProviders(<RecommendationsPage />);
     const applyButtons = screen.getAllByText("Apply");
     fireEvent.click(applyButtons[0]);
-    expect(mutate).toHaveBeenCalledWith("p1");
+    expect(mutate).toHaveBeenCalledWith("p1", expect.objectContaining({ onSuccess: expect.any(Function) }));
   });
 });
