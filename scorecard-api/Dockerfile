@@ -16,7 +16,7 @@ COPY alembic/ alembic/
 COPY alembic.ini .
 COPY data/ data/
 COPY scripts/ scripts/
-COPY storage/ storage/
+RUN mkdir -p storage/letters
 
 EXPOSE 8000
 
