@@ -54,7 +54,16 @@ export function useApplyProduct() {
   return useMutation({
     mutationFn: (productId: string) => api.products.apply(productId),
     onSuccess: (data) => {
-      window.open(data.url, "_blank", "noopener,noreferrer");
+      try {
+        const parsed = new URL(data.url);
+        if (parsed.protocol !== "https:") {
+          console.warn("[useApplyProduct] Blocked non-HTTPS URL:", data.url);
+          return;
+        }
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      } catch {
+        console.warn("[useApplyProduct] Invalid URL:", data.url);
+      }
     },
     onError: (error: Error) => {
       const msg = error instanceof ApiError ? error.message : "Could not open application link";
