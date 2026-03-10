@@ -15,6 +15,7 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("CLERK_JWKS_URL", "https://test.clerk.accounts.dev/.well-known/jwks.json")
 os.environ.setdefault("CLERK_ISSUER", "")
 os.environ.setdefault("ADMIN_USER_IDS", "admin_user_1,admin_user_2")
+os.environ.setdefault("ALLOW_DEV_AUTH", "true")
 if not os.environ.get("FIELD_ENCRYPTION_KEY"):
     os.environ["FIELD_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(
         os.urandom(32)

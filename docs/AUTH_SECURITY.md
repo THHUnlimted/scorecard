@@ -137,12 +137,24 @@ Products admin endpoints use `get_admin_user_id()` from `app/dependencies.py`:
 **Protected endpoints:** POST/PUT/DELETE `/api/v1/admin/products/*` and POST `/api/v1/admin/products/seed`
 
 ### Production Security Checklist
+- [ ] `ALLOW_DEV_AUTH=false` set in production environment
 - [ ] `DATABASE_URL` must use `scorecard_app` role (NOT superuser `scorecard`)
 - [ ] `FIELD_ENCRYPTION_KEY` set to a fresh 256-bit key (not the test key)
 - [ ] `ADMIN_USER_IDS` set to production Clerk user IDs for admin access
 - [ ] Redis credentials rotated from Docker defaults
 - [ ] Clerk `sk_test_` replaced with `sk_live_` keys
+- [ ] `CLERK_ISSUER` set to production Clerk instance URL
 - [ ] GitHub Actions secrets configured (`CLERK_SECRET_KEY`, `ANTHROPIC_API_KEY`)
 - [ ] `NOVU_API_KEY` set to production key (Phase 4 Step 4e)
 - [ ] TLS 1.3 enforced on all external connections
 - [ ] Rate limiting configured on public-facing endpoints
+
+### Production Startup Validation (Step 5c)
+
+`_validate_production_config()` in `app/main.py` enforces critical security invariants on startup:
+
+1. **DATABASE_URL role check:** If the URL contains `://scorecard:` (superuser), the app refuses to start when `ALLOW_DEV_AUTH=false`. Superuser bypasses all RLS policies — production must use `scorecard_app`.
+
+2. **CLERK_ISSUER check:** If blank, the app refuses to start when `ALLOW_DEV_AUTH=false`. JWT verification without an issuer allows tokens from any Clerk instance.
+
+In local dev (`ALLOW_DEV_AUTH=true`, the default), both checks log warnings instead of blocking startup.

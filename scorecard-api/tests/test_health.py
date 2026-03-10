@@ -16,7 +16,7 @@ def test_health_contains_correlation_id(client):
 def test_health_status_ok(client):
     response = client.get("/api/v1/health")
     data = response.json()
-    assert data["status"] == "ok"
+    assert data["status"] in ("healthy", "degraded")
 
 
 def test_health_returns_version(client):
@@ -39,3 +39,24 @@ def test_health_accepts_custom_correlation_id(client):
     data = response.json()
     assert data["correlation_id"] == custom_id
     assert response.headers["X-Correlation-ID"] == custom_id
+
+
+def test_health_returns_db_check(client):
+    response = client.get("/api/v1/health")
+    data = response.json()
+    assert "db" in data
+    assert isinstance(data["db"], bool)
+
+
+def test_health_returns_redis_check(client):
+    response = client.get("/api/v1/health")
+    data = response.json()
+    assert "redis" in data
+    assert isinstance(data["redis"], bool)
+
+
+def test_health_db_is_true(client):
+    """SQLite is always available in the test env."""
+    response = client.get("/api/v1/health")
+    data = response.json()
+    assert data["db"] is True

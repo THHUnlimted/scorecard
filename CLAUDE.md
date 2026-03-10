@@ -122,9 +122,11 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)
 - Dev machine runs 3.14 — **do not use Python 3.13+ features** (code must run on 3.12)
 - `Dockerfile.test` exists for running tests in 3.12: `docker build -f Dockerfile.test -t scorecard-test:3.12 .`
+- `Dockerfile` (production) exists for Railway deployment: `python:3.12-slim`, Celery worker uses same image with CMD override
 - `pip install` requires `--break-system-packages` flag
 - Great Expectations 0.18.22 works on 3.12 but NOT on 3.14 (uses removed `ast.Str`)
 - `pyproject.toml` has `requires-python = ">=3.12"` — upper bound enforced by Docker, not pip
+- `ALLOW_DEV_AUTH=true` (default) gates startup validation — set to `false` in production to enforce DB role + issuer checks
 
 ### Database Roles
 - **`scorecard`** — superuser, for schema migrations and admin only. **NEVER use for application connections** (bypasses all RLS policies — this is PostgreSQL by design, cannot be overridden)
@@ -335,5 +337,6 @@ Phase 4: Diagnostic Intelligence & Product Matching — COMPLETE ✅
 Phase 5: Deployment & Production Readiness — IN PROGRESS
   ✅ Step 5a — Outcome/notification UI (deferred 4f-patch)
   ✅ Step 5b — User onboarding flow (5-slide wizard, routing guard)
+  ✅ Step 5c Part 1 — Railway backend deployment (Dockerfile, health checks, startup validation)
 Phase 6: iOS Transition
 ```

@@ -278,7 +278,11 @@ Each method accepts structured input objects and returns structured output objec
 
 **Vercel.** Next.js app with automatic deploys from `main`. Project `scorecard` under team `scorecard1`, root directory `scorecard-web`. Production URL: `https://scorecard.credit`. Environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL` (pointing to Railway backend). Clerk production keys (`sk_live_`, `pk_live_`). Node.js 20.x. Ignored build step: `git diff --quiet HEAD^ HEAD -- scorecard-web/` (skips API-only changes). GitHub repo connected for auto-deploy.
 
-**Railway.** FastAPI backend as Docker container. Separate services for: API server, Celery worker (same image, different entrypoint), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
+**Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS.
+
+**Production startup validation.** `_validate_production_config()` in `app/main.py` runs on lifespan startup. When `ALLOW_DEV_AUTH=false`: raises `RuntimeError` if `DATABASE_URL` uses superuser role or `CLERK_ISSUER` is blank. When `ALLOW_DEV_AUTH=true` (local dev default): logs warnings instead.
+
+**Health check.** `GET /api/v1/health` now checks DB (`SELECT 1`) and Redis (`PING`) connectivity. Returns `status: "healthy"` if both pass, `"degraded"` otherwise. Always returns 200 (standard composite health pattern). Response includes `db: bool` and `redis: bool` fields.
 
 **Production hardening.** Rate limiting on all public-facing endpoints (not built yet). Pagination on disputes list endpoint (not built yet). Redis credentials rotated from Docker defaults. Fresh `FIELD_ENCRYPTION_KEY` (not the test key). `ADMIN_USER_IDS` set to production Clerk user IDs.
 

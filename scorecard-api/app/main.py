@@ -37,9 +37,50 @@ logging.basicConfig(
 )
 
 
+logger = logging.getLogger(__name__)
+
+
+def _validate_production_config() -> None:
+    """Validate critical production configuration on startup.
+
+    Checks that DATABASE_URL uses the non-superuser role and that
+    CLERK_ISSUER is set when allow_dev_auth is False (production).
+    """
+    db_url = settings.database_url
+
+    # Check for superuser role in DATABASE_URL.
+    # Positive check: production must use scorecard_app role.
+    # SQLite (test) and scorecard_app URLs pass through cleanly.
+    is_postgres = db_url.startswith("postgresql")
+    uses_app_role = "://scorecard_app:" in db_url
+    if is_postgres and not uses_app_role:
+        if not settings.allow_dev_auth:
+            raise RuntimeError(
+                "DATABASE_URL must use scorecard_app role in production "
+                "(superuser bypasses all RLS policies)"
+            )
+        logger.warning(
+            "DATABASE_URL does not use scorecard_app role — "
+            "acceptable for local dev but unsafe for production"
+        )
+
+    # Check for blank Clerk issuer
+    if not settings.clerk_issuer:
+        if not settings.allow_dev_auth:
+            raise RuntimeError(
+                "CLERK_ISSUER must be set in production "
+                "(JWT verification requires an issuer)"
+            )
+        logger.warning(
+            "CLERK_ISSUER is blank — "
+            "acceptable for local dev but required in production"
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle for the FastAPI application."""
+    _validate_production_config()
     yield
     # Dispose engine on shutdown to release all pooled connections
     _LazyEngine.dispose()
