@@ -161,7 +161,6 @@ export default function RecommendationsPage() {
         <OutcomeSheet
           productId={outcomeProduct.id}
           productName={outcomeProduct.name}
-          isOpen={!!outcomeProduct}
           onClose={() => setOutcomeProduct(null)}
         />
       )}

@@ -1,17 +1,7 @@
 "use client";
 
 import { useNotifications, useMarkRead } from "@/hooks/use-notifications";
-
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
+import { timeAgo } from "@/lib/format";
 
 export function NotificationDropdown() {
   const { data, isLoading } = useNotifications({ limit: 5 });
@@ -50,10 +40,9 @@ export function NotificationDropdown() {
             onClick={() => handleClick(n.id, n.read_at)}
             className="flex w-full gap-3 border-b border-gray-50 px-4 py-3 text-left transition-colors hover:bg-gray-50 last:border-b-0"
           >
-            {!n.read_at && (
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-electric-blue" />
-            )}
-            {n.read_at && <span className="mt-1.5 h-2 w-2 shrink-0" />}
+            <span
+              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!n.read_at ? "bg-electric-blue" : ""}`}
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-gray-900">
                 {n.title}

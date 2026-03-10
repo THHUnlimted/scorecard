@@ -14,19 +14,11 @@ vi.mock("@/hooks/use-outcomes", () => ({
 const defaultProps = {
   productId: "prod-1",
   productName: "Chase Sapphire Preferred",
-  isOpen: true,
   onClose: vi.fn(),
 };
 
 describe("OutcomeSheet", () => {
-  it("renders nothing when closed", () => {
-    const { container } = renderWithProviders(
-      <OutcomeSheet {...defaultProps} isOpen={false} />
-    );
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("renders heading and product name when open", () => {
+  it("renders heading and product name", () => {
     renderWithProviders(<OutcomeSheet {...defaultProps} />);
     expect(screen.getByText("How did your application go?")).toBeInTheDocument();
     expect(screen.getByText("Chase Sapphire Preferred")).toBeInTheDocument();

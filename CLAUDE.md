@@ -146,7 +146,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 872 backend pass + 1 xfail, 60 integration, 122 frontend (post-Step 4g)
+- Test count: 872 backend pass + 1 xfail, 60 integration, 144 frontend (post-Step 5a)
+- When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 

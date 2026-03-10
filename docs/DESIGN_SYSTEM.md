@@ -376,12 +376,34 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 
 ---
 
-## Deferred to Phase 5 (4f-patch skipped)
+## Implementation Notes (Step 5a)
 
-Step 4f-patch (frontend outcome/notification UI) was deferred. Backend endpoints are complete; frontend integration is not built. Phase 5 should implement:
+### Outcome Reporting UI
+- **OutcomeSheet** (`src/components/recommendations/outcome-sheet.tsx`) — Post-apply modal overlay. Three outcome state buttons (Approved/Denied/Pending) with toggle highlighting. Conditional fields: dollar credit line input (approved, multiplied by 100 for cents), denial reason text input (denied). Submit via `useReportOutcome()`, "Skip for now" closes without API call. Parent owns mount/unmount — no `isOpen` prop.
+- **ProductCard outcome pill** — Colored status pill below ApprovalBadge when `existingOutcome` prop provided: approved (green-100/green-800), denied (red-100/red-800), pending (amber-100/amber-800). `outcomeBadge()` helper in product-card.tsx.
+- **Recommendations page** — Fetches `useOutcomes()` on mount, builds `Map<product_id, OutcomeResponse>` lookup. `handleApply()` wraps `applyMutation.mutate()` with per-call `onSuccess` to show OutcomeSheet after URL opens.
 
-- **Outcome reporting UI** — form to report approval/denial, outcome list page, outcome detail with diagnostic snapshot
-- **Notification badge/bell** — unread count indicator in navigation, notification list drawer/page
-- **use-outcomes.ts** — React Query hooks for POST/GET/PATCH outcomes endpoints
-- **use-notifications.ts** — React Query hooks for notifications list, unread count, preferences, mark-read
-- **API client extensions** — TypeScript interfaces + API namespace methods for outcomes and notifications
+### Notification Badge + Dropdown
+- **NotificationBadge** (`src/components/notifications/notification-badge.tsx`) — Bell SVG icon button with red dot showing unread count. Count capped at "9+" for >9. Click toggles NotificationDropdown. Click-outside handler via containerRef + document mousedown useEffect. Uses `useUnreadCount()` (30s staleTime).
+- **NotificationDropdown** (`src/components/notifications/notification-dropdown.tsx`) — Zero-prop component. Absolutely positioned below badge (w-80, rounded-card, shadow-lg). Fetches `useNotifications({ limit: 5 })`. Each item: truncated title + body, `timeAgo()` timestamp (from `src/lib/format.ts`), unread blue dot (`bg-electric-blue`). Click marks as read. Empty state: "No notifications yet".
+- **Credit Builder layout** — Now a client component (`"use client"`) with NotificationBadge right-aligned in nav via `ml-auto` wrapper.
+
+### Pre-fix: localStorage Cleanup
+- **recalculation-banner.tsx** — Removed localStorage persistence (TODO from Phase 3). Banner now uses `useState(false)` — visible by default, dismissed per session only. No `useEffect`, no `storageKey`, no `localStorage` calls.
+
+### React Query Hooks (Built)
+- `useOutcomes(page?, perPage?)` — ✅ Step 5a (converts page to offset)
+- `useOutcome(id)` — ✅ Step 5a (enabled: !!id)
+- `useReportOutcome()` — ✅ Step 5a (invalidates outcomes + recommendations, toast)
+- `useUpdateOutcome()` — ✅ Step 5a (invalidates outcomes, toast)
+- `useNotifications(filters?)` — ✅ Step 5a
+- `useUnreadCount()` — ✅ Step 5a (30s staleTime)
+- `useMarkRead()` — ✅ Step 5a (invalidates unreadCount + list)
+
+### Shared Utilities
+- `timeAgo()` extracted to `src/lib/format.ts` alongside `formatDate()` — returns "just now" / "Xm" / "Xh" / "Xd"
+
+### Deferred (Phase 5+)
+- Full notification list page (`/notifications` route)
+- Notification preferences UI
+- Outcome list page / detail view

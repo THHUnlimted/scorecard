@@ -25,7 +25,7 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: () => api.notifications.unreadCount(),
-    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
   });
 }
 

@@ -118,8 +118,20 @@
 - Recommendations page at `/cards/recommendations`
 - 17 new frontend tests (3 advertiser-disclosure, 4 product-filter-bar, 5 product-card, 5 page)
 
-### Planned (Phase 4 remaining)
-**Infrastructure:** Novu (notifications), pgAudit (DB audit)
+### Built (Step 5a) ✅
+**Frontend (Step 5a):**
+- `src/components/recommendations/outcome-sheet.tsx` — Post-apply modal: 3 outcome buttons, conditional fields, mutation submit
+- `src/components/notifications/notification-badge.tsx` — Bell icon with red unread dot (9+ cap), click-outside dropdown toggle
+- `src/components/notifications/notification-dropdown.tsx` — 5-item notification list, timeAgo, mark-read, unread blue dot
+- `src/hooks/use-outcomes.ts` — React Query hooks for outcomes CRUD (list, detail, report, update)
+- `src/hooks/use-notifications.ts` — React Query hooks for notifications (list, unread count, mark read)
+- `src/lib/format.ts` — Extended with `timeAgo()` shared utility
+- `src/lib/api-client.ts` — 8 new interfaces + 2 API namespaces (outcomes, notifications)
+- `src/components/recommendations/product-card.tsx` — Extended with outcome status pill badge
+- `src/app/(protected)/credit-builder/layout.tsx` — Now client component with NotificationBadge in nav
+
+### Planned (Phase 5 remaining)
+**Infrastructure:** pgAudit (DB audit)
 
 ### Planned (Phase 6+)
 **Python backend:** scikit-learn, LightGBM/XGBoost (trained prediction model), pandas (structured comparison), SHAP (explainability)

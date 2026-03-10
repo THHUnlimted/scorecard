@@ -77,7 +77,7 @@ describe("NotificationDropdown", () => {
       isLoading: false,
     });
     const { container } = renderWithProviders(
-      <NotificationDropdown onClose={vi.fn()} />
+      <NotificationDropdown />
     );
     // First notification is unread — has blue dot
     const blueDots = container.querySelectorAll(".bg-electric-blue");

@@ -6,20 +6,17 @@ import { useReportOutcome } from "@/hooks/use-outcomes";
 interface OutcomeSheetProps {
   productId: string;
   productName: string;
-  isOpen: boolean;
   onClose: () => void;
 }
 
 type OutcomeChoice = "approved" | "denied" | "pending" | null;
 
-export function OutcomeSheet({ productId, productName, isOpen, onClose }: OutcomeSheetProps) {
+export function OutcomeSheet({ productId, productName, onClose }: OutcomeSheetProps) {
   const [outcome, setOutcome] = useState<OutcomeChoice>(null);
   const [creditLineInput, setCreditLineInput] = useState("");
   const [denialReason, setDenialReason] = useState("");
 
   const reportMutation = useReportOutcome();
-
-  if (!isOpen) return null;
 
   function handleSubmit() {
     if (!outcome) return;
