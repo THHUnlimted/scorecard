@@ -8,9 +8,6 @@ on:
       - ".github/workflows/frontend-build.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "scorecard-web/**"
-      - ".github/workflows/frontend-build.yml"
 
 defaults:
   run:
