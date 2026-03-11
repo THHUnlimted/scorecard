@@ -512,3 +512,43 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 - 4 glassmorphism-tabbar tests (5 labels, active highlight, href values, hidden during onboarding)
 - 6 app-header tests (4 route titles, notification badge, hidden during onboarding)
 - 4 vortex-card tests (children render, variant class, custom className, onClick)
+
+---
+
+## Step 5j-profile — Profile Dashboard
+
+### Profile Section Components
+
+All section components receive data as **props** (page wires hooks → props). Located in `src/components/profile/`.
+
+| Component | Props | Description |
+|-----------|-------|-------------|
+| `CreditBuilderSummary` | `disputes: DisputeListItem[], pathSteps: StepResponse[], isLoading` | Up to 3 items with 3-dot progress indicator, type badges (Dispute/Goodwill Letter/Tip) |
+| `DiagnosticVortex` | `currentScore: number\|null, scorePotential: number\|null, isLoading` | VortexCard blue, score→potential arrow, click to /credit-builder/diagnostic |
+| `CreditFactorsSection` | `factors: FactorAssessmentResponse[], isLoading` | 5 CreditFactorRow, statusToGrade + weightToImpact pure-function mapping |
+| `UtilizationSection` | `accounts: AccountResponse[], isLoading` | Overall + per-card UtilizationMeter, filters credit_card accounts only |
+| `RecentAlertsSection` | `notifications: NotificationResponse[], isLoading` | Notification cards with icon color mapping, unread left-border highlight |
+
+### Data Mapping Functions (inline in components)
+
+- `statusToGrade(status)`: `"good"` → `"A"`, `"needs_attention"` → `"C"`, `"critical"` → `"F"`
+- `weightToImpact(weight)`: `≥0.3` → `"high"`, `≥0.15` → `"medium"`, `<0.15` → `"low"`
+- Display name map: `payment_history`→"Payment History", `credit_utilization`→"Credit Usage", `credit_age`→"Credit Age", `credit_mix`→"Account Mix", `inquiries`→"Credit Inquiries"
+- Dispute progress: identified/evidence_gathering → 1 dot, letter_generated/sent/response_pending → 2, resolved_* → 3
+- Step progress: available → 0, in_progress → 1, completed → 3
+
+### CSS Specs
+- Type badges: 10px uppercase tracking-[1px], Dispute `#3380FF`, Goodwill `#22AA55`, Tip `#CC8800`
+- ProgressDots: 3 × 11px circles + 2.5px connecting lines; filled `#22AA44`, progress `#DDAA00` pulse, empty border-[#ccc]
+- Section titles: `font-display font-[800] text-[24px]`
+- Cards: `bg-white rounded-[18px] shadow-sm border border-black/[0.04]`
+- Notification unread: `border-l-[3px] border-l-electric-blue bg-[#f0f4ff]`
+- Utilization percentage colors: ≤30% `#88CC44`, ≤50% `#DDAA00`, >50% `#DD4444`
+
+### Tests (8 new, 237 total)
+- 1 credit-builder-summary test (dispute + step items with progress dots)
+- 1 credit-factors-section test (status→grade mapping, 5 rows)
+- 1 utilization-section test (overall computation, credit_card filter)
+- 1 recent-alerts-section test (titles + timeAgo)
+- 1 diagnostic-vortex test (score arrow)
+- 3 page tests (all sections rendered, loading skeletons, empty states)
