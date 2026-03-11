@@ -51,7 +51,7 @@ function setAllLoaded() {
   mockScores.mockReturnValue({
     data: { scores: [{ score_value: 700, bureau: "equifax", scoring_model: "FICO® 8", score_date: "2026-03-01" }], total: 1 },
     isLoading: false,
-  } as ReturnType<typeof useLatestScores>);
+  } as unknown as ReturnType<typeof useLatestScores>);
 
   mockDiagnostic.mockReturnValue({
     data: {
@@ -70,7 +70,7 @@ function setAllLoaded() {
       expires_at: null,
     },
     isLoading: false,
-  } as ReturnType<typeof useDiagnostic>);
+  } as unknown as ReturnType<typeof useDiagnostic>);
 
   mockAccounts.mockReturnValue({
     data: {
@@ -80,7 +80,7 @@ function setAllLoaded() {
       total: 1,
     },
     isLoading: false,
-  } as ReturnType<typeof useAccounts>);
+  } as unknown as ReturnType<typeof useAccounts>);
 
   mockNotifications.mockReturnValue({
     data: {
@@ -90,21 +90,21 @@ function setAllLoaded() {
       total: 1,
     },
     isLoading: false,
-  } as ReturnType<typeof useNotifications>);
+  } as unknown as ReturnType<typeof useNotifications>);
 
   mockDisputes.mockReturnValue({
     data: { disputes: [{ instance_id: "d-1", dispute_id: "disp-1", bureau: "equifax", current_state: "identified", creditor_name: "BofA", response_due_at: null }], total: 1, correlation_id: "c-1" },
     isLoading: false,
-  } as ReturnType<typeof useDisputeList>);
+  } as unknown as ReturnType<typeof useDisputeList>);
 
   mockPaths.mockReturnValue({
     data: { paths: [], total: 0 },
     isLoading: false,
-  } as ReturnType<typeof usePaths>);
+  } as unknown as ReturnType<typeof usePaths>);
 }
 
 function setAllLoading() {
-  const loading = { data: undefined, isLoading: true } as ReturnType<typeof useLatestScores>;
+  const loading = { data: undefined, isLoading: true } as unknown as ReturnType<typeof useLatestScores>;
   mockScores.mockReturnValue(loading);
   mockDiagnostic.mockReturnValue(loading as unknown as ReturnType<typeof useDiagnostic>);
   mockAccounts.mockReturnValue(loading as unknown as ReturnType<typeof useAccounts>);
@@ -114,13 +114,12 @@ function setAllLoading() {
 }
 
 function setAllEmpty() {
-  const empty = <T,>(data: T) => ({ data, isLoading: false }) as unknown;
-  mockScores.mockReturnValue(empty({ scores: [], total: 0 }));
-  mockDiagnostic.mockReturnValue(empty({ user_id: "", factors: [], overall_score_potential: 0, primary_drag_factor: "", ranked_actions: [], generated_at: "", expires_at: null }));
-  mockAccounts.mockReturnValue(empty({ accounts: [], total: 0 }));
-  mockNotifications.mockReturnValue(empty({ notifications: [], total: 0 }));
-  mockDisputes.mockReturnValue(empty({ disputes: [], total: 0, correlation_id: "" }));
-  mockPaths.mockReturnValue(empty({ paths: [], total: 0 }));
+  mockScores.mockReturnValue({ data: { scores: [], total: 0 }, isLoading: false } as unknown as ReturnType<typeof useLatestScores>);
+  mockDiagnostic.mockReturnValue({ data: { user_id: "", factors: [], overall_score_potential: 0, primary_drag_factor: "", ranked_actions: [], generated_at: "", expires_at: null }, isLoading: false } as unknown as ReturnType<typeof useDiagnostic>);
+  mockAccounts.mockReturnValue({ data: { accounts: [], total: 0 }, isLoading: false } as unknown as ReturnType<typeof useAccounts>);
+  mockNotifications.mockReturnValue({ data: { notifications: [], total: 0 }, isLoading: false } as unknown as ReturnType<typeof useNotifications>);
+  mockDisputes.mockReturnValue({ data: { disputes: [], total: 0, correlation_id: "" }, isLoading: false } as unknown as ReturnType<typeof useDisputeList>);
+  mockPaths.mockReturnValue({ data: { paths: [], total: 0 }, isLoading: false } as unknown as ReturnType<typeof usePaths>);
 }
 
 describe("ProfilePage", () => {
