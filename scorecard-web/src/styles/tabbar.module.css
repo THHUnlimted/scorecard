@@ -1,0 +1,83 @@
+/* Glassmorphism Tabbar — ported from scorecard-app-phase5.html */
+
+.glassTabbar {
+  position: fixed;
+  bottom: max(env(safe-area-inset-bottom, 12px), 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 88%;
+  max-width: 385px;
+  height: 66px;
+  border-radius: 33px;
+  background: rgba(255, 255, 255, 0.50);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 9990;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)),
+    linear-gradient(135deg,
+      rgba(196, 176, 255, 0.12) 0%, rgba(176, 224, 255, 0.12) 25%,
+      rgba(255, 176, 208, 0.12) 50%, rgba(196, 176, 255, 0.12) 75%, rgba(176, 224, 255, 0.12) 100%);
+}
+
+.glassTabbar::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 34px;
+  background: linear-gradient(135deg,
+    rgba(196, 176, 255, 0.4) 0%, rgba(176, 224, 255, 0.35) 20%,
+    rgba(255, 176, 208, 0.3) 40%, rgba(196, 176, 255, 0.35) 60%,
+    rgba(176, 224, 255, 0.4) 80%, rgba(255, 176, 208, 0.35) 100%);
+  z-index: -1;
+  animation: iridescent 6s ease-in-out infinite;
+}
+
+@keyframes iridescent {
+  0%, 100% { opacity: 0.6; filter: hue-rotate(0deg); }
+  50% { opacity: 0.9; filter: hue-rotate(30deg); }
+}
+
+.tabIcon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 6px 10px;
+  transition: all 0.3s ease;
+  position: relative;
+  text-decoration: none;
+}
+
+.tabIcon svg {
+  width: 23px;
+  height: 23px;
+  stroke: #8E8E93;
+  stroke-width: 1.8;
+  fill: none;
+  transition: all 0.3s ease;
+}
+
+.tabIcon.active svg {
+  stroke: #0040FF;
+  fill: #0040FF;
+  stroke-width: 0;
+}
+
+.tabLabel {
+  font-size: 10px;
+  font-weight: 500;
+  margin-top: 3px;
+  color: #8E8E93;
+  transition: color 0.3s ease;
+}
+
+.tabIcon.active .tabLabel {
+  color: #0040FF;
+}

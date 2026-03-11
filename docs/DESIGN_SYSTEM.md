@@ -467,3 +467,48 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 
 ### Tests (34 new, 203 total)
 - 8 test files covering score sources, filing resources, how-to-file, notification helpers, notification item, preference toggle, notifications page, preferences page
+
+---
+
+## Implementation Notes (Step 5i-tabbar)
+
+### GlassmorphismTabbar (`src/components/navigation/glassmorphism-tabbar.tsx`)
+- Fixed-bottom floating glass nav bar, 66px height, 33px border-radius, 88% width (max 385px)
+- `backdrop-filter: blur(28px)`, `rgba(255,255,255,0.50)` background with iridescent gradient border
+- Iridescent glow: `::before` pseudo-element with `@keyframes iridescent` (6s hue-rotate cycle)
+- 5 tabs: Profile (`/profile`), Home (`/home`), Auto (`/auto`), Cards (`/cards/recommendations`), Loans (`/loans`)
+- SVG icons from prototype, stroke→fill active transition via CSS module
+- Active tab detection: `usePathname()` + `pathname.startsWith(route)`
+- Self-hides during onboarding (`!onboardingComplete` or `/onboarding` route)
+- CSS module: `src/styles/tabbar.module.css`
+- `z-index: 9990`
+
+### AppHeader (`src/components/navigation/app-header.tsx`)
+- Sticky top header, `backdrop-filter: blur(20px)`, `rgba(255,255,255,0.92)` background
+- Left: dynamic title from `HEADER_TITLES` map (longest-prefix-match by pathname)
+- Right: `NotificationBadge` component (moved from credit-builder layout)
+- Titles: Profile/Home→"Scorecard", Auto→"Auto Center", Cards→"Offers", Loans→"Credit Report", Credit Builder→"Credit Builder", etc.
+- Self-hides during onboarding
+
+### VortexCard (`src/components/ui/vortex-card.tsx`)
+- 4 gradient variants: `blue` (8s pulse), `amber` (10s pulse), `purple` (9s pulse), `navy` (static)
+- Fractal noise SVG overlay via `::after` pseudo-elements (feTurbulence data URI)
+- `@keyframes vpulse` animation on blue/amber/purple variants
+- Press feedback: `active:scale(0.98)` via CSS transition
+- Children render above gradient via relative z-index
+- CSS module: `src/styles/vortex.module.css`
+- Optional `onClick` prop adds `role="button"` + keyboard support
+
+### Layout Changes
+- **Protected layout** (`src/app/(protected)/layout.tsx`): Now renders `<AppHeader />` + `<div className="pb-24">{children}</div>` + `<GlassmorphismTabbar />` inside `<OnboardingGuard>`
+- **Credit-builder layout** (`src/app/(protected)/credit-builder/layout.tsx`): Stripped breadcrumb nav + NotificationBadge. Now simple pass-through with `min-h-screen bg-scorecard-bg`.
+
+### Placeholder Pages
+- `/profile` — "Profile coming soon"
+- `/auto` — "Auto loan scores and offers coming soon"
+- `/loans` — "Personal loan offers coming soon"
+
+### Tests (14 new, 217 total)
+- 4 glassmorphism-tabbar tests (5 labels, active highlight, href values, hidden during onboarding)
+- 6 app-header tests (4 route titles, notification badge, hidden during onboarding)
+- 4 vortex-card tests (children render, variant class, custom className, onClick)

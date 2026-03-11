@@ -171,6 +171,20 @@
 - `src/app/(protected)/disputes/[instanceId]/page.tsx` — Added `<HowToFileCard />` after letter review
 - 34 new frontend tests (8 test files), 203 total frontend tests (46 test files)
 
+### Built (Step 5i-tabbar) ✅
+**Frontend (Step 5i-tabbar):**
+- `src/components/navigation/glassmorphism-tabbar.tsx` — Floating glass tab bar: 66px, blur(28px), iridescent glow, 5 tabs (Profile/Home/Auto/Cards/Loans)
+- `src/components/navigation/app-header.tsx` — Sticky header: blur(20px), dynamic title by route, NotificationBadge
+- `src/components/ui/vortex-card.tsx` — 4 gradient variants (blue/amber/purple/navy), fractal noise overlay, pulse animation
+- `src/styles/tabbar.module.css` — Glass tabbar + iridescent glow keyframes
+- `src/styles/vortex.module.css` — Vortex card gradients + vpulse keyframes
+- `src/app/(protected)/profile/page.tsx` — Placeholder page
+- `src/app/(protected)/auto/page.tsx` — Placeholder page
+- `src/app/(protected)/loans/page.tsx` — Placeholder page
+- `src/app/(protected)/layout.tsx` — Modified: AppHeader + pb-24 wrapper + GlassmorphismTabbar inside OnboardingGuard
+- `src/app/(protected)/credit-builder/layout.tsx` — Stripped: breadcrumb nav + NotificationBadge removed (now in AppHeader)
+- 14 new frontend tests (3 test files), 217 total frontend tests (49 test files)
+
 ### Planned (Phase 6+)
 **Infrastructure:** pgAudit (DB audit)
 
