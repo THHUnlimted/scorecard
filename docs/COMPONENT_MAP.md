@@ -195,6 +195,18 @@
 - `src/app/(protected)/profile/page.tsx` — Replaced placeholder, 6 hooks → 5 section components
 - 8 new tests (6 files), 237 total frontend tests (58 files)
 
+### Built (Step 5j-home)
+**Frontend (Step 5j-home):**
+- `src/components/home/action-cards.tsx` — 4 VortexCards: Score Boost (blue), Risk Reduction (amber), Identity Protection (purple), Upcoming Payment (navy)
+- `src/components/home/credit-manager-chips.tsx` — Horizontal scrollable chip row with navigation + toast actions
+- `src/components/home/opportunity-cards.tsx` — 2 blue VortexCards with cross-navigation (auto, diagnostic)
+- `src/components/home/debt-summary.tsx` — Debt payoff card with account grouping by type + UtilizationMeter
+- `src/components/home/index.ts` — Barrel exports
+- `src/app/(protected)/home/page.tsx` — Replaced server placeholder with client dashboard: BureauScoreStrip + ActionCards + CreditManagerChips + OpportunityCards + DebtSummary
+- `src/test/test-utils.tsx` — Added `mockQueryResult<T>()` generic test helper
+- `src/app/(protected)/profile/__tests__/page.test.tsx` — Refactored to use `mockQueryResult()`
+- 20 new tests (4 files), 257 total frontend tests (62 files)
+
 ### Planned (Phase 6+)
 **Infrastructure:** pgAudit (DB audit)
 

@@ -9,10 +9,6 @@ on:
       - ".github/workflows/migration-check.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "scorecard-api/alembic/**"
-      - "scorecard-api/app/models/**"
-      - ".github/workflows/migration-check.yml"
 
 defaults:
   run:

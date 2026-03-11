@@ -552,3 +552,38 @@ All section components receive data as **props** (page wires hooks → props). L
 - 1 recent-alerts-section test (titles + timeAgo)
 - 1 diagnostic-vortex test (score arrow)
 - 3 page tests (all sections rendered, loading skeletons, empty states)
+
+---
+
+## Step 5j-home — Home Dashboard
+
+### Home Section Components
+
+All section components receive data as **props** (page wires hooks → props). Located in `src/components/home/`.
+
+| Component | Props | Description |
+|-----------|-------|-------------|
+| `ActionCards` | `topStepDescription, pathProgress, worstFactor, criticalFactorCount, isLoading` | 4 VortexCards: Score Boost (blue, data-driven), Risk Reduction (amber, data-driven), Identity Protection (purple, static placeholder), Upcoming Payment (navy, static placeholder) |
+| `CreditManagerChips` | none (static) | Horizontal scrollable chip row: Calendar, Goals, Simulator, Upgrade. Goals→diagnostic, Simulator→paths, others→toast |
+| `OpportunityCards` | none (static) | 2 blue VortexCards: Saving Opportunity→/auto, Grade Increase→/diagnostic |
+| `DebtSummary` | `accounts: AccountResponse[], isLoading` | White card with total debt, accounts grouped by type with per-group UtilizationMeter, "Build My Payoff Plan" CTA |
+
+### Test Helper
+
+- `mockQueryResult<T>()` added to `src/test/test-utils.tsx` — generic React Query mock factory eliminating `as unknown as ReturnType<>` boilerplate
+- Profile page test (`src/app/(protected)/profile/__tests__/page.test.tsx`) refactored to use new helper
+
+### CSS Specs
+- Section headings: `font-display font-[800]`, "Take action today" at 34px, "Debt Payoff Planner" at 20px
+- VortexCard labels: `text-[10px] font-bold uppercase tracking-[1.5px] text-white/70`
+- VortexCard descriptions: `text-[15px] font-semibold text-white`
+- Debt card: `bg-white rounded-[18px] shadow-sm border border-black/[0.04] p-5`
+- Chip style: `px-4 py-2 rounded-[20px] text-[13px] font-medium border-[1.5px]`
+- Active chip: `bg-black text-white border-black`
+- Progress bar: `h-[5px] rounded-full bg-white/20` track, `bg-white` fill
+
+### Tests (20 new, 257 total)
+- 5 action-cards tests (4 cards rendered, loading skeletons, navigation, toast on placeholder, null data)
+- 6 debt-summary tests (total sum, grouping, UtilizationMeter, empty state, loading, CTA toast)
+- 5 credit-manager-chips tests (4 chips, Goals→diagnostic, Simulator→paths, Calendar→toast, Upgrade→toast)
+- 4 page tests (all sections rendered, loading skeletons, empty states, active path progress)

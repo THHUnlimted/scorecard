@@ -1,60 +1,77 @@
-import { currentUser } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
-import { SignOutButton } from "@clerk/nextjs";
+"use client";
 
-// Force dynamic rendering — Clerk auth requires runtime context
-export const dynamic = "force-dynamic";
+import { useLatestScores } from "@/hooks/use-scores";
+import { useAccounts } from "@/hooks/use-accounts";
+import { usePaths } from "@/hooks/use-paths";
+import { useDiagnostic } from "@/hooks/use-diagnostic";
+import { BureauScoreStrip } from "@/components/scores/bureau-score-strip";
+import {
+  ActionCards,
+  CreditManagerChips,
+  OpportunityCards,
+  DebtSummary,
+} from "@/components/home";
 
-/**
- * Protected home page — the main landing after sign-in + 2FA verification.
- * Displays basic user info to prove authentication is working end-to-end.
- * This page is only reachable if:
- *   1. Middleware confirms the user is signed in
- *   2. Protected layout confirms 2FA is enabled
- */
-export default async function HomePage() {
-  const user = await currentUser();
+const bureauOrder = ["transunion", "equifax", "experian"] as const;
 
-  if (!user) {
-    redirect("/sign-in");
-  }
+export default function HomePage() {
+  const scores = useLatestScores();
+  const accounts = useAccounts();
+  const paths = usePaths("active");
+  const diagnostic = useDiagnostic();
 
-  const primaryEmail = user.emailAddresses.find(
-    (e) => e.id === user.primaryEmailAddressId
-  );
+  // Map ScoreResponse[] → BureauScore[] for the 3 bureaus
+  const scoreList = scores.data?.scores ?? [];
+  const bureauScores = bureauOrder.map((bureau) => {
+    const match = scoreList.find((s) => s.bureau === bureau);
+    return {
+      bureau,
+      score: match?.score_value ?? null,
+      model: match?.scoring_model ?? "FICO\u00AE 8",
+      updatedLabel: match?.score_date ? `Updated ${match.score_date}` : "No data yet",
+    };
+  });
+
+  // Active path data
+  const steps = paths.data?.paths?.[0]?.steps ?? [];
+  const completedSteps = steps.filter((s) => s.status === "completed").length;
+  const topStep =
+    steps.find((s) => s.status === "in_progress" || s.status === "available") ?? null;
+
+  // Diagnostic data
+  const factors = diagnostic.data?.factors ?? [];
+  const worstFactor = diagnostic.data?.primary_drag_factor ?? null;
+  const criticalFactorCount = factors.filter(
+    (f) => f.status === "critical" || f.status === "needs_attention"
+  ).length;
+
+  const accountList = accounts.data?.accounts ?? [];
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#E8E8EA] p-8">
-      <div className="w-full max-w-md rounded-[22px] bg-white p-[22px] shadow-lg">
-        <h1 className="mb-4 text-2xl font-bold text-black">
-          Welcome to Scorecard
-        </h1>
+    <div className="space-y-6 max-w-2xl mx-auto px-4 pt-2 pb-24">
+      <BureauScoreStrip scores={bureauScores} />
 
-        <div className="mb-6 space-y-2 text-sm text-gray-700">
-          <p>
-            <span className="font-semibold">Name:</span>{" "}
-            {user.firstName} {user.lastName}
-          </p>
-          <p>
-            <span className="font-semibold">Email:</span>{" "}
-            {primaryEmail?.emailAddress ?? "N/A"}
-          </p>
-          <p>
-            <span className="font-semibold">2FA Enabled:</span>{" "}
-            <span className="text-green-600">Yes</span>
-          </p>
-        </div>
+      <h2 className="font-display font-[800] text-[34px]">Take action today</h2>
 
-        <p className="mb-6 text-xs text-gray-500">
-          Auth is working. Middleware protects this route. 2FA gate verified.
-        </p>
+      <ActionCards
+        topStepDescription={topStep?.description ?? null}
+        pathProgress={
+          steps.length > 0
+            ? { completed: completedSteps, total: steps.length }
+            : null
+        }
+        worstFactor={worstFactor}
+        criticalFactorCount={criticalFactorCount}
+        isLoading={paths.isLoading || diagnostic.isLoading}
+      />
 
-        <SignOutButton>
-          <button className="w-full rounded-full bg-black px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800">
-            Sign Out
-          </button>
-        </SignOutButton>
-      </div>
+      <CreditManagerChips />
+
+      <OpportunityCards />
+
+      <h2 className="font-display font-[800] text-[20px]">Debt Payoff Planner</h2>
+
+      <DebtSummary accounts={accountList} isLoading={accounts.isLoading} />
     </div>
   );
 }
