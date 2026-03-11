@@ -185,6 +185,16 @@
 - `src/app/(protected)/credit-builder/layout.tsx` — Stripped: breadcrumb nav + NotificationBadge removed (now in AppHeader)
 - 14 new frontend tests (3 test files), 217 total frontend tests (49 test files)
 
+### Built (Step 5j-profile)
+**Frontend (Step 5j-profile):**
+- `src/components/profile/credit-builder-summary.tsx` — Active disputes + path steps, 3-dot progress, chevron nav
+- `src/components/profile/diagnostic-vortex.tsx` — VortexCard blue, score→potential arrow, click to diagnostic
+- `src/components/profile/credit-factors-section.tsx` — 5 CreditFactorRow, status→grade + weight→impact mapping
+- `src/components/profile/utilization-section.tsx` — Overall + per-card UtilizationMeter, expert tip
+- `src/components/profile/recent-alerts-section.tsx` — 3 most recent notifications, icon color mapping
+- `src/app/(protected)/profile/page.tsx` — Replaced placeholder, 6 hooks → 5 section components
+- 8 new tests (6 files), 237 total frontend tests (58 files)
+
 ### Planned (Phase 6+)
 **Infrastructure:** pgAudit (DB audit)
 
