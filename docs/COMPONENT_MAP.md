@@ -2,7 +2,7 @@
 
 > Source: Open Source Component Map Review, February 2026
 > Scope: Consolidated tool decisions — what to use, what to drop, what to add
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-10 (Step 5h — Tier 1 Frontend Fixes)
 
 ---
 
@@ -148,6 +148,28 @@
 **Frontend (Step 5b):**
 - `src/components/onboarding/onboarding-guard.tsx` — Client routing guard
 - `src/app/(protected)/onboarding/page.tsx` — 5-slide wizard
+
+### Built (Step 5h — Tier 1 Frontend Fixes) ✅
+**Frontend (Step 5h):**
+- `src/lib/score-source-details.ts` — 6 score source entries with URLs, types, bureaus, free/paid
+- `src/app/(protected)/scores/sources/page.tsx` — Score sources page with FICO 8 recommendation callout
+- `src/lib/bureau-resources.ts` — 3 bureau dispute portals + `getBureauResource()` lookup
+- `src/components/disputes/filing-resources.tsx` — Collapsible filing resources section (3 bureau cards)
+- `src/components/disputes/how-to-file-card.tsx` — Per-dispute 3-step filing instructions with bureau portal link
+- `src/lib/notification-helpers.ts` — `groupByDate()`, `getNotificationTypeColor()`, `getNotificationTypeLabel()`
+- `src/components/notifications/notification-item.tsx` — Notification row with type icon circle + unread dot
+- `src/components/notifications/notification-skeleton.tsx` — 4-row pulsing loading skeleton
+- `src/components/notifications/preference-toggle.tsx` — Accessible toggle switch (`role="switch"`, `aria-checked`)
+- `src/app/(protected)/notifications/page.tsx` — Full notifications page: tab pills, date-grouped sections, load more
+- `src/app/(protected)/notifications/preferences/page.tsx` — Notification preferences: type toggles + channel toggles with optimistic updates
+- `src/hooks/use-notifications.ts` — Extended with `useNotificationPreferences()`, `useUpdatePreferences()` (optimistic)
+- `src/lib/api-client.ts` — Extended with 3 preference types + 2 API methods (`getPreferences`, `updatePreferences`)
+- `src/components/notifications/notification-dropdown.tsx` — Extended with "View All Notifications" footer link
+- `src/app/(protected)/credit-builder/layout.tsx` — Added "Sources" nav link
+- `src/app/(protected)/onboarding/page.tsx` — Added "Where do I find my score?" link
+- `src/app/(protected)/disputes/page.tsx` — Added `<FilingResources />` section
+- `src/app/(protected)/disputes/[instanceId]/page.tsx` — Added `<HowToFileCard />` after letter review
+- 34 new frontend tests (8 test files), 203 total frontend tests (46 test files)
 
 ### Planned (Phase 6+)
 **Infrastructure:** pgAudit (DB audit)

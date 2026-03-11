@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useNotifications, useMarkRead } from "@/hooks/use-notifications";
 import { timeAgo } from "@/lib/format";
 
@@ -56,6 +57,15 @@ export function NotificationDropdown() {
             </div>
           </button>
         ))}
+      </div>
+
+      <div className="border-t border-gray-100 px-4 py-2">
+        <Link
+          href="/notifications"
+          className="block text-center text-xs font-medium text-electric-blue"
+        >
+          View All Notifications
+        </Link>
       </div>
     </div>
   );

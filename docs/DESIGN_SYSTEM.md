@@ -432,3 +432,38 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 
 ### Constants Module
 - `src/lib/score-sources.ts` — `SCORE_SOURCES` (6 entries with locked/unlocked model/bureau), `SCORING_MODELS` (6), `BUREAUS` (3), `GOAL_TYPES` (3), `ACCOUNT_TYPES` (8)
+
+---
+
+## Implementation Notes (Step 5h — Tier 1 Frontend Fixes)
+
+### Score Sources Page
+- `src/lib/score-source-details.ts` — 6 score source entries: Capital One, Chase, Discover, Experian, AmEx, Credit Karma. Fields: name, url, urlFreshnessDate, type (free/paid), bureau, scoringModel, features[]
+- `src/app/(protected)/scores/sources/page.tsx` — Score sources list page with FICO 8 recommendation callout, organized by free/paid sections, external links with freshness dates
+
+### Dispute Filing UX
+- `src/lib/bureau-resources.ts` — 3 bureau dispute portals (Equifax, Experian, TransUnion) + `getBureauResource()` lookup by name
+- `src/components/disputes/filing-resources.tsx` — Collapsible filing resources section with 3 bureau cards (portal URL, phone, address)
+- `src/components/disputes/how-to-file-card.tsx` — Per-dispute 3-step filing instructions with bureau-specific portal link
+
+### Full Notifications Page
+- `src/lib/notification-helpers.ts` — `groupByDate()` (Today/Yesterday/Older), `getNotificationTypeColor()`, `getNotificationTypeLabel()`
+- `src/components/notifications/notification-item.tsx` — Notification row with type icon circle + unread blue dot
+- `src/components/notifications/notification-skeleton.tsx` — 4-row pulsing loading skeleton
+- `src/app/(protected)/notifications/page.tsx` — Full page: tab pills (All/Unread), date-grouped sections, load more
+
+### Notification Preferences Page
+- `src/components/notifications/preference-toggle.tsx` — Accessible toggle switch (`role="switch"`, `aria-checked`)
+- `src/app/(protected)/notifications/preferences/page.tsx` — Type toggles + channel toggles with optimistic updates
+
+### Modified Existing Files
+- `src/hooks/use-notifications.ts` — Extended with `useNotificationPreferences()`, `useUpdatePreferences()` (optimistic)
+- `src/lib/api-client.ts` — Extended with preference interfaces + API methods
+- `src/components/notifications/notification-dropdown.tsx` — Added "View All Notifications" footer link
+- `src/app/(protected)/credit-builder/layout.tsx` — Added "Sources" nav link
+- `src/app/(protected)/onboarding/page.tsx` — Added "Where do I find my score?" link
+- `src/app/(protected)/disputes/page.tsx` — Added `<FilingResources />` section
+- `src/app/(protected)/disputes/[instanceId]/page.tsx` — Added `<HowToFileCard />` after letter review
+
+### Tests (34 new, 203 total)
+- 8 test files covering score sources, filing resources, how-to-file, notification helpers, notification item, preference toggle, notifications page, preferences page

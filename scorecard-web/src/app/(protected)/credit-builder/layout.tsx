@@ -34,6 +34,12 @@ export default function CreditBuilderLayout({
           >
             Simulate
           </Link>
+          <Link
+            href="/scores/sources"
+            className="text-sm font-medium text-gray-600 hover:text-navy"
+          >
+            Sources
+          </Link>
           <div className="ml-auto">
             <NotificationBadge />
           </div>

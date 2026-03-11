@@ -14,6 +14,7 @@ import { DisputeActions } from "@/components/disputes/dispute-actions";
 import { LetterReview } from "@/components/disputes/letter-review";
 import { GapRecommendations } from "@/components/disputes/gap-recommendations";
 import { FcraDeadline } from "@/components/disputes/fcra-deadline";
+import { HowToFileCard } from "@/components/disputes/how-to-file-card";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorDisplay } from "@/components/ui/error-display";
 
@@ -123,6 +124,11 @@ export default function DisputeDetailPage({ params }: PageProps) {
         ) : (
           <LetterReview letters={lettersQuery.data?.letters ?? []} />
         )}
+      </div>
+
+      {/* How to file */}
+      <div className="mb-4">
+        <HowToFileCard bureau={state.bureau} />
       </div>
 
       {/* Gap recommendations */}

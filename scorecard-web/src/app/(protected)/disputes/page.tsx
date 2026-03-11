@@ -8,6 +8,7 @@ import { TimelineDot } from "@/components/shared/timeline";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilingResources } from "@/components/disputes/filing-resources";
 
 /**
  * Disputes list page — shows all disputes for the authenticated user.
@@ -49,6 +50,10 @@ export default function DisputesListPage() {
       <h1 className="mb-6 font-display text-2xl font-bold text-navy">
         Your Disputes
       </h1>
+
+      <div className="mb-6">
+        <FilingResources />
+      </div>
 
       {disputes.length === 0 ? (
         <EmptyState

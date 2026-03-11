@@ -803,6 +803,22 @@ export interface NotificationFilters {
   offset?: number;
 }
 
+export interface NotificationPreferenceResponse {
+  notification_type: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export interface PreferenceItem {
+  notification_type: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export interface NotificationPreferencesUpdateRequest {
+  preferences: PreferenceItem[];
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -1146,5 +1162,16 @@ export const api = {
       request<NotificationResponse>(`/api/v1/notifications/${id}/read`, {
         method: "PATCH",
       }),
+
+    getPreferences: () =>
+      request<NotificationPreferenceResponse[]>(
+        "/api/v1/notifications/preferences"
+      ),
+
+    updatePreferences: (data: NotificationPreferencesUpdateRequest) =>
+      request<NotificationPreferenceResponse[]>(
+        "/api/v1/notifications/preferences",
+        { method: "PUT", body: data }
+      ),
   },
 };
