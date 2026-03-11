@@ -315,10 +315,19 @@ export default function OnboardingPage() {
                 </select>
               </div>
 
+              <a
+                href="/scores/sources"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 block text-center text-xs text-white/50 underline transition-colors hover:text-white/70"
+              >
+                Where do I find my score?
+              </a>
+
               <button
                 onClick={() => setSlide(2)}
                 disabled={!scoreValid}
-                className="mt-8 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600"
+                className="mt-4 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600"
               >
                 Continue
               </button>

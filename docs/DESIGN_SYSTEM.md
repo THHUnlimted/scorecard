@@ -432,3 +432,83 @@ New page at `/cards/recommendations` — replaces the current Score Builder's pe
 
 ### Constants Module
 - `src/lib/score-sources.ts` — `SCORE_SOURCES` (6 entries with locked/unlocked model/bureau), `SCORING_MODELS` (6), `BUREAUS` (3), `GOAL_TYPES` (3), `ACCOUNT_TYPES` (8)
+
+---
+
+## Implementation Notes (Step 5h — Tier 1 Frontend Fixes)
+
+### Score Sources Page
+- `src/lib/score-source-details.ts` — 6 score source entries: Capital One, Chase, Discover, Experian, AmEx, Credit Karma. Fields: name, url, urlFreshnessDate, type (free/paid), bureau, scoringModel, features[]
+- `src/app/(protected)/scores/sources/page.tsx` — Score sources list page with FICO 8 recommendation callout, organized by free/paid sections, external links with freshness dates
+
+### Dispute Filing UX
+- `src/lib/bureau-resources.ts` — 3 bureau dispute portals (Equifax, Experian, TransUnion) + `getBureauResource()` lookup by name
+- `src/components/disputes/filing-resources.tsx` — Collapsible filing resources section with 3 bureau cards (portal URL, phone, address)
+- `src/components/disputes/how-to-file-card.tsx` — Per-dispute 3-step filing instructions with bureau-specific portal link
+
+### Full Notifications Page
+- `src/lib/notification-helpers.ts` — `groupByDate()` (Today/Yesterday/Older), `getNotificationTypeColor()`, `getNotificationTypeLabel()`
+- `src/components/notifications/notification-item.tsx` — Notification row with type icon circle + unread blue dot
+- `src/components/notifications/notification-skeleton.tsx` — 4-row pulsing loading skeleton
+- `src/app/(protected)/notifications/page.tsx` — Full page: tab pills (All/Unread), date-grouped sections, load more
+
+### Notification Preferences Page
+- `src/components/notifications/preference-toggle.tsx` — Accessible toggle switch (`role="switch"`, `aria-checked`)
+- `src/app/(protected)/notifications/preferences/page.tsx` — Type toggles + channel toggles with optimistic updates
+
+### Modified Existing Files
+- `src/hooks/use-notifications.ts` — Extended with `useNotificationPreferences()`, `useUpdatePreferences()` (optimistic)
+- `src/lib/api-client.ts` — Extended with preference interfaces + API methods
+- `src/components/notifications/notification-dropdown.tsx` — Added "View All Notifications" footer link
+- `src/app/(protected)/credit-builder/layout.tsx` — Added "Sources" nav link
+- `src/app/(protected)/onboarding/page.tsx` — Added "Where do I find my score?" link
+- `src/app/(protected)/disputes/page.tsx` — Added `<FilingResources />` section
+- `src/app/(protected)/disputes/[instanceId]/page.tsx` — Added `<HowToFileCard />` after letter review
+
+### Tests (34 new, 203 total)
+- 8 test files covering score sources, filing resources, how-to-file, notification helpers, notification item, preference toggle, notifications page, preferences page
+
+---
+
+## Implementation Notes (Step 5i-tabbar)
+
+### GlassmorphismTabbar (`src/components/navigation/glassmorphism-tabbar.tsx`)
+- Fixed-bottom floating glass nav bar, 66px height, 33px border-radius, 88% width (max 385px)
+- `backdrop-filter: blur(28px)`, `rgba(255,255,255,0.50)` background with iridescent gradient border
+- Iridescent glow: `::before` pseudo-element with `@keyframes iridescent` (6s hue-rotate cycle)
+- 5 tabs: Profile (`/profile`), Home (`/home`), Auto (`/auto`), Cards (`/cards/recommendations`), Loans (`/loans`)
+- SVG icons from prototype, stroke→fill active transition via CSS module
+- Active tab detection: `usePathname()` + `pathname.startsWith(route)`
+- Self-hides during onboarding (`!onboardingComplete` or `/onboarding` route)
+- CSS module: `src/styles/tabbar.module.css`
+- `z-index: 9990`
+
+### AppHeader (`src/components/navigation/app-header.tsx`)
+- Sticky top header, `backdrop-filter: blur(20px)`, `rgba(255,255,255,0.92)` background
+- Left: dynamic title from `HEADER_TITLES` map (longest-prefix-match by pathname)
+- Right: `NotificationBadge` component (moved from credit-builder layout)
+- Titles: Profile/Home→"Scorecard", Auto→"Auto Center", Cards→"Offers", Loans→"Credit Report", Credit Builder→"Credit Builder", etc.
+- Self-hides during onboarding
+
+### VortexCard (`src/components/ui/vortex-card.tsx`)
+- 4 gradient variants: `blue` (8s pulse), `amber` (10s pulse), `purple` (9s pulse), `navy` (static)
+- Fractal noise SVG overlay via `::after` pseudo-elements (feTurbulence data URI)
+- `@keyframes vpulse` animation on blue/amber/purple variants
+- Press feedback: `active:scale(0.98)` via CSS transition
+- Children render above gradient via relative z-index
+- CSS module: `src/styles/vortex.module.css`
+- Optional `onClick` prop adds `role="button"` + keyboard support
+
+### Layout Changes
+- **Protected layout** (`src/app/(protected)/layout.tsx`): Now renders `<AppHeader />` + `<div className="pb-24">{children}</div>` + `<GlassmorphismTabbar />` inside `<OnboardingGuard>`
+- **Credit-builder layout** (`src/app/(protected)/credit-builder/layout.tsx`): Stripped breadcrumb nav + NotificationBadge. Now simple pass-through with `min-h-screen bg-scorecard-bg`.
+
+### Placeholder Pages
+- `/profile` — "Profile coming soon"
+- `/auto` — "Auto loan scores and offers coming soon"
+- `/loans` — "Personal loan offers coming soon"
+
+### Tests (14 new, 217 total)
+- 4 glassmorphism-tabbar tests (5 labels, active highlight, href values, hidden during onboarding)
+- 6 app-header tests (4 route titles, notification badge, hidden during onboarding)
+- 4 vortex-card tests (children render, variant class, custom className, onClick)

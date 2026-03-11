@@ -8,11 +8,15 @@
  * supply the async getToken function from Clerk's useAuth() hook.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-if (!API_BASE_URL) {
-  throw new Error(
-    "NEXT_PUBLIC_API_BASE_URL is required. Set it in .env.local for development or in Vercel for production."
-  );
+function getApiBaseUrl(): string {
+  const url = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!url) {
+    throw new Error(
+      "NEXT_PUBLIC_API_BASE_URL is not configured. " +
+      "Copy .env.local.example to .env.local for local development."
+    );
+  }
+  return url;
 }
 
 // ─── Auth token provider ───────────────────────────────────────
@@ -74,7 +78,7 @@ interface RequestOptions {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers = {}, params, skipAuth = false } = options;
 
-  let url = `${API_BASE_URL}${path}`;
+  let url = `${getApiBaseUrl()}${path}`;
 
   if (params) {
     const searchParams = new URLSearchParams();
@@ -803,6 +807,22 @@ export interface NotificationFilters {
   offset?: number;
 }
 
+export interface NotificationPreferenceResponse {
+  notification_type: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export interface PreferenceItem {
+  notification_type: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export interface NotificationPreferencesUpdateRequest {
+  preferences: PreferenceItem[];
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -870,7 +890,7 @@ export const api = {
         if (token) headers["Authorization"] = `Bearer ${token}`;
       }
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/letters/${letterId}/download/docx`,
+        `${getApiBaseUrl()}/api/v1/letters/${letterId}/download/docx`,
         { headers },
       );
       if (!res.ok) throw new ApiError(res.status, await res.json());
@@ -885,7 +905,7 @@ export const api = {
         if (token) headers["Authorization"] = `Bearer ${token}`;
       }
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/letters/${letterId}/download/pdf`,
+        `${getApiBaseUrl()}/api/v1/letters/${letterId}/download/pdf`,
         { headers },
       );
       if (!res.ok) throw new ApiError(res.status, await res.json());
@@ -1146,5 +1166,16 @@ export const api = {
       request<NotificationResponse>(`/api/v1/notifications/${id}/read`, {
         method: "PATCH",
       }),
+
+    getPreferences: () =>
+      request<NotificationPreferenceResponse[]>(
+        "/api/v1/notifications/preferences"
+      ),
+
+    updatePreferences: (data: NotificationPreferencesUpdateRequest) =>
+      request<NotificationPreferenceResponse[]>(
+        "/api/v1/notifications/preferences",
+        { method: "PUT", body: data }
+      ),
   },
 };

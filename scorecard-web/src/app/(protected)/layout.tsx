@@ -1,6 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { OnboardingGuard } from "@/components/onboarding/onboarding-guard";
+import { AppHeader } from "@/components/navigation/app-header";
+import { GlassmorphismTabbar } from "@/components/navigation/glassmorphism-tabbar";
 
 // Force dynamic rendering — 2FA gate requires runtime auth check
 export const dynamic = "force-dynamic";
@@ -33,5 +35,11 @@ export default async function ProtectedLayout({
     redirect("/setup-2fa");
   }
 
-  return <OnboardingGuard>{children}</OnboardingGuard>;
+  return (
+    <OnboardingGuard>
+      <AppHeader />
+      <div className="pb-24">{children}</div>
+      <GlassmorphismTabbar />
+    </OnboardingGuard>
+  );
 }
