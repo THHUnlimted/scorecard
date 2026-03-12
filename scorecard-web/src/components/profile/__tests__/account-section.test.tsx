@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/test-utils";
-import { AccountSection } from "../account-section";
+import { AccountSection, AccountHeader } from "../account-section";
 
 // ─── Mocks ──────────────────────────────────────────────────────
 
@@ -19,13 +19,13 @@ vi.mock("@clerk/nextjs", () => ({
   })),
 }));
 
-describe("AccountSection", () => {
+describe("AccountHeader", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("renders user name and email", () => {
-    renderWithProviders(<AccountSection />);
+    renderWithProviders(<AccountHeader />);
 
     expect(screen.getByText("Jane Doe")).toBeInTheDocument();
     expect(screen.getByText("jane@example.com")).toBeInTheDocument();
@@ -33,13 +33,15 @@ describe("AccountSection", () => {
 
   it("calls signOut with redirectUrl on click", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AccountSection />);
+    renderWithProviders(<AccountHeader />);
 
-    await user.click(screen.getByRole("button", { name: "Sign Out" }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(mockSignOut).toHaveBeenCalledWith({ redirectUrl: "/" });
   });
+});
 
+describe("AccountSection", () => {
   it("shows version text", () => {
     renderWithProviders(<AccountSection />);
 
