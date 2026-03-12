@@ -9,6 +9,17 @@ vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({ push: vi.fn() })),
 }));
 
+vi.mock("@clerk/nextjs", () => ({
+  useClerk: vi.fn(() => ({ signOut: vi.fn() })),
+  useUser: vi.fn(() => ({
+    user: {
+      fullName: "Test User",
+      imageUrl: "https://example.com/avatar.png",
+      primaryEmailAddress: { emailAddress: "test@example.com" },
+    },
+  })),
+}));
+
 vi.mock("@/hooks/use-scores", () => ({
   useLatestScores: vi.fn(),
 }));

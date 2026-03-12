@@ -1,3 +1,6 @@
+# MCP server config (may contain session tokens)
+.mcp.json
+
 # Python
 __pycache__/
 *.pyc

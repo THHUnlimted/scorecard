@@ -1,0 +1,48 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "@/test/test-utils";
+import { AccountSection } from "../account-section";
+
+// ─── Mocks ──────────────────────────────────────────────────────
+
+const mockSignOut = vi.fn();
+
+vi.mock("@clerk/nextjs", () => ({
+  useClerk: vi.fn(() => ({ signOut: mockSignOut })),
+  useUser: vi.fn(() => ({
+    user: {
+      fullName: "Jane Doe",
+      imageUrl: "https://example.com/avatar.png",
+      primaryEmailAddress: { emailAddress: "jane@example.com" },
+    },
+  })),
+}));
+
+describe("AccountSection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders user name and email", () => {
+    renderWithProviders(<AccountSection />);
+
+    expect(screen.getByText("Jane Doe")).toBeInTheDocument();
+    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
+  });
+
+  it("calls signOut with redirectUrl on click", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AccountSection />);
+
+    await user.click(screen.getByRole("button", { name: "Sign Out" }));
+
+    expect(mockSignOut).toHaveBeenCalledWith({ redirectUrl: "/" });
+  });
+
+  it("shows version text", () => {
+    renderWithProviders(<AccountSection />);
+
+    expect(screen.getByText("Scorecard v0.5.0")).toBeInTheDocument();
+  });
+});
