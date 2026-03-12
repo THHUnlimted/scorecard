@@ -26,16 +26,24 @@ vi.mock("@/hooks/use-users", () => ({
 }));
 
 let mockOnboardingComplete = false;
-
-vi.mock("@/stores/use-onboarding-store", () => ({
-  useOnboardingStore: (selector: (s: { onboardingComplete: boolean }) => unknown) =>
-    selector({ onboardingComplete: mockOnboardingComplete }),
+const { mockSetState } = vi.hoisted(() => ({
+  mockSetState: vi.fn(),
 }));
+
+vi.mock("@/stores/use-onboarding-store", () => {
+  const store = Object.assign(
+    (selector: (s: { onboardingComplete: boolean }) => unknown) =>
+      selector({ onboardingComplete: mockOnboardingComplete }),
+    { setState: mockSetState },
+  );
+  return { useOnboardingStore: store };
+});
 
 import { OnboardingGuard } from "../onboarding-guard";
 
 beforeEach(() => {
   mockReplace.mockClear();
+  mockSetState.mockClear();
   mockProfileData = undefined;
   mockIsLoading = false;
   mockOnboardingComplete = false;
@@ -76,6 +84,26 @@ describe("OnboardingGuard", () => {
     );
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("resyncs onboardingComplete when hasProfile is true but flag is false", () => {
+    mockProfileData = { user_id: "u-1", email: "test@example.com" };
+    mockOnboardingComplete = false;
+    renderWithProviders(
+      <OnboardingGuard><p>Dashboard</p></OnboardingGuard>
+    );
+    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    expect(mockSetState).toHaveBeenCalledWith({ onboardingComplete: true });
+  });
+
+  it("does not resync when onboardingComplete is already true", () => {
+    mockProfileData = { user_id: "u-1", email: "test@example.com" };
+    mockOnboardingComplete = true;
+    renderWithProviders(
+      <OnboardingGuard><p>Dashboard</p></OnboardingGuard>
+    );
+    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    expect(mockSetState).not.toHaveBeenCalled();
   });
 
   it("renders children when already on /onboarding path", () => {

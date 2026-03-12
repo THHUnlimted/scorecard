@@ -24,6 +24,13 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
   const hasProfile = !!profileQuery.data;
   const isLoading = profileQuery.isLoading;
 
+  // Resync zustand flag when API confirms profile exists but localStorage was lost
+  useEffect(() => {
+    if (hasProfile && !onboardingComplete) {
+      useOnboardingStore.setState({ onboardingComplete: true });
+    }
+  }, [hasProfile, onboardingComplete]);
+
   useEffect(() => {
     if (isOnboardingRoute || isLoading || hasProfile || onboardingComplete) return;
     router.replace("/onboarding");
