@@ -7,11 +7,14 @@ import { useNotifications } from "@/hooks/use-notifications";
 import { useDisputeList } from "@/hooks/use-disputes";
 import { usePaths } from "@/hooks/use-paths";
 import {
+  AccountHeader,
   CreditBuilderSummary,
   DiagnosticVortex,
   CreditFactorsSection,
   UtilizationSection,
   RecentAlertsSection,
+  ReportUpload,
+  AddAccountCard,
 } from "@/components/profile";
 
 export default function ProfilePage() {
@@ -32,6 +35,9 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-8 pb-24 space-y-6">
+      <AccountHeader />
+      <ReportUpload />
+      <AddAccountCard />
       <CreditBuilderSummary
         disputes={disputeList}
         pathSteps={pathSteps}

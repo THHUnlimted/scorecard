@@ -134,6 +134,49 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return res.json() as Promise<T>;
 }
 
+// ─── File upload helper ─────────────────────────────────────────
+
+async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const url = `${getApiBaseUrl()}${path}`;
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const headers: Record<string, string> = {};
+  if (_getAuthToken) {
+    const token = await _getAuthToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+  }
+  // Do NOT set Content-Type — browser sets multipart boundary automatically
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  if (!res.ok) {
+    let errorBody: ApiErrorBody;
+    try {
+      errorBody = await res.json();
+    } catch {
+      errorBody = {
+        error_code: "UNKNOWN_ERROR",
+        message: `Upload failed with status ${res.status}`,
+        correlation_id: "unknown",
+      };
+    }
+
+    if (res.status === 401 && typeof window !== "undefined") {
+      window.location.href = "/sign-in";
+      throw new ApiError(res.status, errorBody);
+    }
+
+    throw new ApiError(res.status, errorBody);
+  }
+
+  return res.json() as Promise<T>;
+}
+
 // ─── Type definitions matching backend Pydantic schemas ─────────
 
 export interface LetterSection {
@@ -823,6 +866,29 @@ export interface NotificationPreferencesUpdateRequest {
   preferences: PreferenceItem[];
 }
 
+// ─── Report import type definitions ──────────────────────────────
+
+export interface ReportImportResponse {
+  id: string;
+  bureau: string | null;
+  status: string;
+  file_name: string;
+  accounts_found: number;
+  accounts_created: number;
+  accounts_updated: number;
+  scores_found: number;
+  scores_created: number;
+  error_message: string | null;
+  parse_warnings: string[];
+  import_summary: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface ReportImportListResponse {
+  imports: ReportImportResponse[];
+  total: number;
+}
+
 // ─── API methods ────────────────────────────────────────────────
 
 export const api = {
@@ -1177,5 +1243,17 @@ export const api = {
         "/api/v1/notifications/preferences",
         { method: "PUT", body: data }
       ),
+  },
+
+  // ── Report Imports ──
+  reports: {
+    upload: (file: File) =>
+      uploadFile<ReportImportResponse>("/api/v1/reports/upload", file),
+
+    list: () =>
+      request<ReportImportListResponse>("/api/v1/reports"),
+
+    getDetail: (id: string) =>
+      request<ReportImportResponse>(`/api/v1/reports/${id}`),
   },
 };

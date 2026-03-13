@@ -115,12 +115,26 @@ export default function RecommendationsPage() {
           <p className="text-sm text-gray-600">
             Add your credit information to see personalized recommendations.
           </p>
-          <Link
-            href="/credit-builder"
-            className="mt-3 inline-block text-sm font-medium text-electric-blue hover:text-electric-blue-light"
-          >
-            Add credit info
-          </Link>
+          <div className="mt-4 flex items-center justify-center gap-3">
+            <Link
+              href="/profile#import"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-electric-blue px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-electric-blue-light transition-colors"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+              </svg>
+              Upload Report
+            </Link>
+            <Link
+              href="/profile#accounts"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+              </svg>
+              Enter Manually
+            </Link>
+          </div>
         </div>
       )}
 
