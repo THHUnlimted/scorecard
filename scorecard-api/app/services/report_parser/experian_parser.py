@@ -48,33 +48,47 @@ class ExperianParser(BaseBureauParser):
 
         Experian uses the pattern:
           CREDITOR NAME
-          (space) Account Info
+          (icon) Account Info
         to start each account, or sometimes Account Name as the key.
         """
-        # Find the accounts section
+        # Find the accounts section — look for standalone "Accounts" header
+        # (not the inline "8 Accounts 0 Public Records" summary)
         accounts_start = 0
-        for marker in ["Accounts", "Account Info"]:
-            idx = text.find(marker)
+        standalone_match = re.search(
+            r"\n(Accounts)\n",
+            text,
+        )
+        if standalone_match:
+            accounts_start = standalone_match.start()
+        else:
+            # Fallback: find first "Account Info" occurrence (inside real data)
+            idx = text.find("Account Info")
             if idx > 0:
-                # Go back to find section header
                 line_start = text.rfind("\n", 0, idx)
                 accounts_start = max(0, line_start)
-                break
 
-        # Stop at non-account sections
+        # Stop at non-account section headers — require standalone lines
+        # to avoid matching inline text like "0 Public Records" in the summary
         accounts_text = text[accounts_start:]
-        for stop in ["Inquiries", "Public Records", "Consumer Statement"]:
-            idx = accounts_text.find(stop)
-            if idx > 0:
-                accounts_text = accounts_text[:idx]
+        for stop_pattern in [
+            r"\nInquiries\n",
+            r"\nHard Inquiries\n",
+            r"\nPublic Records\n",
+            r"\nConsumer Statement",
+        ]:
+            m = re.search(stop_pattern, accounts_text)
+            if m and m.start() > 0:
+                accounts_text = accounts_text[:m.start()]
 
         # Split on creditor name headers — all-caps lines before "Account Info"
         sections: list[str] = []
         # Pattern: all-caps name followed by Account Info
+        # Accept any Unicode character before "Account Info" (Experian uses
+        # private-use-area icons like \ue9ef from their web icon font)
         block_starts: list[int] = []
 
         for m in re.finditer(
-            r"^([A-Z][A-Z &/\'\.\,\-]{2,})\n\s*(?:\uf0fe\s+)?Account\s+Info",
+            r"^([A-Z][A-Z &/\'\.\,\-]{2,})\n\s*\S?\s*Account\s+Info",
             accounts_text,
             re.MULTILINE,
         ):
