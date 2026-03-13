@@ -52,3 +52,7 @@ from app.models.outcome import (  # noqa: F401
     OutcomeStatus,
     ProductOutcome,
 )
+from app.models.report_import import (  # noqa: F401
+    CreditReportImport,
+    ImportStatus,
+)

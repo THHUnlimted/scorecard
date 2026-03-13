@@ -3,6 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, ApiError, type AccountCreate, type AccountUpdate } from "@/lib/api-client";
+import { scoreKeys } from "@/hooks/use-scores";
+import { diagnosticKeys } from "@/hooks/use-diagnostic";
 
 // ─── Query keys ─────────────────────────────────────────────────
 
@@ -29,6 +31,8 @@ export function useCreateAccount() {
     onSuccess: () => {
       toast.success("Account added successfully");
       queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      queryClient.invalidateQueries({ queryKey: scoreKeys.all });
+      queryClient.invalidateQueries({ queryKey: diagnosticKeys.all });
     },
     onError: (error: Error) => {
       const msg = error instanceof ApiError ? error.message : "Something went wrong";

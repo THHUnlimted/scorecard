@@ -130,6 +130,9 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Great Expectations 0.18.22 works on 3.12 but NOT on 3.14 (uses removed `ast.Str`)
 - `pyproject.toml` has `requires-python = ">=3.12"` — upper bound enforced by Docker, not pip
 - `ALLOW_DEV_AUTH=true` (default) gates startup validation — set to `false` in production to enforce DB role + issuer checks
+- `pdfplumber` and `python-multipart` added in `pyproject.toml` for credit report parsing (Phase 6 preview)
+- Credit report parser uses regex against pdfplumber-extracted text — format-fragile by design, treat as disposable v1. Plan ML-based extraction or bureau API integration by Phase 7.
+- All `datetime.now()` calls in the codebase must use `datetime.now(tz=datetime.timezone.utc)` — naive datetimes cause mismatches with `DateTime(timezone=True)` columns
 
 ### Database Roles
 - **`scorecard`** — superuser, for schema migrations and admin only. **NEVER use for application connections** (bypasses all RLS policies — this is PostgreSQL by design, cannot be overridden)
@@ -142,7 +145,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 ### JWT Authentication (Implemented in Step 3a)
 - `JWTAuthMiddleware` in `app/middleware/auth.py` validates Clerk JWTs at the middleware level — a forgotten decorator cannot bypass auth
 - `get_current_user_id()` dependency extracts verified user_id from `request.state.user_id` (set by middleware)
-- All 62 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
+- All 65 endpoints use JWT `sub` claim for user identity — `user_id` query params and `actor_id` body fields removed
 - JWKS keys cached for 1 hour via `PyJWKClient(cache_jwk_set=True, lifespan=3600)`
 - Tests use `MockJWKSClient` + RSA key pair in `conftest.py` — call `auth_headers_for(user_id)` in all endpoint tests
 - Public paths exempt from auth: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`
@@ -152,15 +155,17 @@ These are known constraints and lessons from previous build steps. Follow them t
 - All endpoints have a default rate limit of 60/min via slowapi
 - AI endpoints (simulation, path generation, diagnostic refresh) have 10/min limit
 - Admin endpoints have 30/min limit
+- File upload endpoints (report import) have 5/min limit
 - Health endpoint is exempt via `@limiter.exempt` decorator
 - All endpoints exempt from rate limiting must use `@limiter.exempt` decorator — new public or webhook endpoints need this or they get the 60/min default
+- All endpoints must have explicit rate limit decorators (`@limiter.limit()` or `@limiter.exempt`) — relying on the implicit 60/min default is not acceptable
 - Rate limit middleware is in `app/middleware/rate_limit.py`
 
 ### Testing
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 907 backend pass + 1 xfail, 60 integration, 167 frontend (post-Step 5f, 38 test files)
+- Test count: 1063 backend pass + 1 xfail, 60 integration, 267 frontend (post-5-post1, 63 test files)
 - Dependency overrides in tests must use `client.app` (test fixture's app instance), not `from app.main import app` (module singleton) — these are different instances
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.
@@ -211,22 +216,24 @@ scorecard-api/
 │   │   ├── auth.py           # JWTAuthMiddleware + get_current_user_id
 │   │   ├── rate_limit.py     # slowapi limiter (60/min default, 10/min AI, 30/min admin)
 │   │   └── security_headers.py # HSTS, X-Content-Type-Options, X-Frame-Options
-│   ├── routers/             # FastAPI route modules (12 routers)
+│   ├── routers/             # FastAPI route modules (13 routers)
 │   │   ├── products.py      # Product catalog (public + admin endpoints)
 │   │   ├── diagnostic.py    # Credit diagnostic endpoints
 │   │   ├── notifications.py # Notification endpoints
-│   │   └── outcomes.py      # Outcome tracking endpoints
+│   │   ├── outcomes.py      # Outcome tracking endpoints
+│   │   └── report_import.py # Credit report PDF upload/list/detail
 │   ├── schemas/             # Pydantic v2 request/response models
 │   ├── services/            # Business logic
 │   │   ├── credit_diagnostic.py  # 5-factor FICO diagnostic engine
 │   │   ├── approval_matching.py  # Product recommendation scoring
 │   │   ├── notification_service.py # Novu-backed notifications
-│   │   └── outcome_stats.py      # Cross-user outcome aggregation
+│   │   ├── outcome_stats.py      # Cross-user outcome aggregation
+│   │   └── report_parser/       # Credit report PDF parsing (bureau-specific, v1)
 │   ├── tasks/               # Celery background tasks
 │   │   └── notifications.py # send, approval thresholds, payment reminders (stub)
 │   ├── dependencies.py      # get_authed_db, get_admin_user_id
 │   └── database.py          # Session management, RLS context, after_begin listener
-├── alembic/                 # Alembic (13 migrations, single head at 0013)
+├── alembic/                 # Alembic (14 migrations, single head at 0014)
 ├── data/                    # Seed data (products_seed.json)
 ├── tests/
 │   ├── integration/         # Docker Postgres tests (RLS, encryption, pipeline, E2E)
@@ -237,7 +244,7 @@ scorecard-api/
 └── pyproject.toml           # Dependencies, requires-python >= 3.12
 ```
 
-### API Endpoints (62 total)
+### API Endpoints (65 total)
 - Health: `GET /api/v1/health`
 - Disputes: `GET /api/v1/disputes` (list by user)
 - Workflow: `GET /disputes/{id}/state`, `POST /disputes/{id}/transition`, `GET /disputes/{id}/history`
@@ -256,6 +263,7 @@ scorecard-api/
 - Recommendations: `GET /products/recommendations`, `POST /products/{id}/apply`
 - Notifications: `GET /notifications`, `GET /notifications/unread-count`, `GET /notifications/preferences`, `PUT /notifications/preferences`, `PATCH /notifications/{id}/read`
 - Outcomes: `POST /outcomes`, `GET /outcomes`, `GET /outcomes/{id}`, `PATCH /outcomes/{id}`
+- Report Import: `POST /reports/upload` (5/min rate limit), `GET /reports` (list), `GET /reports/{import_id}` (detail)
 
 ### AI Abstraction Methods
 - `generate_dispute_letter()` — implemented in ClaudeDisputeService

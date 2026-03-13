@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Admin access (Phase 4+ — comma-separated Clerk user IDs)
     admin_user_ids: str = ""
 
+    # Credit report upload
+    max_upload_size_mb: int = 20
+
     # App
     app_env: str = "development"
     debug: bool = False

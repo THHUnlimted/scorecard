@@ -13,6 +13,8 @@ import {
   CreditFactorsSection,
   UtilizationSection,
   RecentAlertsSection,
+  ReportUpload,
+  AddAccountCard,
   AccountSection,
 } from "@/components/profile";
 
@@ -35,6 +37,8 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 pt-8 pb-24 space-y-6">
       <AccountHeader />
+      <ReportUpload />
+      <AddAccountCard />
       <div className="h-2" />
       <CreditBuilderSummary
         disputes={disputeList}

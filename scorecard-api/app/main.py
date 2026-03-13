@@ -175,6 +175,11 @@ def create_app() -> FastAPI:
 
     app.include_router(outcomes.router)
 
+    # Phase 6: credit report upload/import
+    from app.routers import report_import  # noqa: E402
+
+    app.include_router(report_import.router)
+
     # Import task modules to register hooks
     import importlib  # noqa: E402
 

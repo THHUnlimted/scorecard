@@ -30,6 +30,12 @@ vi.mock("@/hooks/use-diagnostic", () => ({
 
 vi.mock("@/hooks/use-accounts", () => ({
   useAccounts: vi.fn(),
+  useCreateAccount: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  })),
 }));
 
 vi.mock("@/hooks/use-notifications", () => ({
@@ -42,6 +48,20 @@ vi.mock("@/hooks/use-disputes", () => ({
 
 vi.mock("@/hooks/use-paths", () => ({
   usePaths: vi.fn(),
+}));
+
+vi.mock("@/hooks/use-report-import", () => ({
+  useUploadReport: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  })),
+  useReportImports: vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+  })),
 }));
 
 import { useLatestScores } from "@/hooks/use-scores";
