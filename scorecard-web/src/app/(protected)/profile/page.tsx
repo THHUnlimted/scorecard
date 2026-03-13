@@ -15,6 +15,7 @@ import {
   RecentAlertsSection,
   ReportUpload,
   AddAccountCard,
+  AccountSection,
 } from "@/components/profile";
 
 export default function ProfilePage() {
@@ -38,6 +39,7 @@ export default function ProfilePage() {
       <AccountHeader />
       <ReportUpload />
       <AddAccountCard />
+      <div className="h-2" />
       <CreditBuilderSummary
         disputes={disputeList}
         pathSteps={pathSteps}
@@ -60,6 +62,7 @@ export default function ProfilePage() {
         notifications={notificationList}
         isLoading={notifications.isLoading}
       />
+      <AccountSection />
     </div>
   );
 }

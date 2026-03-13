@@ -6,3 +6,4 @@ export { UtilizationSection } from "./utilization-section";
 export { RecentAlertsSection } from "./recent-alerts-section";
 export { ReportUpload } from "./report-upload";
 export { AddAccountCard } from "./add-account-card";
+export { AccountSection, AccountHeader } from "./account-section";

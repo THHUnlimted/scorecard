@@ -10,13 +10,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@clerk/nextjs", () => ({
+  useClerk: vi.fn(() => ({ signOut: vi.fn() })),
   useUser: vi.fn(() => ({
-    user: { firstName: "Test", lastName: "User", primaryEmailAddress: { emailAddress: "test@example.com" } },
-    isLoaded: true,
-    isSignedIn: true,
-  })),
-  useClerk: vi.fn(() => ({
-    signOut: vi.fn(),
+    user: {
+      fullName: "Test User",
+      imageUrl: "https://example.com/avatar.png",
+      primaryEmailAddress: { emailAddress: "test@example.com" },
+    },
   })),
 }));
 
