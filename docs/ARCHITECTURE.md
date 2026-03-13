@@ -102,7 +102,8 @@ scorecard-api/
 │   │   ├── paths.py             # Credit path generation, list, get, step updates
 │   │   ├── products.py          # ✅ Step 4a: Product catalog (public list/detail + admin CRUD/seed)
 │   │   ├── diagnostic.py        # ✅ Step 4b: Credit diagnostic, history, refresh
-│   │   └── notifications.py     # ✅ Step 4e: Notification list, unread-count, preferences, mark-read
+│   │   ├── notifications.py     # ✅ Step 4e: Notification list, unread-count, preferences, mark-read
+│   │   └── report_import.py     # 5-post1: Credit report PDF upload, list, detail
 │   ├── schemas/                 # Pydantic v2 request/response models
 │   ├── services/                # Business logic
 │   │   ├── workflow.py          # State machine (transitions library, 17 states, 24 transitions)
@@ -121,6 +122,15 @@ scorecard-api/
 │   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
 │   │   ├── notification_service.py # ✅ Step 4e: Novu-backed notification service (graceful degradation)
 │   │   ├── outcome_stats.py    # ✅ Step 4f: Cross-user outcome aggregation (approval rates, similar profiles)
+│   │   ├── report_parser/      # 5-post1: Credit report PDF parsing (bureau-specific regex, disposable v1)
+│   │   │   ├── import_service.py  # Orchestration: PDF → text → parse → dedup → DB write
+│   │   │   ├── base_parser.py     # ABC with shared date/dollar/last4 parsing
+│   │   │   ├── equifax_parser.py  # Equifax-specific patterns
+│   │   │   ├── transunion_parser.py # TransUnion-specific (char dedup)
+│   │   │   ├── experian_parser.py # Experian-specific patterns
+│   │   │   ├── bureau_detection.py # Regex-based bureau identification
+│   │   │   ├── account_type_mapping.py # Type/status/model mapping
+│   │   │   └── models.py         # ParsedAccount, ParsedScore, ParsedInquiry, ParsedReport
 │   │   └── ai/
 │   │       ├── base.py          # AIServiceError, CreditAIService ABC
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
@@ -153,7 +163,7 @@ scorecard-api/
 
 **`get_admin_user_id()` guard (Step 4a).** Admin endpoints use `get_admin_user_id()` from `app/dependencies.py`. Chains to `get_current_user_id`, checks membership in `ADMIN_USER_IDS` env var (comma-separated Clerk user IDs), raises 403 if not admin. Full RBAC is Phase 6+. Products router uses `get_db()` directly (no RLS on products table — shared data).
 
-### API Endpoints (62 total — through Step 4f)
+### API Endpoints (65 total — through 5-post1)
 
 | Group | Endpoint | Method | Added |
 |---|---|---|---|
@@ -216,6 +226,9 @@ scorecard-api/
 | | `/api/v1/outcomes` | GET (list, paginated) | Step 4f |
 | | `/api/v1/outcomes/{id}` | GET (detail) | Step 4f |
 | | `/api/v1/outcomes/{id}` | PATCH (update pending outcome) | Step 4f |
+| Report Import | `/api/v1/reports/upload` | POST (PDF upload, 5/min) | 5-post1 |
+| | `/api/v1/reports` | GET (list imports) | 5-post1 |
+| | `/api/v1/reports/{import_id}` | GET (import detail) | 5-post1 |
 
 **Routing guard (Step 5b):** `OnboardingGuard` wraps all `(protected)` layout children. New users without a profile are redirected to `/onboarding`. Two-signal check: `useUserProfile()` API call (authoritative) + `onboardingComplete` localStorage flag (fast-path UX optimization). The guard is a client component imported into the server layout via standard Next.js composition.
 
@@ -234,8 +247,9 @@ scorecard-api/
 | `use-products.ts` | useProducts, useProduct, useProductRecommendations, useApplyProduct | Step 4c/4d |
 | `use-outcomes.ts` | useOutcomes, useOutcome, useReportOutcome, useUpdateOutcome | Step 5a |
 | `use-notifications.ts` | useNotifications, useUnreadCount, useMarkRead | Step 5a |
+| `use-report-import.ts` | useReportImports, useReportImport, useUploadReport | 5-post1 |
 
-**API client namespaces (through Step 5a):** `disputes`, `letters`, `gaps`, `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`, `diagnostic`, `products`, `outcomes`, `notifications`
+**API client namespaces (through 5-post1):** `disputes`, `letters`, `gaps`, `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`, `diagnostic`, `products`, `outcomes`, `notifications`, `reports`
 
 **Frontend routes (through Step 5a):**
 
@@ -299,6 +313,14 @@ Each method accepts structured input objects and returns structured output objec
 **API contract as bridge.** FastAPI backend serves web and mobile identically. OpenAPI spec becomes the contract React Native codes against in Phase 6. No backend changes for iOS launch.
 
 **Business logic in the API, not the frontend.** Score simulation, path generation, dispute workflows, compliance validation — all backend. Frontend is a rendering layer. This is critical for the Phase 6 iOS transition — all business logic is already server-side.
+
+### File Upload Endpoints (Post-5-post1)
+
+- Validate file content by **magic bytes**, not `Content-Type` header (client-controlled and untrustworthy). For PDFs, check `%PDF-` at byte offset 0.
+- Read uploaded files in chunks or set ASGI body size limits to prevent memory exhaustion from oversized uploads. Never `await file.read()` the entire file before checking size.
+- PDF uploads must check page count (limit: 200 pages) and apply extraction timeout (30s) to defend against PDF bombs.
+- All error messages returned to clients must be generic — log full exception details server-side only. Never include `type(e).__name__` or `str(e)` in client-facing error responses.
+- File upload endpoints must use explicit `@limiter.limit()` decorators (e.g., `5/minute` for uploads). Associated GET endpoints need explicit decorators too — either `@limiter.limit()` or `@limiter.exempt`.
 
 ## iOS Transition Strategy (Phase 6)
 

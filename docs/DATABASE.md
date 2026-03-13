@@ -84,6 +84,12 @@ Layered encryption (these are additive, not alternatives):
 - **Verification:** Each encryption produces unique ciphertext (GCM nonce ensures this). Verified by 4 integration tests against Docker Postgres.
 - **NULL handling:** NULL values pass through without encryption/decryption
 
+### Encryption Rules for Credit Report Data (Post-5-post1)
+
+- **`credit_report_imports.raw_text`** — MUST use `EncryptedString` if retained. Contains full extracted credit report text with SSNs, account numbers, addresses, employer names. Preferred approach: remove the column entirely — storing raw credit report text has no clear product benefit and maximizes regulatory exposure.
+- **JSONB columns storing per-account credit data** (e.g., `import_summary`) must NOT contain PII. Use aggregate counts only (e.g., `{"accounts_found": 5, "scores_found": 3, "bureau": "equifax"}`). Never store `creditor_name`, `account_number`, `balance`, or any other per-account details in unencrypted JSONB.
+- **Rule of thumb:** Any new column that stores credit report content — raw text, parsed fields, or summaries — must either use `EncryptedString` or be designed to exclude PII entirely. This applies to all future migrations.
+
 ## Data Retention
 
 Do not store data you do not need. After bureau report processing and tradeline extraction, purge raw reports after defined retention period. Define retention policies per data category. Enforce with automated deletion jobs.
@@ -94,7 +100,7 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Migration Status (through Phase 4)
 
-13 migrations, single head at `0013`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
+14 migrations, single head at `0014`. Chain: `0001 → 614812e2dda1 → [0002, 0003] → 0005 (merge) → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013 → 0014`. Verify single head with `alembic heads` before adding new migrations. If multiple heads exist, create a merge migration before proceeding.
 
 ## Key Domain Tables
 
@@ -138,6 +144,9 @@ Use **Alembic** for schema migrations. Every migration must be reversible. No ra
 
 ### Built (Step 4f)
 - **product_outcomes** — User-reported approval/denial outcomes for statistical data collection. UUID PK (`generate_uuid`). Columns: `id`, `user_id`, `product_id` (FK → products.id), `outcome` (approved, denied, pending; server_default "pending"), `reported_at`, `credit_line_amount` (Integer, nullable — cents if approved), `denial_reason` (String 500, nullable — user-reported), `diagnostic_snapshot_id` (FK → diagnostic_results.id, nullable — auto-captured at outcome creation), timestamps. RLS via UserOwnedMixin. Mutable — outcome transitions from pending → approved/denied. Indexes on `(user_id)`, `(user_id, created_at DESC)`, `(product_id, outcome)`. GRANT SELECT, INSERT, UPDATE to `scorecard_app`. Feeds into OutcomeStatsService for statistical outcome framing in CreditDiagnosticService. Migration: 0013.
+
+### Built (Phase 6 preview — 5-post1)
+- **credit_report_imports** — PDF credit report upload tracking. UUID PK (`generate_uuid`). Columns: `id`, `user_id`, `bureau` (String 50, nullable), `file_hash` (String 64 — SHA-256 for dedup), `raw_text` (Text, nullable — **COMPLIANCE BLOCKER: must encrypt or remove before production**), `import_summary` (JSONB, nullable — **must contain only aggregate counts, no PII**), `accounts_created` (Integer, default 0), `scores_created` (Integer, default 0), `status` (PROCESSING, COMPLETED, FAILED, DUPLICATE), `error_message` (Text, nullable), timestamps. RLS via UserOwnedMixin. **Known issues (5-post1 error report):** (1) Missing DELETE grant — `scorecard_app` can only SELECT/INSERT/UPDATE; (2) RLS policy missing `WITH CHECK` clause — inserts not restricted to authenticated user at DB level; (3) `raw_text` stores PII unencrypted. Migration: 0014. All three issues are production blockers.
 
 ### Not yet built (Phase 6+)
 - **regulatory_changes** — Monitored regulatory updates with impact classification
