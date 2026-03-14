@@ -135,6 +135,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - `pdfplumber` and `python-multipart` added in `pyproject.toml` for credit report parsing (Phase 6 preview)
 - Credit report parser uses regex against pdfplumber-extracted text — format-fragile by design, treat as disposable v1. Plan ML-based extraction or bureau API integration by Phase 7.
 - All `datetime.now()` calls in the codebase must use `datetime.now(tz=datetime.timezone.utc)` — naive datetimes cause mismatches with `DateTime(timezone=True)` columns
+- Every module listed in `celery_app.py`'s `include` array and `beat_schedule` must have a corresponding `.py` file in `app/tasks/`. A missing module crashes the Celery worker on startup with `ModuleNotFoundError`. When adding a new scheduled task, create the module file first.
 
 ### Database Roles
 - **`scorecard`** — superuser, for schema migrations and admin only. **NEVER use for application connections** (bypasses all RLS policies — this is PostgreSQL by design, cannot be overridden)
@@ -234,7 +235,13 @@ scorecard-api/
 │   │   ├── outcome_stats.py      # Cross-user outcome aggregation
 │   │   └── report_parser/       # Credit report PDF parsing (bureau-specific, v1)
 │   ├── tasks/               # Celery background tasks
-│   │   └── notifications.py # send, approval thresholds, payment reminders (stub)
+│   │   ├── celery_app.py    # Celery app config (Redis broker, Beat schedule)
+│   │   ├── scheduled.py     # Dispute deadline checks (daily)
+│   │   ├── gap_detection.py # Bureau gap detection
+│   │   ├── step_verification.py # Auto-verification (every 6h)
+│   │   ├── path_recalculation.py # Recalculation on score/utilization change
+│   │   ├── notifications.py # send, approval thresholds, payment reminders (stub)
+│   │   └── cleanup.py       # Stale import cleanup (every 15min)
 │   ├── dependencies.py      # get_authed_db, get_admin_user_id
 │   └── database.py          # Session management, RLS context, after_begin listener
 ├── alembic/                 # Alembic (14 migrations, single head at 0014)

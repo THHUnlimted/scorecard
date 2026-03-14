@@ -138,10 +138,13 @@ scorecard-api/
 │   ├── dependencies.py          # get_authed_db — centralized RLS context FastAPI dependency
 │   ├── utils.py                 # Shared utilities (enum_val)
 │   ├── tasks/                   # Celery background tasks
-│   │   ├── celery_app.py        # Celery app configuration (Redis broker)
+│   │   ├── celery_app.py        # Celery app configuration (Redis broker, Beat schedule)
+│   │   ├── scheduled.py         # Dispute deadline checks (daily via Beat)
+│   │   ├── gap_detection.py     # Bureau gap detection task
 │   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
 │   │   ├── path_recalculation.py # Recalculation task (triggered by score/utilization change)
-│   │   └── notifications.py     # ✅ Step 4e: send, approval thresholds (daily), payment reminders (stub)
+│   │   ├── notifications.py     # ✅ Step 4e: send, approval thresholds (daily), payment reminders (stub)
+│   │   └── cleanup.py           # Stale import cleanup (every 15min via Beat)
 │   └── database.py              # Session management, RLS context, after_begin listener
 ├── migrations/                  # Alembic (15 migrations, single head at 0015)
 ├── data/                        # Seed data files
