@@ -187,7 +187,6 @@ class TestEquifaxFullParse:
         report = self.parser.parse(text)
         assert report.bureau == "equifax"
         assert len(report.accounts) >= 1
-        assert report.raw_text == text
 
     def test_parse_with_empty_text_has_warnings(self):
         report = self.parser.parse("")

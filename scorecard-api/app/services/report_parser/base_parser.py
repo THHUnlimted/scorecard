@@ -87,7 +87,6 @@ class BaseBureauParser(ABC):
             inquiries=inquiries,
             personal_info=personal_info,
             parse_warnings=warnings,
-            raw_text=text,
         )
 
     # ─── Shared Utility Methods ───────────────────────────────────────

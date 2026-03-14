@@ -109,7 +109,6 @@ class ReportImportService:
             parsed = parse_credit_report(text)
 
             import_record.bureau = parsed.bureau
-            import_record.raw_text = text[:50000]  # Cap for storage
             import_record.parse_warnings = parsed.parse_warnings
 
             # ── Import accounts ──────────────────────────────────────
@@ -129,18 +128,8 @@ class ReportImportService:
             import_record.scores_created = scores_created
             import_record.import_summary = {
                 "bureau": parsed.bureau,
-                "accounts": [
-                    {
-                        "creditor": a.creditor_name,
-                        "type": a.account_type,
-                        "balance": a.current_balance,
-                    }
-                    for a in parsed.accounts
-                ],
-                "scores": [
-                    {"model": s.scoring_model, "value": s.score_value}
-                    for s in parsed.scores
-                ],
+                "accounts_found": len(parsed.accounts),
+                "scores_found": len(parsed.scores),
             }
 
             db.commit()
