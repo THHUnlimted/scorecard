@@ -15,17 +15,19 @@ _EQUIFAX_PATTERNS = [
 ]
 
 _TRANSUNION_PATTERNS = [
-    re.compile(r"TransUnion", re.IGNORECASE),
     re.compile(r"transunion\.com", re.IGNORECASE),
     re.compile(r"TU(?:CONSUMER|CJMWEB)", re.IGNORECASE),
     re.compile(r"Trans\s*Union\s+LLC", re.IGNORECASE),
+    re.compile(r"TransUnion\s+Credit\s+Report", re.IGNORECASE),
+    re.compile(r"Personal\s+Credit\s+Report\s+for:", re.IGNORECASE),
+    re.compile(r"provided\s+to\s+TransUnion", re.IGNORECASE),
 ]
 
 _EXPERIAN_PATTERNS = [
-    re.compile(r"Experian", re.IGNORECASE),
     re.compile(r"experian\.com", re.IGNORECASE),
     re.compile(r"usa\.experian\.com", re.IGNORECASE),
     re.compile(r"Experian\s+Credit\s+Report", re.IGNORECASE),
+    re.compile(r"Experian\s+Information\s+Solutions", re.IGNORECASE),
 ]
 
 

@@ -51,6 +51,17 @@ class TestParseDate:
     def test_single_digit_month(self):
         assert BaseBureauParser.parse_date("1/5/2025") == date(2025, 1, 5)
 
+    def test_parse_date_iso_preferred_over_us(self):
+        """L4: ISO YYYY-MM-DD is tried first so '2025-01-03' is unambiguously Jan 3."""
+        result = BaseBureauParser.parse_date("2025-01-03")
+        assert result == date(2025, 1, 3)
+
+    def test_parse_date_trailing_garbage_rejected(self):
+        """L5: Trailing garbage after a valid date should not match."""
+        assert BaseBureauParser.parse_date("01/15/2025GARBAGE") is None
+        assert BaseBureauParser.parse_date("2025-01-15GARBAGE") is None
+        assert BaseBureauParser.parse_date("6/2024extra") is None
+
 
 class TestParseDollar:
     """BaseBureauParser.parse_dollar() handles various currency formats."""
