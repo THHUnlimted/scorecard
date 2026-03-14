@@ -122,6 +122,9 @@ These are known constraints and lessons from previous build steps. Follow them t
 - `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
 - `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
 - Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
+- Modal/sheet overlays must use `style={{ zIndex: 10000 }}` or higher — the glassmorphism tabbar uses `z-index: 9990` in `tabbar.module.css`. Standard Tailwind `z-50` (z-index: 50) is insufficient.
+- Backend enum values for scores: `scoring_model` accepts `fico_2`, `fico_4`, `fico_5`, `fico_8`, `fico_auto_8`, `fico_bankcard_8`, `vantage_3`, `vantage_4`. `source` accepts `manual_entry`, `credit_report_import`, `monitoring_service`. `bureau` accepts `transunion`, `equifax`, `experian`. Frontend components must send these exact values, not display names.
+- Do not run `pnpm build` while the dev server (`pnpm dev`) is running — they share the `.next` directory and the production build will corrupt the dev server's cache, requiring a full `rm -rf .next` and restart.
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)

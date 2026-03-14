@@ -24,6 +24,19 @@
 | Tabbar Style | Floating glassmorphism, 66px, `blur(28px)` | Bottom navigation |
 | Vortex Cards | Radial gradients + fractal noise SVG overlay | Feature cards with animated pulse |
 
+### z-index Scale
+
+| Layer | z-index | Usage |
+|-------|---------|-------|
+| Base content | 0–10 | Page content, cards |
+| Sticky headers | 40–50 | AppHeader (`z-40`) |
+| Floating elements | 100–999 | Tooltips, dropdowns |
+| Glassmorphism tabbar | 9990 | `tabbar.module.css` |
+| Modal overlays | 10000 | AddScoreSheet, OutcomeSheet, any `fixed inset-0` overlay |
+| Toast notifications | 10100 | Sonner toast container |
+
+All new overlay components must use `style={{ zIndex: 10000 }}` or the appropriate layer value. Tailwind's built-in z-index utilities (`z-50` = 50) are NOT sufficient to clear the tabbar.
+
 ## Component Library Requirements
 
 Each component must be isolated with typed props. Extract from the HTML prototype:
