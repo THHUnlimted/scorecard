@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Clerk configuration, MFA requirements, session management, security framework, SOC 2 readiness
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-14 (Fix 5-post1 — PII column dropped, import_summary stripped to aggregates)
 
 ---
 

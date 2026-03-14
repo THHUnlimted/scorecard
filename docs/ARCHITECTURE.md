@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-14 (Fix 5-post1 — credit report imports security hardening, migration 0015)
 
 ---
 
@@ -143,7 +143,7 @@ scorecard-api/
 │   │   ├── path_recalculation.py # Recalculation task (triggered by score/utilization change)
 │   │   └── notifications.py     # ✅ Step 4e: send, approval thresholds (daily), payment reminders (stub)
 │   └── database.py              # Session management, RLS context, after_begin listener
-├── migrations/                  # Alembic (13 migrations, single head at 0013)
+├── migrations/                  # Alembic (15 migrations, single head at 0015)
 ├── data/                        # Seed data files
 │   └── products_seed.json       # 15 products, 5 issuers (Phase 4 prerequisite)
 ├── tests/

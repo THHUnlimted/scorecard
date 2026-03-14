@@ -62,4 +62,3 @@ class ParsedReport:
     inquiries: list[ParsedInquiry] = field(default_factory=list)
     personal_info: dict = field(default_factory=dict)
     parse_warnings: list[str] = field(default_factory=list)
-    raw_text: str = ""

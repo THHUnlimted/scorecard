@@ -65,9 +65,6 @@ class CreditReportImport(Base, TimestampMixin, UserOwnedMixin):
     error_message: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )
-    raw_text: Mapped[str | None] = mapped_column(
-        Text, nullable=True
-    )
     import_summary: Mapped[dict | None] = mapped_column(
         JSONB, nullable=True
     )
