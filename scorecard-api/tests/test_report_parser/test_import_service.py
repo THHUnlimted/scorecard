@@ -197,6 +197,25 @@ class TestReportImportServicePipeline:
         assert result.status == ImportStatus.COMPLETED.value
         assert result is existing
 
+    def test_unexpected_error_hides_internals(self):
+        """H3: generic error message must not leak exception class or details."""
+        db = self._make_mock_db()
+        service = ReportImportService()
+
+        with patch("app.services.report_parser.import_service.pdfplumber") as mock_plumber:
+            mock_plumber.open.return_value = self._mock_pdfplumber(FAKE_EQUIFAX_TEXT)
+            # Force an unexpected error during parsing
+            with patch(
+                "app.services.report_parser.import_service.parse_credit_report",
+                side_effect=RuntimeError("secret db connection string"),
+            ):
+                result = service.import_report("user_1", b"fakepdf", "report.pdf", db)
+
+        assert result.status == ImportStatus.FAILED.value
+        assert "RuntimeError" not in result.error_message
+        assert "secret" not in result.error_message
+        assert result.error_message == "An internal error occurred while processing your report."
+
     def test_file_hash_is_deterministic(self):
         """Same bytes produce same hash — duplicate detection works."""
         import hashlib
@@ -204,3 +223,22 @@ class TestReportImportServicePipeline:
         h1 = hashlib.sha256(content).hexdigest()
         h2 = hashlib.sha256(content).hexdigest()
         assert h1 == h2
+
+    def test_page_limit_rejects_pdf_bomb(self):
+        """M9: PDFs with more than MAX_PAGES pages are rejected."""
+        service = ReportImportService()
+
+        # Create mock PDF with 201 pages (over the 200 limit)
+        pages = [MagicMock() for _ in range(201)]
+        for p in pages:
+            p.extract_text.return_value = "page text"
+
+        mock_pdf = MagicMock()
+        mock_pdf.pages = pages
+        mock_pdf.__enter__ = MagicMock(return_value=mock_pdf)
+        mock_pdf.__exit__ = MagicMock(return_value=False)
+
+        with patch("app.services.report_parser.import_service.pdfplumber") as mock_plumber:
+            mock_plumber.open.return_value = mock_pdf
+            with pytest.raises(ValueError, match="limit is 200"):
+                service._extract_text(b"fake pdf bytes")

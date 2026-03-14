@@ -129,6 +129,7 @@ export function ReportUpload() {
   );
 
   const upload = useUploadReport();
+  const { mutate: uploadMutate } = upload;
 
   const validateAndUpload = useCallback(
     (file: File) => {
@@ -145,11 +146,11 @@ export function ReportUpload() {
         return;
       }
 
-      upload.mutate(file, {
+      uploadMutate(file, {
         onSuccess: (data) => setLastImport(data),
       });
     },
-    [upload]
+    [uploadMutate]
   );
 
   const handleFileChange = useCallback(

@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-14 (Fix 5-post1 — credit report imports security hardening, migration 0015)
+> Last updated: 2026-03-14 (Fix 5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
 
 ---
 
@@ -321,6 +321,13 @@ Each method accepts structured input objects and returns structured output objec
 - PDF uploads must check page count (limit: 200 pages) and apply extraction timeout (30s) to defend against PDF bombs.
 - All error messages returned to clients must be generic — log full exception details server-side only. Never include `type(e).__name__` or `str(e)` in client-facing error responses.
 - File upload endpoints must use explicit `@limiter.limit()` decorators (e.g., `5/minute` for uploads). Associated GET endpoints need explicit decorators too — either `@limiter.limit()` or `@limiter.exempt`.
+- **Filename sanitization:** Always `os.path.basename()` and truncate to 255 chars before DB storage. Never trust client-supplied filenames.
+- **Parser error logging:** All bureau parsers log `logger.warning("Skipping unparseable account section", exc_info=True)` instead of silent `except Exception: continue`. Enables debugging when accounts are silently dropped.
+- **Bureau detection patterns:** Must be tested against real PDF text extraction, not synthetic strings. TransUnion reports from annualcreditreport.com use `"Personal Credit Report for:"` header and `"provided to TransUnion"` prose — not `transunion.com` or `Trans Union LLC`.
+- **Payment history extraction pitfalls:** Bureau reports embed symbol legends, footnotes, and metadata tables adjacent to payment history grids. The Equifax legend ("Paid on Time 30 30 Days Past Due 60 60 Days Past Due …") appears on the line immediately after the last year row — year-line regexes must use `[ \t]+` (not `\s+`) to avoid crossing newlines into legend text. The `extract_payment_symbols()` function in `account_type_mapping.py` strips date patterns and dollar amounts before searching for late-payment indicators; all bureau parsers must use it instead of raw `re.findall`. Stop markers for section truncation must be case-insensitive.
+- **TransUnion section splitting:** All-caps field values like `CREDIT CARD` and `STUDENT LOAN` appear inside account blocks and collide with the creditor-name detection heuristic. The account number regex must accept alphanumeric characters (`[0-9A-Za-z*]+\*+[0-9A-Za-z*]*`) and the alternate section-split pattern must limit the gap between the creditor name and "Account Information" to at most 2 lines.
+- **Same-bureau re-import semantics:** `_update_account()` in `import_service.py` replaces late payment counts when the incoming report is from the same bureau as the existing record (enabling parser-fix corrections), but uses `max()` for cross-bureau merges. The most recently uploaded report from a given bureau is treated as authoritative.
+- **Cross-bureau creditor aliases:** `_CREDITOR_ALIASES` in `normalization.py` maps known servicer name variations (e.g., MOHELA → Missouri Higher Education Loan, WFBNA → Wells Fargo Card Serv) to canonical names. This table requires manual maintenance as new variations are encountered.
 
 ## Public Route Group
 

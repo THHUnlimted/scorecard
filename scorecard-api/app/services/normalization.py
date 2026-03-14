@@ -25,6 +25,16 @@ _NOISE_PATTERNS = re.compile(
 )
 _WHITESPACE = re.compile(r"\s+")
 
+# Known servicer aliases — same entity reported under different names
+# across bureaus.  Map each alias to a canonical name.
+_CREDITOR_ALIASES: dict[str, str] = {
+    "mohela": "missouri higher education loan",
+    "mohela/dept of ed": "missouri higher education loan",
+    "dept of ed/mohela": "missouri higher education loan",
+    "wfbna card": "wells fargo card serv",
+    "wfbna": "wells fargo card serv",
+}
+
 
 @dataclass(frozen=True)
 class NormalizedTradeline:
@@ -57,13 +67,17 @@ class TradelineNormalizer:
 
         Steps:
         1. Lowercase
-        2. Remove common corporate suffixes (Inc, LLC, Corp, etc.)
-        3. Collapse whitespace
-        4. Strip leading/trailing whitespace
+        2. Resolve known servicer aliases (Mohela → Missouri Higher Education Loan)
+        3. Remove common corporate suffixes (Inc, LLC, Corp, etc.)
+        4. Collapse whitespace
+        5. Strip leading/trailing whitespace
         """
         if not name:
             return ""
         normalized = name.lower().strip()
+        # Resolve known aliases before noise removal
+        if normalized in _CREDITOR_ALIASES:
+            normalized = _CREDITOR_ALIASES[normalized]
         normalized = _NOISE_PATTERNS.sub("", normalized)
         normalized = _WHITESPACE.sub(" ", normalized).strip()
         return normalized

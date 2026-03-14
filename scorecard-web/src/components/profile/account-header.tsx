@@ -1,6 +1,7 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
+import Image from "next/image";
 
 export function AccountHeader() {
   const { user } = useUser();
@@ -9,9 +10,12 @@ export function AccountHeader() {
   return (
     <div className="bg-white rounded-[18px] shadow-sm border border-black/[0.04] p-5 flex items-center gap-4">
       {user?.imageUrl && (
-        <img
+        <Image
           src={user.imageUrl}
           alt=""
+          width={48}
+          height={48}
+          unoptimized
           className="w-12 h-12 rounded-full"
         />
       )}

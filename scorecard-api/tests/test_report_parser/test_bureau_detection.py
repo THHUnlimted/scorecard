@@ -35,6 +35,16 @@ class TestDetectBureau:
         text = "Trans Union LLC\nChicago, IL"
         assert detect_bureau(text) == "transunion"
 
+    def test_transunion_personal_credit_report(self):
+        """TransUnion annualcreditreport.com format starts with this header."""
+        text = "Personal Credit Report for: JOHN DOE\nFile Number: 1234"
+        assert detect_bureau(text) == "transunion"
+
+    def test_transunion_provided_to(self):
+        """TransUnion reports contain 'provided to TransUnion' prose."""
+        text = "BNPL information\nprovided to TransUnion is visible to you"
+        assert detect_bureau(text) == "transunion"
+
     def test_experian_basic(self):
         text = "Experian Credit Report\nAs of 01/01/2026"
         assert detect_bureau(text) == "experian"
@@ -63,3 +73,21 @@ class TestDetectBureau:
     def test_equifax_score_keyword(self):
         text = "Equifax Credit Score: 720"
         assert detect_bureau(text) == "equifax"
+
+    def test_bare_experian_mention_not_detected(self):
+        """M6: Bare 'Experian' text should not trigger bureau detection."""
+        text = "We compared your data with Experian records and TransUnion data"
+        # With tightened patterns, bare mentions no longer match
+        # This text has no structured patterns like 'Experian Credit Report'
+        # but still mentions both bureaus in prose — detect_bureau should
+        # not match either since neither has a specific enough pattern.
+        result = detect_bureau(text)
+        assert result is None
+
+    def test_bare_transunion_mention_not_detected(self):
+        """M6: Bare 'TransUnion' text should not trigger bureau detection."""
+        text = "Your TransUnion file has been updated"
+        # Without 'Credit Report', LLC, .com, or TU* prefix patterns,
+        # this bare mention should not match
+        result = detect_bureau(text)
+        assert result is None

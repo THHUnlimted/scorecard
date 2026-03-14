@@ -68,6 +68,16 @@ class TestUploadEndpoint:
         )
         assert response.status_code == 422
 
+    def test_rejects_non_pdf_bytes_with_pdf_content_type(self, client):
+        """H2: magic-byte validation catches non-PDF content even with correct MIME type."""
+        response = client.post(
+            "/api/v1/reports/upload",
+            headers=auth_headers_for(USER_A),
+            files={"file": ("report.pdf", b"not a pdf", "application/pdf")},
+        )
+        assert response.status_code == 422
+        assert "INVALID_FILE_TYPE" in response.text
+
     def test_rejects_empty_file(self, client):
         response = client.post(
             "/api/v1/reports/upload",
@@ -91,13 +101,15 @@ class TestUploadEndpoint:
             mock_result.error_message = None
             mock_result.parse_warnings = []
             mock_result.created_at = "2026-01-15T00:00:00"
+            mock_result.file_name = "report.pdf"
+            mock_result.import_summary = {"bureau": "equifax"}
             MockService.return_value = mock_instance
             mock_instance.import_report.return_value = mock_result
 
             response = client.post(
                 "/api/v1/reports/upload",
                 headers=auth_headers_for(USER_A),
-                files={"file": ("report.pdf", b"fake pdf content", "application/pdf")},
+                files={"file": ("report.pdf", b"%PDF-fake pdf content", "application/pdf")},
             )
 
         assert response.status_code == 201
@@ -107,6 +119,23 @@ class TestUploadEndpoint:
         assert data["status"] == "completed"
         assert data["accounts_created"] == 1
         assert data["scores_created"] == 1
+
+
+    def test_chunked_read_rejects_oversized(self, client):
+        """M2: oversized files are rejected during chunked read, not after full read."""
+        # Create content just over 1 byte more than the limit to trigger 413
+        from app.config import settings
+        max_size = settings.max_upload_size_mb * 1024 * 1024
+        # Use magic bytes + padding that exceeds the limit
+        oversized = b"%PDF-" + b"x" * max_size
+
+        response = client.post(
+            "/api/v1/reports/upload",
+            headers=auth_headers_for(USER_A),
+            files={"file": ("report.pdf", oversized, "application/pdf")},
+        )
+        assert response.status_code == 413
+        assert "FILE_TOO_LARGE" in response.text
 
 
 class TestListEndpoint:

@@ -21,13 +21,17 @@ grouped blocks with fields like:
 
 from __future__ import annotations
 
+import logging
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 from app.services.report_parser.base_parser import BaseBureauParser
 from app.services.report_parser.models import (
     ParsedAccount,
     ParsedInquiry,
+    ParsedReport,
     ParsedScore,
 )
 from app.services.report_parser.account_type_mapping import (
@@ -65,14 +69,16 @@ class TransUnionParser(BaseBureauParser):
                 i += 1
         return "".join(result)
 
+    def parse(self, text: str) -> ParsedReport:
+        """Override to deduplicate quadrupled chars once before parsing."""
+        return super().parse(self._deduplicate_chars(text))
+
     def _split_account_sections(self, text: str) -> list[str]:
         """Split TransUnion text into account blocks.
 
         Accounts typically start with a creditor name in CAPS followed
         by an account number line and 'Account Information'.
         """
-        # Normalize quadrupled characters
-        text = self._deduplicate_chars(text)
 
         # Find accounts section — starts after personal info
         accounts_start = 0
@@ -92,15 +98,17 @@ class TransUnionParser(BaseBureauParser):
         block_starts: list[int] = []
         for m in re.finditer(
             r"^([A-Z][A-Z &/\'\.\,\-]{2,})\n"
-            r"([0-9*X]+\*+[0-9*X]*)\n",
+            r"([0-9A-Za-z*]+\*+[0-9A-Za-z*]*)\n",
             text, re.MULTILINE,
         ):
             block_starts.append(m.start())
 
         # Also try alternate pattern: creditor name + Account Information
+        # Limit gap to 2 lines so field values like "CREDIT CARD" or
+        # "STUDENT LOAN" inside an account block don't start phantom sections.
         for m in re.finditer(
             r"^([A-Z][A-Z &/\'\.\,\-]{2,})\n"
-            r"(?:.*?\n)*?Account\s+Information",
+            r"(?:[^\n]*\n){0,2}Account\s+Information",
             text, re.MULTILINE,
         ):
             if m.start() not in block_starts:
@@ -126,6 +134,7 @@ class TransUnionParser(BaseBureauParser):
                 if account and account.creditor_name:
                     accounts.append(account)
             except Exception:
+                logger.warning("Skipping unparseable account section", exc_info=True)
                 continue
 
         return accounts
@@ -151,9 +160,10 @@ class TransUnionParser(BaseBureauParser):
             return m.group(1).strip() if m else ""
 
         # Account number — usually on line 2
+        # Accept alphanumeric chars (Mohela uses letters in account numbers)
         acct_num = ""
         if len(lines) > 1:
-            m = re.match(r"^([0-9*X]+\*+[0-9*X]*)", lines[1].strip())
+            m = re.match(r"^([0-9A-Za-z*]+\*+[0-9A-Za-z*]*)", lines[1].strip())
             if m:
                 acct_num = m.group(1)
         last4 = self.extract_last4(acct_num)
@@ -238,7 +248,6 @@ class TransUnionParser(BaseBureauParser):
         return symbols
 
     def parse_scores(self, text: str) -> list[ParsedScore]:
-        text = self._deduplicate_chars(text)
         scores: list[ParsedScore] = []
 
         patterns = [
@@ -254,14 +263,13 @@ class TransUnionParser(BaseBureauParser):
                         bureau="transunion",
                         scoring_model=map_scoring_model("vantage 3", "transunion"),
                         score_value=score_val,
-                        score_date=datetime.now(),
+                        score_date=datetime.now(timezone.utc),
                     ))
                     return scores
 
         return scores
 
     def parse_inquiries(self, text: str) -> list[ParsedInquiry]:
-        text = self._deduplicate_chars(text)
         inquiries: list[ParsedInquiry] = []
 
         inq_start = text.find("Inquiries")

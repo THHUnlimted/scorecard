@@ -63,6 +63,27 @@ export class ApiError extends Error {
   }
 }
 
+// ─── Shared error handling ───────────────────────────────────────
+
+async function _handleErrorResponse(res: Response): Promise<never> {
+  let errorBody: ApiErrorBody;
+  try {
+    errorBody = await res.json();
+  } catch {
+    errorBody = {
+      error_code: "UNKNOWN_ERROR",
+      message: `Request failed with status ${res.status}`,
+      correlation_id: "unknown",
+    };
+  }
+
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.location.href = "/sign-in";
+  }
+
+  throw new ApiError(res.status, errorBody);
+}
+
 // ─── Request helper ─────────────────────────────────────────────
 
 interface RequestOptions {
@@ -111,24 +132,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   });
 
   if (!res.ok) {
-    let errorBody: ApiErrorBody;
-    try {
-      errorBody = await res.json();
-    } catch {
-      errorBody = {
-        error_code: "UNKNOWN_ERROR",
-        message: `Request failed with status ${res.status}`,
-        correlation_id: "unknown",
-      };
-    }
-
-    // Redirect to sign-in on authentication failure
-    if (res.status === 401 && typeof window !== "undefined") {
-      window.location.href = "/sign-in";
-      throw new ApiError(res.status, errorBody);
-    }
-
-    throw new ApiError(res.status, errorBody);
+    await _handleErrorResponse(res);
   }
 
   return res.json() as Promise<T>;
@@ -155,23 +159,7 @@ async function uploadFile<T>(path: string, file: File): Promise<T> {
   });
 
   if (!res.ok) {
-    let errorBody: ApiErrorBody;
-    try {
-      errorBody = await res.json();
-    } catch {
-      errorBody = {
-        error_code: "UNKNOWN_ERROR",
-        message: `Upload failed with status ${res.status}`,
-        correlation_id: "unknown",
-      };
-    }
-
-    if (res.status === 401 && typeof window !== "undefined") {
-      window.location.href = "/sign-in";
-      throw new ApiError(res.status, errorBody);
-    }
-
-    throw new ApiError(res.status, errorBody);
+    await _handleErrorResponse(res);
   }
 
   return res.json() as Promise<T>;

@@ -23,8 +23,11 @@ Account data is in semi-structured blocks with labeled fields:
 
 from __future__ import annotations
 
+import logging
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 from app.services.report_parser.base_parser import BaseBureauParser
 from app.services.report_parser.models import (
@@ -34,6 +37,7 @@ from app.services.report_parser.models import (
 )
 from app.services.report_parser.account_type_mapping import (
     count_late_payments,
+    extract_payment_symbols,
     map_account_type,
     map_payment_status,
     map_scoring_model,
@@ -126,6 +130,7 @@ class ExperianParser(BaseBureauParser):
                 if account and account.creditor_name:
                     accounts.append(account)
             except Exception:
+                logger.warning("Skipping unparseable account section", exc_info=True)
                 continue
 
         return accounts
@@ -217,6 +222,10 @@ class ExperianParser(BaseBureauParser):
 
         Experian uses checkmarks for on-time, "ND" for no data,
         and numbers (30, 60, 90) for late payments.
+
+        Uses extract_payment_symbols() to avoid false positives from
+        dates (Jan 30, 01/30/2025) and dollar amounts ($30) that
+        pdfplumber may include in the payment history section.
         """
         symbols: list[str] = []
 
@@ -226,19 +235,17 @@ class ExperianParser(BaseBureauParser):
 
         hist_section = section[hist_start:]
 
-        # Look for late payment indicators in the grid area
-        # Stop at "Balance Histories" or "Contact Info"
-        for stop in ["Balance Histor", "Contact Info", "Additional info", "Comment"]:
-            idx = hist_section.find(stop)
+        # Stop at balance/contact sections (case-insensitive to handle
+        # variation in pdfplumber text extraction)
+        hist_lower = hist_section.lower()
+        for stop in ["balance histor", "contact info", "additional info", "comment"]:
+            idx = hist_lower.find(stop)
             if idx > 0:
                 hist_section = hist_section[:idx]
+                hist_lower = hist_lower[:idx]
 
-        # Find any 30/60/90/120/180/CO symbols
-        found = re.findall(
-            r"\b(30|60|90|120|150|180|CO)\b",
-            hist_section,
-        )
-        symbols.extend(found)
+        # Extract symbols, filtering out dates and dollar amounts
+        symbols.extend(extract_payment_symbols(hist_section))
 
         return symbols
 
@@ -258,7 +265,7 @@ class ExperianParser(BaseBureauParser):
                         bureau="experian",
                         scoring_model=map_scoring_model("fico 8", "experian"),
                         score_value=score_val,
-                        score_date=datetime.now(),
+                        score_date=datetime.now(timezone.utc),
                     ))
                     return scores
 

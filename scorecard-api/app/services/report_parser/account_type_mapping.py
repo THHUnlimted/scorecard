@@ -17,7 +17,7 @@ _ACCOUNT_TYPE_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Mortgage
     (re.compile(r"(?:mortgage|real\s*estate|home\s*loan|conventional\s*real)", re.IGNORECASE), "mortgage"),
     # Student loans
-    (re.compile(r"(?:student\s*loan|education\s*loan|federal\s*student)", re.IGNORECASE), "student_loan"),
+    (re.compile(r"(?:student\s*loan|education(?:\s*loan)?|federal\s*student)", re.IGNORECASE), "student_loan"),
     # Personal loans
     (re.compile(r"(?:personal\s*loan|unsecured\s*loan|installment\s*loan|signature\s*loan)", re.IGNORECASE), "personal_loan"),
     # Home equity
@@ -129,6 +129,40 @@ def count_late_payments(
         # OK symbols and empty strings are ignored
 
     return late_30, late_60, late_90
+
+
+# ─── Payment History Symbol Extraction ─────────────────────────────
+
+# Patterns that produce false-positive matches in payment grids.
+# Dates (01/30/2025, Jan 30) and dollar amounts ($30) contain numbers
+# that look like 30/60/90-day-late indicators but are not.
+_FALSE_POSITIVE_PATTERNS = [
+    re.compile(r'\d{1,2}/\d{1,2}/\d{4}'),                  # MM/DD/YYYY
+    re.compile(r'\d{1,2}/\d{1,2}'),                          # MM/DD
+    re.compile(r'\d{1,2}/\d{4}'),                             # MM/YYYY
+    re.compile(                                               # Mon DD, January 30
+        r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[ \t]+\d{1,2}\b',
+        re.IGNORECASE,
+    ),
+    re.compile(r'\$\s*[\d,]+\.?\d*'),                         # $30, $1,530.00
+]
+
+_PAYMENT_SYMBOL_RE = re.compile(r'\b(30|60|90|120|150|180|CO)\b')
+
+
+def extract_payment_symbols(text: str) -> list[str]:
+    """Extract late-payment symbols from text, filtering dates and amounts.
+
+    Strips date patterns (MM/DD/YYYY, Mon DD) and dollar amounts ($30)
+    before searching, so that "30" in "Jan 30" or "$30" is not
+    misinterpreted as a 30-day-late indicator.
+
+    Returns a list of symbol strings suitable for ``count_late_payments()``.
+    """
+    cleaned = text
+    for pattern in _FALSE_POSITIVE_PATTERNS:
+        cleaned = pattern.sub(' ', cleaned)
+    return _PAYMENT_SYMBOL_RE.findall(cleaned)
 
 
 # ─── Scoring Model Mapping ───────────────────────────────────────────

@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Payment reminders, notifications, regulatory monitoring
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-14 (5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
 
 ---
 

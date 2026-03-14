@@ -43,17 +43,12 @@ class BaseBureauParser(ABC):
         """Extract credit inquiries from the report text."""
         ...
 
-    def parse_personal_info(self, text: str) -> dict:
-        """Extract personal information (name, address) — optional override."""
-        return {}
-
     def parse(self, text: str) -> ParsedReport:
         """Template method: parse all sections and collect warnings."""
         warnings: list[str] = []
         accounts: list[ParsedAccount] = []
         scores: list[ParsedScore] = []
         inquiries: list[ParsedInquiry] = []
-        personal_info: dict = {}
 
         try:
             accounts = self.parse_accounts(text)
@@ -70,11 +65,6 @@ class BaseBureauParser(ABC):
         except Exception as e:
             warnings.append(f"Inquiry parsing error: {e}")
 
-        try:
-            personal_info = self.parse_personal_info(text)
-        except Exception as e:
-            warnings.append(f"Personal info parsing error: {e}")
-
         if not accounts:
             warnings.append("No accounts were found in the report")
         if not scores:
@@ -85,7 +75,6 @@ class BaseBureauParser(ABC):
             accounts=accounts,
             scores=scores,
             inquiries=inquiries,
-            personal_info=personal_info,
             parse_warnings=warnings,
         )
 
@@ -95,30 +84,32 @@ class BaseBureauParser(ABC):
     def parse_date(text: str) -> Optional[date]:
         """Parse a date string from various bureau formats.
 
-        Handles: MM/DD/YYYY, MM/YYYY, Month YYYY, YYYY-MM-DD, MM-DD-YYYY
+        Handles: YYYY-MM-DD, MM/DD/YYYY, MM/YYYY, Month YYYY, MM-DD-YYYY.
+        Assumes US MM/DD/YYYY — correct for Equifax/TransUnion/Experian reports.
+        ISO YYYY-MM-DD is tried first as it is unambiguous.
         """
         text = text.strip()
         if not text or text == "-" or text.lower() in ("n/a", "na", "none", ""):
             return None
 
-        # MM/DD/YYYY or MM-DD-YYYY
-        m = re.match(r"(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})", text)
-        if m:
-            try:
-                return date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
-            except ValueError:
-                pass
-
-        # YYYY-MM-DD (ISO)
-        m = re.match(r"(\d{4})-(\d{2})-(\d{2})", text)
+        # YYYY-MM-DD (ISO) — tried first as unambiguous
+        m = re.match(r"(\d{4})-(\d{2})-(\d{2})$", text)
         if m:
             try:
                 return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
             except ValueError:
                 pass
 
+        # MM/DD/YYYY or MM-DD-YYYY
+        m = re.match(r"(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$", text)
+        if m:
+            try:
+                return date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+            except ValueError:
+                pass
+
         # MM/YYYY
-        m = re.match(r"(\d{1,2})[/\-](\d{4})", text)
+        m = re.match(r"(\d{1,2})[/\-](\d{4})$", text)
         if m:
             try:
                 return date(int(m.group(2)), int(m.group(1)), 1)
@@ -134,7 +125,7 @@ class BaseBureauParser(ABC):
             "oct": 10, "october": 10, "nov": 11, "november": 11,
             "dec": 12, "december": 12,
         }
-        m = re.match(r"(\w+)\s+(\d{4})", text)
+        m = re.match(r"(\w+)\s+(\d{4})$", text)
         if m:
             month_str = m.group(1).lower()
             if month_str in months:
