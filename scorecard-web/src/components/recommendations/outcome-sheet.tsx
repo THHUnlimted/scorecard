@@ -25,7 +25,7 @@ export function OutcomeSheet({ productId, productName, onClose }: OutcomeSheetPr
         product_id: productId,
         outcome,
         credit_line_amount:
-          outcome === "approved" && creditLineInput
+          outcome === "approved" && creditLineInput && !isNaN(parseFloat(creditLineInput))
             ? Math.round(parseFloat(creditLineInput) * 100)
             : undefined,
         denial_reason: outcome === "denied" && denialReason ? denialReason : undefined,

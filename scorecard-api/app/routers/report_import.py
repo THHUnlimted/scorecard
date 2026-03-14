@@ -6,6 +6,7 @@ GET /{import_id} — get import detail
 """
 
 import logging
+import os
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy.orm import Session
@@ -23,10 +24,17 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
 UPLOAD_LIMIT = "5/minute"
+READ_LIMIT = "30/minute"
 MAX_FILE_SIZE = settings.max_upload_size_mb * 1024 * 1024  # Convert MB to bytes
 
 
-def _import_to_response(imp: CreditReportImport) -> ReportImportResponse:
+def _correlation_id(request: Request) -> str:
+    return getattr(request.state, "correlation_id", "unknown")
+
+
+def _import_to_response(
+    imp: CreditReportImport, correlation_id: str | None = None
+) -> ReportImportResponse:
     return ReportImportResponse(
         id=imp.id,
         bureau=imp.bureau,
@@ -39,6 +47,9 @@ def _import_to_response(imp: CreditReportImport) -> ReportImportResponse:
         error_message=imp.error_message,
         parse_warnings=imp.parse_warnings or [],
         created_at=imp.created_at,
+        correlation_id=correlation_id,
+        file_name=imp.file_name,
+        import_summary=imp.import_summary,
     )
 
 
@@ -66,18 +77,24 @@ async def upload_credit_report(
             },
         )
 
-    # Read file content
-    file_bytes = await file.read()
-
-    # Validate file size
-    if len(file_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail={
-                "error_code": "FILE_TOO_LARGE",
-                "message": f"File exceeds maximum size of {settings.max_upload_size_mb}MB.",
-            },
-        )
+    # Read file in chunks — abort early if oversized
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(8192)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail={
+                    "error_code": "FILE_TOO_LARGE",
+                    "message": f"File exceeds maximum size of {settings.max_upload_size_mb}MB.",
+                },
+            )
+        chunks.append(chunk)
+    file_bytes = b"".join(chunks)
 
     if len(file_bytes) == 0:
         raise HTTPException(
@@ -88,19 +105,30 @@ async def upload_credit_report(
             },
         )
 
+    # Validate magic bytes — authoritative PDF check
+    if not file_bytes[:5] == b"%PDF-":
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "INVALID_FILE_TYPE",
+                "message": "Only PDF files are accepted. Please upload a .pdf credit report.",
+            },
+        )
+
     # Run import pipeline
     service = ReportImportService()
     import_record = service.import_report(
         user_id=user_id,
         file_bytes=file_bytes,
-        file_name=file.filename or "credit_report.pdf",
+        file_name=os.path.basename(file.filename or "credit_report.pdf")[:255],
         db=db,
     )
 
-    return _import_to_response(import_record)
+    return _import_to_response(import_record, correlation_id=_correlation_id(request))
 
 
 @router.get("", response_model=ReportImportListResponse)
+@limiter.limit(READ_LIMIT)
 def list_report_imports(
     request: Request,
     limit: int = Query(default=10, ge=1, le=50),
@@ -118,13 +146,15 @@ def list_report_imports(
     total = query.count()
     imports = query.offset(offset).limit(limit).all()
 
+    cid = _correlation_id(request)
     return ReportImportListResponse(
-        imports=[_import_to_response(i) for i in imports],
+        imports=[_import_to_response(i, correlation_id=cid) for i in imports],
         total=total,
     )
 
 
 @router.get("/{import_id}", response_model=ReportImportResponse)
+@limiter.limit(READ_LIMIT)
 def get_report_import(
     import_id: str,
     request: Request,
@@ -149,4 +179,4 @@ def get_report_import(
             },
         )
 
-    return _import_to_response(import_record)
+    return _import_to_response(import_record, correlation_id=_correlation_id(request))

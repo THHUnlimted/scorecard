@@ -2,15 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useCreateAccount } from "@/hooks/use-accounts";
-
-const ACCOUNT_TYPES = [
-  { value: "credit_card", label: "Credit Card" },
-  { value: "auto_loan", label: "Auto Loan" },
-  { value: "mortgage", label: "Mortgage" },
-  { value: "student_loan", label: "Student Loan" },
-  { value: "personal_loan", label: "Personal Loan" },
-  { value: "home_equity", label: "Home Equity" },
-] as const;
+import { ACCOUNT_TYPES } from "@/lib/score-sources";
 
 const LOAN_TYPES = new Set(["auto_loan", "mortgage", "student_loan", "personal_loan", "home_equity"]);
 
@@ -86,9 +78,12 @@ export function AddAccountCard() {
       e.preventDefault();
       if (!canSubmit) return;
 
-      const balance = form.balance ? parseFloat(form.balance) : null;
-      const limit = form.creditLimit ? parseFloat(form.creditLimit) : null;
-      const payment = form.monthlyPayment ? parseFloat(form.monthlyPayment) : null;
+      const rawBalance = form.balance ? parseFloat(form.balance) : null;
+      const balance = rawBalance !== null && !isNaN(rawBalance) ? rawBalance : null;
+      const rawLimit = form.creditLimit ? parseFloat(form.creditLimit) : null;
+      const limit = rawLimit !== null && !isNaN(rawLimit) ? rawLimit : null;
+      const rawPayment = form.monthlyPayment ? parseFloat(form.monthlyPayment) : null;
+      const payment = rawPayment !== null && !isNaN(rawPayment) ? rawPayment : null;
 
       createAccount.mutate(
         {

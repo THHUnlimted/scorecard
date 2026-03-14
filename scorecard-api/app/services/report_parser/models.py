@@ -60,5 +60,4 @@ class ParsedReport:
     accounts: list[ParsedAccount] = field(default_factory=list)
     scores: list[ParsedScore] = field(default_factory=list)
     inquiries: list[ParsedInquiry] = field(default_factory=list)
-    personal_info: dict = field(default_factory=dict)
     parse_warnings: list[str] = field(default_factory=list)

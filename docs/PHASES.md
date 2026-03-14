@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-14 (5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
 
 ---
 
@@ -232,6 +232,13 @@ The web app has never been deployed. All development through Phases 1–4 has be
 - ~~Deferred: outcome/notification frontend UI (4f-patch skipped)~~ → ✅ Step 5a
 - Payment reminders stubbed (requires due_date on accounts)
 - Regulatory monitoring not built (Phase 6+)
+
+### Post-Phase 5 maintenance
+
+| Fix | Scope | Date |
+|---|---|---|
+| 5-post1 | Credit report imports: PDF upload endpoint, parser pipeline, security hardening, migration 0014–0015 | 2026-03-14 |
+| 5-post2 | L1–L9 bug fixes: parser logging, date regex hardening, filename sanitization, API client dedup, next/image, TransUnion bureau detection fix | 2026-03-14 |
 
 ### Known technical debt (entering Phase 6)
 

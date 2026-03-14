@@ -19,6 +19,9 @@ class ReportImportResponse(BaseModel):
     error_message: str | None = None
     parse_warnings: list[str] = []
     created_at: datetime
+    correlation_id: str | None = None
+    file_name: str | None = None
+    import_summary: dict | None = None
 
 
 class ReportImportListResponse(BaseModel):

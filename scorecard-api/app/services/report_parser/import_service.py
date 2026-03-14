@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pdfplumber
 from sqlalchemy.orm import Session
@@ -21,6 +21,13 @@ from app.services.report_parser import parse_credit_report
 from app.services.report_parser.models import ParsedAccount, ParsedReport
 
 logger = logging.getLogger(__name__)
+
+# Suppress pdfminer's extremely verbose DEBUG logging which dumps
+# every single PDF token and makes parsing take orders of magnitude
+# longer on real credit reports.
+for _noisy in ("pdfminer", "pdfminer.psparser", "pdfminer.pdfinterp",
+               "pdfminer.cmapdb", "pdfminer.pdfpage"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 # Valid enum values for direct comparison
@@ -146,24 +153,24 @@ class ReportImportService:
             logger.exception("Unexpected error during report import")
             db.rollback()
             import_record.status = ImportStatus.FAILED.value
-            import_record.error_message = f"Internal error: {type(e).__name__}: {e}"
+            import_record.error_message = "An internal error occurred while processing your report."
             db.commit()
             return import_record
+
+    MAX_PAGES = 200
 
     def _extract_text(self, file_bytes: bytes) -> str:
         """Extract text from PDF bytes using pdfplumber."""
         import io
 
-        # Suppress pdfminer's extremely verbose DEBUG logging which dumps
-        # every single PDF token and makes parsing take orders of magnitude
-        # longer on real credit reports.
-        for noisy in ("pdfminer", "pdfminer.psparser", "pdfminer.pdfinterp",
-                       "pdfminer.cmapdb", "pdfminer.pdfpage"):
-            logging.getLogger(noisy).setLevel(logging.WARNING)
-
         pages_text: list[str] = []
         with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
+            if len(pdf.pages) > self.MAX_PAGES:
+                raise ValueError(
+                    f"PDF has {len(pdf.pages)} pages (limit is {self.MAX_PAGES}). "
+                    "This does not appear to be a single credit report."
+                )
+            for page in pdf.pages[:self.MAX_PAGES]:
                 text = page.extract_text()
                 if text:
                     pages_text.append(text)
@@ -272,16 +279,24 @@ class ReportImportService:
         if pay_status:
             existing.payment_status = pay_status
 
-        # Update late payment counts (take the higher values)
-        existing.late_payments_30 = max(
-            existing.late_payments_30 or 0, parsed.late_payments_30
-        )
-        existing.late_payments_60 = max(
-            existing.late_payments_60 or 0, parsed.late_payments_60
-        )
-        existing.late_payments_90 = max(
-            existing.late_payments_90 or 0, parsed.late_payments_90
-        )
+        # Update late payment counts.
+        # Same bureau: replace with the newly parsed data so that parser
+        # fixes can correct previously overcounted values.
+        # Different bureau: keep the higher count (cross-bureau merge).
+        if existing.bureau == parsed.bureau:
+            existing.late_payments_30 = parsed.late_payments_30
+            existing.late_payments_60 = parsed.late_payments_60
+            existing.late_payments_90 = parsed.late_payments_90
+        else:
+            existing.late_payments_30 = max(
+                existing.late_payments_30 or 0, parsed.late_payments_30
+            )
+            existing.late_payments_60 = max(
+                existing.late_payments_60 or 0, parsed.late_payments_60
+            )
+            existing.late_payments_90 = max(
+                existing.late_payments_90 or 0, parsed.late_payments_90
+            )
 
         # Update dates if parsed has them
         if parsed.date_opened and not existing.date_opened:
@@ -321,7 +336,7 @@ class ReportImportService:
                 scoring_model=parsed_score.scoring_model,
                 score_value=parsed_score.score_value,
                 source=ScoreSource.CREDIT_REPORT_IMPORT.value,
-                score_date=parsed_score.score_date or datetime.now(),
+                score_date=parsed_score.score_date or datetime.now(timezone.utc),
             )
             db.add(score)
             created += 1
