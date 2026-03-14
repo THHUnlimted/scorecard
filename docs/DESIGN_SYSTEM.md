@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-03-10 (Step 5f — Phase 5 complete, tagged v0.5.0)
+> Last updated: 2026-03-13 (Landing page)
 
 ---
 
@@ -587,3 +587,48 @@ All section components receive data as **props** (page wires hooks → props). L
 - 6 debt-summary tests (total sum, grouping, UtilizationMeter, empty state, loading, CTA toast)
 - 5 credit-manager-chips tests (4 chips, Goals→diagnostic, Simulator→paths, Calendar→toast, Upgrade→toast)
 - 4 page tests (all sections rendered, loading skeletons, empty states, active path progress)
+
+---
+
+## Landing Page
+
+### Design Tokens (added to tailwind.config.ts)
+- `cyan-accent: "#00D4FF"` — gradient endpoints, accent highlights
+- `gray-1/2/3: "#F5F5F7"/"#E8E8EA"/"#D1D1D6"` — section backgrounds
+- `section/section-md/section-sm: "40px"/"32px"/"28px"` — responsive curved section radius
+
+### Curved Sections
+Shared `CurvedSection` component extracts repeated pattern: `mx-3 rounded-[40px] overflow-hidden shadow-lg -mt-5`. Three variants: `light` (white), `dark` (navy), `gray` (gray-1). Responsive radius: 40px desktop → 32px md → 28px sm.
+
+### GSAP Inventory
+All animations use GSAP 3 (`gsap` npm package):
+- **ScrollTrigger**: reveal on scroll (`start: "top 88%"`), parallax (`scrub: 1-2`)
+- **ScrollToPlugin**: smooth scroll to section IDs
+- **Safety pattern**: `gsap.context()` in `useEffect`, cleanup via `ctx.revert()`, refs only
+- **Reduced motion**: all components check `window.matchMedia('(prefers-reduced-motion: reduce)')`, skip GSAP if true
+
+### Reusable Components
+- **GaugeRing**: SVG circle gauge with gradient stroke, CSS `stroke-dashoffset` transition. Props: `percentage`, `triggered`, `size`, `strokeWidth`
+- **ComboScore**: Digit roller (0-9 strips per digit), CSS `translateY`, staggered 200ms delay. Props: `digits[]`, `triggered`
+- **FloatingCreditCard**: `forwardRef` card with variant (light/dark/blue), chip, dots, score pill
+- **SimulatorPhone**: Phone frame with notch, 5 scrolling screens, GSAP yoyo auto-scroll
+
+### Section Components (8 sections)
+1. **LandingHero**: Full-viewport, 6 floating cards with parallax, staggered fade-in, 2 CTAs
+2. **LandingDiagnostic**: GaugeRing + ComboScore + 5 factor badges with sin/cos parallax
+3. **LandingSimulator**: SimulatorPhone + 6 floating data chips, ScrollTrigger starts auto-scroll
+4. **LandingDisputes**: 3 dispute cards with fan animation (rotation + y offset, scrub 1)
+5. **LandingCards**: 5 credit cards with scanlines, brand names, match tags, parallax scrub 2
+6. **LandingStats**: 4 animated counters (GSAP proxy `{v:0}` → target, once)
+7. **LandingCTA**: 4 floating rectangles with parallax, "Start Building" → `/sign-up`
+8. **LandingFooter**: Static black footer, `rounded-t-[40px]`, logo + 4 links + disclaimer
+
+### Navigation
+- **LandingNav**: Sticky glassmorphism nav, hide-on-scroll (vanilla listener), 4 section links, Log In → `/sign-in`, Get Started → `scrollToSection('cta')`, mobile menu with `aria-expanded`
+
+### Tests (18 new, 290 total)
+- 5 landing-nav tests (section links, Log In href, Get Started, mobile aria, menu closed)
+- 4 landing-hero tests (headings, subtitle, CTAs, 6 floating cards)
+- 3 landing-diagnostic tests (heading, gauge SVG circles, 5 factor badges)
+- 2 combo-score tests (digit strip count, 0-9 spans per strip)
+- 4 landing-page tests (section IDs, nav, footer, hero)
