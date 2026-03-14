@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders, userEvent } from "@/test/test-utils";
 import { BureauScoreStrip } from "../bureau-score-strip";
 
@@ -44,7 +44,7 @@ describe("BureauScoreStrip", () => {
     expect(screen.getByText("FICO® Auto 8")).toBeInTheDocument();
   });
 
-  it("shows dash for null scores", async () => {
+  it("shows add score button for null scores", async () => {
     const user = userEvent.setup();
     const scores = [
       { bureau: "transunion" as const, score: 720, model: "FICO® 8", updatedLabel: "Updated Daily" },
@@ -55,6 +55,23 @@ describe("BureauScoreStrip", () => {
 
     await user.click(screen.getByRole("tab", { name: "Equifax" }));
 
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByTestId("add-score-equifax")).toBeInTheDocument();
+    expect(screen.getByText("+")).toBeInTheDocument();
+    expect(screen.getByText("Add Score")).toBeInTheDocument();
+  });
+
+  it("calls onAddScore with correct bureau when add button clicked", async () => {
+    const user = userEvent.setup();
+    const onAddScore = vi.fn();
+    const scores = [
+      { bureau: "transunion" as const, score: null, model: "FICO® 8", updatedLabel: "No data yet" },
+      { bureau: "equifax" as const, score: null, model: "FICO® 8", updatedLabel: "No data yet" },
+    ];
+
+    renderWithProviders(<BureauScoreStrip scores={scores} onAddScore={onAddScore} />);
+
+    await user.click(screen.getByTestId("add-score-transunion"));
+
+    expect(onAddScore).toHaveBeenCalledWith("transunion");
   });
 });
