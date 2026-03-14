@@ -217,5 +217,35 @@
 
 **Frontend:** XState (state machine visualization)
 
+### Shared Hooks (app-wide, not landing-specific)
+- `src/hooks/use-reduced-motion.ts` — `useReducedMotion()` boolean hook with `matchMedia` change listener. Use for any animated component.
+- `src/hooks/use-gsap-context.ts` — `useGsapContext(ref, setup, onReducedMotion?)` manages GSAP context lifecycle, `ScrollTrigger` registration, and reduced-motion guard. Use for any GSAP-animated component instead of manual `gsap.context()` + `useEffect`.
+
+### Landing Page (18 new components + 2 shared hooks)
+**Frontend (GSAP 3):** gsap (ScrollTrigger, ScrollToPlugin)
+
+**Components (`src/components/landing/`):**
+- `curved-section.tsx` — Shared section wrapper (light/dark/gray, responsive radius)
+- `floating-credit-card.tsx` — forwardRef card (light/dark/blue variants)
+- `gauge-ring.tsx` — SVG circle gauge with gradient stroke (`useId()` for unique gradient)
+- `combo-score.tsx` — Digit roller strips (0-9, staggered animation)
+- `simulator-phone.tsx` — Phone frame with auto-scrolling screens
+- `feature-checklist.tsx` — Reusable checkmark list (light/dark variants)
+- `landing-constants.ts` — `SECTION_IDS` enum for nav/section coordination
+- `landing-nav.tsx` — Sticky glassmorphism nav with mobile menu
+- `landing-hero.tsx` — Full-viewport hero with parallax cards
+- `landing-diagnostic.tsx` — Diagnostic section with gauge + factor badges
+- `landing-simulator.tsx` — Simulator section with phone + floating chips
+- `landing-disputes.tsx` — Dispute cards with fan animation
+- `landing-cards.tsx` — Credit card recommendations with scanlines
+- `landing-stats.tsx` — 4 animated counters
+- `landing-cta.tsx` — CTA section with floating decorative rectangles
+- `landing-footer.tsx` — Static black footer
+- `landing-page.tsx` — Client orchestrator (central plugin registration)
+
+**Utilities:** `src/lib/scroll-utils.ts` (GSAP ScrollToPlugin helper)
+
+**Tests:** 18 new (290 total across 69 test files)
+
 ### References only (not direct deps)
 json-rules-engine, moov-io/metro2, Prefect, OWASP ASVS/Cheat Sheets, CFPB templates/API, Credit Karma/NerdWallet patterns, task dependency patterns

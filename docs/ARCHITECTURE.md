@@ -322,6 +322,14 @@ Each method accepts structured input objects and returns structured output objec
 - All error messages returned to clients must be generic — log full exception details server-side only. Never include `type(e).__name__` or `str(e)` in client-facing error responses.
 - File upload endpoints must use explicit `@limiter.limit()` decorators (e.g., `5/minute` for uploads). Associated GET endpoints need explicit decorators too — either `@limiter.limit()` or `@limiter.exempt`.
 
+## Public Route Group
+
+The `(public)` route group serves unauthenticated pages without the protected layout (no tabbar, header, or OnboardingGuard). Routes:
+
+- `/` — Landing page (server component, `force-dynamic`, redirects authenticated users to `/home`, renders `<LandingPage />` client component)
+
+The landing page uses GSAP 3 (`gsap` package) for scroll-triggered animations with `prefers-reduced-motion` support. All animations use `gsap.context()` + `useEffect` cleanup pattern.
+
 ## iOS Transition Strategy (Phase 6)
 
 **Component mapping.** Maintain a correspondence map between React (web) and React Native (iOS). Same prop interfaces, native implementations for glassmorphism tabbar, vortex cards, and gauges.

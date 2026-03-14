@@ -119,6 +119,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
+- `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
+- `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
 - Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
 
 ### FastAPI / Python (Backend)
@@ -170,6 +172,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.
 - Zustand stores with `persist` middleware capture `window.localStorage` at module definition time. Component tests that transitively import a persisted store must mock the store via `vi.mock(...)` — do not import the real store. Standalone store tests use `beforeAll(async () => import(...))` to defer import after localStorage is mocked.
+- `window.matchMedia` is not available in jsdom. Global mock in `src/test/setup.tsx` returns `matches: false` by default. Components using `useReducedMotion()` hook are covered automatically.
+- Prefer `data-testid` attributes over Tailwind class-based selectors for test stability — utility classes are not semantic and cause false matches on nested elements.
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 

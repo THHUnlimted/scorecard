@@ -22,9 +22,16 @@ const config: Config = {
           light: "#FFB870",
         },
         "scorecard-bg": "#E8E8EA",
+        "cyan-accent": "#00D4FF",
+        "gray-1": "#F5F5F7",
+        "gray-2": "#E8E8EA",
+        "gray-3": "#D1D1D6",
       },
       borderRadius: {
         card: "22px",
+        section: "40px",
+        "section-md": "32px",
+        "section-sm": "28px",
       },
       fontFamily: {
         display: ["var(--font-playfair)", "serif"],
