@@ -1,5 +1,6 @@
 """Tests for the Equifax credit report parser."""
 
+import unittest.mock
 from datetime import date
 
 from app.services.report_parser.equifax_parser import EquifaxParser
@@ -174,6 +175,118 @@ class TestEquifaxParserInquiries:
     def test_no_inquiries_section(self):
         inquiries = self.parser.parse_inquiries("No inquiries here")
         assert inquiries == []
+
+
+class TestEquifaxPaymentHistoryLegend:
+    """The payment history legend must not be counted as late payments."""
+
+    def setup_method(self):
+        self.parser = EquifaxParser()
+
+    def test_legend_not_counted_as_late_payments(self):
+        """Equifax prints a legend after the grid explaining each symbol.
+
+        The legend text 'Paid on Time 30 30 Days Past Due 60 60 Days ...'
+        must NOT be interpreted as actual late payment data.
+        """
+        section = (
+            "AMERICAN EXPRESS\n"
+            "addr | phone Date Reported: 03/06/2026 | Balance: $595\n"
+            "Account Number: *9083 | Owner: Authorized User\n"
+            "Payment History\n"
+            "Year Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec\n"
+            "2026\n"
+            "2025\n"
+            "2024\n"
+            "Paid on Time 30 30 Days Past Due 60 60 Days Past Due "
+            "90 90 Days Past Due 120 120 Days Past Due\n"
+            "150 150 Days Past Due 180 180 Days Past Due V Voluntary "
+            "Surrender F Foreclosure C Collection Account\n"
+            "CO Charge Off B Included in Bankruptcy R Repossession "
+            "TN Too New to Rate No Data Available\n"
+            "24 Month History\n"
+        )
+        symbols = self.parser._extract_payment_history(section)
+        assert symbols == [], f"Legend symbols leaked: {symbols}"
+
+    def test_real_late_payments_still_detected(self):
+        """Late payments on the same line as a year are still counted."""
+        section = (
+            "SOME CREDITOR\n"
+            "addr | phone Date Reported: 01/01/2026\n"
+            "Payment History\n"
+            "Year Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec\n"
+            "2025  OK  OK  OK  OK  OK  30  OK  OK  OK  OK  OK  OK\n"
+            "Paid on Time 30 30 Days Past Due\n"
+            "24 Month History\n"
+        )
+        symbols = self.parser._extract_payment_history(section)
+        assert symbols == ["30"]
+
+
+class TestEquifaxHeaderRegex:
+    """M13: _ACCOUNT_HEADER_RE must not backtrack on pipeless text."""
+
+    def test_header_regex_no_backtrack_on_pipeless_text(self):
+        """Long text without pipe characters should not cause catastrophic backtracking."""
+        import re
+        import time
+        from app.services.report_parser.equifax_parser import EquifaxParser
+
+        parser = EquifaxParser()
+        # Construct text that would cause catastrophic backtracking with .*? + DOTALL:
+        # a valid-looking creditor name followed by many lines WITHOUT pipe characters
+        pathological = "SOME CREDITOR NAME\n" + ("no pipe here\n" * 200) + "Date Reported: 01/01/2026"
+
+        start = time.monotonic()
+        # The regex should either match quickly or not match — not hang
+        result = parser._ACCOUNT_HEADER_RE.search(pathological)
+        elapsed = time.monotonic() - start
+
+        # Should complete in under 1 second (catastrophic backtracking would take minutes)
+        assert elapsed < 1.0, f"Regex took {elapsed:.2f}s — possible backtracking"
+        # With the fix, this should NOT match because the pipe line is missing
+        assert result is None
+
+
+class TestEquifaxParserLogging:
+    """L1: parse_accounts logs when skipping unparseable sections."""
+
+    def setup_method(self):
+        self.parser = EquifaxParser()
+
+    def test_parse_accounts_logs_on_unparseable_section(self):
+        """When _parse_one_account raises, parse_accounts should log a warning."""
+        import logging
+
+        # Build text with a valid-looking section header but corrupt data
+        # that will cause _parse_one_account to be called but fail
+        corrupt_section = (
+            "Credit Accounts\n\n"
+            "BROKEN CREDITOR\n"
+            "addr | phone        Date Reported: INVALID\n"
+            "Account Number: *0000 | Owner: Individual\n"
+        )
+
+        with unittest.mock.patch.object(
+            self.parser,
+            "_parse_one_account",
+            side_effect=ValueError("test parse error"),
+        ):
+            with unittest.mock.patch(
+                "app.services.report_parser.equifax_parser.logger"
+            ) as mock_logger:
+                # Need at least one section to iterate
+                with unittest.mock.patch.object(
+                    self.parser,
+                    "_split_account_sections",
+                    return_value=["fake section"],
+                ):
+                    accounts = self.parser.parse_accounts(corrupt_section)
+
+                assert accounts == []
+                mock_logger.warning.assert_called_once()
+                assert "Skipping unparseable account section" in mock_logger.warning.call_args[0][0]
 
 
 class TestEquifaxFullParse:

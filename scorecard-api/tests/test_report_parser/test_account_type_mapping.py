@@ -2,6 +2,7 @@
 
 from app.services.report_parser.account_type_mapping import (
     count_late_payments,
+    extract_payment_symbols,
     map_account_type,
     map_payment_status,
     map_scoring_model,
@@ -169,6 +170,79 @@ class TestCountLatePayments:
     def test_dash_and_star_ignored(self):
         history = ["-", "*", "X"]
         assert count_late_payments(history) == (0, 0, 0)
+
+
+class TestExtractPaymentSymbols:
+    """extract_payment_symbols() filters dates and dollar amounts."""
+
+    def test_standalone_30_detected(self):
+        assert extract_payment_symbols("OK 30 OK") == ["30"]
+
+    def test_standalone_60_90_detected(self):
+        assert extract_payment_symbols("60 OK 90") == ["60", "90"]
+
+    def test_charge_off_detected(self):
+        assert extract_payment_symbols("OK CO OK") == ["CO"]
+
+    def test_120_150_180_detected(self):
+        assert extract_payment_symbols("120 150 180") == ["120", "150", "180"]
+
+    def test_date_mm_dd_yyyy_filtered(self):
+        """Dates like 01/30/2026 must not match as '30'."""
+        assert extract_payment_symbols("01/30/2026 OK OK") == []
+
+    def test_date_mm_dd_filtered(self):
+        """Partial dates like 12/30 must not match."""
+        assert extract_payment_symbols("12/30 OK OK") == []
+
+    def test_date_month_day_filtered(self):
+        """Calendar labels like 'Jan 30' must not match."""
+        assert extract_payment_symbols("Jan 30 OK Feb 28 OK") == []
+
+    def test_date_full_month_day_filtered(self):
+        assert extract_payment_symbols("January 30 OK OK") == []
+
+    def test_dollar_amount_filtered(self):
+        """Dollar amounts like $30 must not match."""
+        assert extract_payment_symbols("$30 OK $60 OK") == []
+
+    def test_dollar_amount_with_cents_filtered(self):
+        assert extract_payment_symbols("$30.00 OK $60.50") == []
+
+    def test_dollar_amount_with_comma_filtered(self):
+        assert extract_payment_symbols("$1,230 OK OK") == []
+
+    def test_mixed_real_and_false_positives(self):
+        """Real late indicators survive while false positives are removed."""
+        text = "OK 30 $30 01/30/2026 60 Jan 30"
+        result = extract_payment_symbols(text)
+        assert result == ["30", "60"]
+
+    def test_empty_text(self):
+        assert extract_payment_symbols("") == []
+
+    def test_no_late_symbols(self):
+        assert extract_payment_symbols("OK OK OK ND ND") == []
+
+    def test_balance_history_table_no_false_positives(self):
+        """Simulates balance history data leaking into the payment section."""
+        text = (
+            "01/30/2026 $1,530 $30 $60\n"
+            "12/30/2025 $1,600 $30 $30\n"
+            "11/30/2025 $1,700 $30 $30\n"
+            "10/30/2025 $1,800 $30 $30\n"
+            "09/30/2025 $1,800 $30 $30\n"
+            "08/30/2025 $1,800 $30 $30\n"
+            "07/30/2025 $1,800 $30 $30\n"
+            "06/30/2025 $1,800 $30 $30"
+        )
+        assert extract_payment_symbols(text) == []
+
+    def test_month_day_cross_line_not_filtered(self):
+        """Month name on one line, '30' on next line should still detect it."""
+        text = "Jun\n30\nOK"
+        result = extract_payment_symbols(text)
+        assert "30" in result
 
 
 class TestMapScoringModel:

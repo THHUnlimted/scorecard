@@ -17,8 +17,11 @@ Expected format (per account):
 
 from __future__ import annotations
 
+import logging
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 from app.services.report_parser.base_parser import BaseBureauParser
 from app.services.report_parser.models import (
@@ -29,6 +32,7 @@ from app.services.report_parser.models import (
 )
 from app.services.report_parser.account_type_mapping import (
     count_late_payments,
+    extract_payment_symbols,
     map_account_type,
     map_payment_status,
     map_scoring_model,
@@ -43,10 +47,10 @@ class EquifaxParser(BaseBureauParser):
     # Equifax separates accounts by all-caps creditor name lines followed
     # by an address line containing a pipe separator.
     _ACCOUNT_HEADER_RE = re.compile(
-        r"^([A-Z][A-Z &/\'\.\,\-]+)\n"  # ALL-CAPS creditor name
-        r"(?:.*?\|.*?)"                   # address | phone line
-        r".*?Date Reported:",             # start of data
-        re.MULTILINE | re.DOTALL,
+        r"^([A-Z][A-Z &/\'\.\,\-]+)\n"   # ALL-CAPS creditor name
+        r"(?:[^\n]*\|[^\n]*\n)"           # address | phone line (bounded to single line)
+        r"[^\n]*Date Reported:",          # start of data (bounded to single line)
+        re.MULTILINE,
     )
 
     # More reliable: split on the creditor header pattern
@@ -87,7 +91,8 @@ class EquifaxParser(BaseBureauParser):
                 if account and account.creditor_name:
                     accounts.append(account)
             except Exception:
-                continue  # Skip unparseable accounts
+                logger.warning("Skipping unparseable account section", exc_info=True)
+                continue
 
         return accounts
 
@@ -169,6 +174,9 @@ class EquifaxParser(BaseBureauParser):
         Year Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec
         2026                (blank = no data, or symbols like 30, 60, 90, CO)
         2025  30  60  90
+
+        Stops before the "24 Month History" table or other sections
+        that follow the grid, which would otherwise cause double-counting.
         """
         symbols: list[str] = []
 
@@ -179,14 +187,37 @@ class EquifaxParser(BaseBureauParser):
 
         hist_section = section[hist_start:]
 
-        # Find year rows with payment symbols
+        # Stop before the detailed history table / other sections
+        # that follow the grid to avoid double-counting late payments.
+        hist_lower = hist_section.lower()
+        for stop in [
+            "paid on time",
+            "24 month",
+            "month history",
+            "balance histor",
+            "payment status",
+            "contact info",
+            "additional info",
+            "comment",
+        ]:
+            idx = hist_lower.find(stop)
+            if idx > 0:
+                hist_section = hist_section[:idx]
+                hist_lower = hist_lower[:idx]
+
+        # Find year rows with payment symbols.
+        # Use [ \t]+ (not \s+) so the regex stays on the same line as the
+        # year — \s+ would cross the newline and capture the legend text
+        # ("Paid on Time 30 30 Days Past Due …") as payment data.
         year_lines = re.findall(
-            r"20\d{2}\s+(.*?)(?:\n|$)", hist_section
+            r"20\d{2}[ \t]+(.*?)(?:\n|$)", hist_section
         )
         for line in year_lines:
-            # Extract any symbols (30, 60, 90, 120, 150, 180, CO, etc.)
-            found = re.findall(r"\b(30|60|90|120|150|180|CO|V|F|C|B|R)\b", line)
+            # Use extract_payment_symbols to avoid false positives
+            # from dates and dollar amounts in the grid text
+            found = extract_payment_symbols(line)
             symbols.extend(found)
+
 
         return symbols
 
@@ -209,7 +240,7 @@ class EquifaxParser(BaseBureauParser):
                         bureau="equifax",
                         scoring_model=map_scoring_model("fico 8", "equifax"),
                         score_value=score_val,
-                        score_date=datetime.now(),
+                        score_date=datetime.now(timezone.utc),
                     ))
                     return scores  # Only take the first valid score
 
