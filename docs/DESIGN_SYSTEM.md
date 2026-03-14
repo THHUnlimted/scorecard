@@ -603,15 +603,21 @@ Shared `CurvedSection` component extracts repeated pattern: `mx-3 rounded-[40px]
 ### GSAP Inventory
 All animations use GSAP 3 (`gsap` npm package):
 - **ScrollTrigger**: reveal on scroll (`start: "top 88%"`), parallax (`scrub: 1-2`)
-- **ScrollToPlugin**: smooth scroll to section IDs
-- **Safety pattern**: `gsap.context()` in `useEffect`, cleanup via `ctx.revert()`, refs only
-- **Reduced motion**: all components check `window.matchMedia('(prefers-reduced-motion: reduce)')`, skip GSAP if true
+- **ScrollToPlugin**: smooth scroll to section IDs via `scrollToSection()` helper
+- **Safety pattern**: `useGsapContext(ref, setup, onReducedMotion?)` hook manages `gsap.context()` lifecycle, `ScrollTrigger` registration, cleanup, and reduced-motion guard. Components do NOT call `gsap.registerPlugin()` directly — central registration in `landing-page.tsx` and `use-gsap-context.ts`.
+- **Reduced motion**: `useReducedMotion()` hook (shared, app-wide) wraps `matchMedia` with change listener. `useGsapContext` consumes it internally. No inline `matchMedia` checks in components.
+
+### Shared Hooks (app-wide, in `src/hooks/`)
+- **useReducedMotion**: returns boolean, listens for runtime OS preference changes
+- **useGsapContext**: `(ref, setup, onReducedMotion?) → void` — scoped GSAP context with automatic cleanup
 
 ### Reusable Components
-- **GaugeRing**: SVG circle gauge with gradient stroke, CSS `stroke-dashoffset` transition. Props: `percentage`, `triggered`, `size`, `strokeWidth`
-- **ComboScore**: Digit roller (0-9 strips per digit), CSS `translateY`, staggered 200ms delay. Props: `digits[]`, `triggered`
-- **FloatingCreditCard**: `forwardRef` card with variant (light/dark/blue), chip, dots, score pill
-- **SimulatorPhone**: Phone frame with notch, 5 scrolling screens, GSAP yoyo auto-scroll
+- **GaugeRing**: SVG circle gauge with gradient stroke, CSS `stroke-dashoffset` transition, `useId()` for unique gradient. Props: `percentage`, `triggered`, `size`, `strokeWidth`
+- **ComboScore**: Digit roller (0-9 strips per digit), CSS `translateY`, staggered 200ms delay, `DIGIT_HEIGHT_PX` constant. Props: `digits[]`, `triggered`
+- **FloatingCreditCard**: `forwardRef` card with variant (light/dark/blue), consolidated variant style record (card/dot/pill/label). Props: `variant`, `score`, `label`, `className`
+- **SimulatorPhone**: Phone frame with notch, 5 scrolling screens, GSAP yoyo auto-scroll, scoped context + stale ref cleanup
+- **FeatureChecklist**: Checkmark bullet list with light/dark variants, used in 4 sections. Props: `items[]`, `variant`
+- **SECTION_IDS**: Constants object in `landing-constants.ts` — coordinates nav links with section `id` attributes
 
 ### Section Components (8 sections)
 1. **LandingHero**: Full-viewport, 6 floating cards with parallax, staggered fade-in, 2 CTAs
@@ -624,7 +630,7 @@ All animations use GSAP 3 (`gsap` npm package):
 8. **LandingFooter**: Static black footer, `rounded-t-[40px]`, logo + 4 links + disclaimer
 
 ### Navigation
-- **LandingNav**: Sticky glassmorphism nav, hide-on-scroll (vanilla listener), 4 section links, Log In → `/sign-in`, Get Started → `scrollToSection('cta')`, mobile menu with `aria-expanded`
+- **LandingNav**: Sticky glassmorphism nav, rAF-throttled hide-on-scroll, `SECTION_IDS` constants, 4 section links, Log In → `/sign-in`, Get Started → `scrollToSection('cta')`, mobile menu with `aria-expanded`
 
 ### Tests (18 new, 290 total)
 - 5 landing-nav tests (section links, Log In href, Get Started, mobile aria, menu closed)

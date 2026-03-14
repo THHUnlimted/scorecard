@@ -328,7 +328,7 @@ The `(public)` route group serves unauthenticated pages without the protected la
 
 - `/` — Landing page (server component, `force-dynamic`, redirects authenticated users to `/home`, renders `<LandingPage />` client component)
 
-The landing page uses GSAP 3 (`gsap` package) for scroll-triggered animations with `prefers-reduced-motion` support. All animations use `gsap.context()` + `useEffect` cleanup pattern.
+The landing page uses GSAP 3 (`gsap` package) for scroll-triggered animations. All animated components use the `useGsapContext(ref, setup, onReducedMotion?)` hook from `src/hooks/use-gsap-context.ts`, which manages `gsap.context()` lifecycle, `ScrollTrigger` registration, cleanup, and `prefers-reduced-motion` guard via the `useReducedMotion()` hook. Components do not call `gsap.registerPlugin()` directly.
 
 ## iOS Transition Strategy (Phase 6)
 
