@@ -390,7 +390,7 @@ class TestSpecialRequirements:
         results = _evaluate_special_requirements(profile, product)
 
         assert len(results) == 1
-        assert results[0].status == "unknown"
+        assert results[0].status == "info"
 
     def test_secured_deposit_info(self):
         from app.services.approval_matching import _evaluate_special_requirements, build_user_credit_profile
