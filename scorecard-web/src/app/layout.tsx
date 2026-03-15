@@ -57,6 +57,8 @@ export default function RootLayout({
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
       afterSignOutUrl="/"
+      signInFallbackRedirectUrl="/home"
+      signUpFallbackRedirectUrl="/home"
     >
       <AuthTokenProvider>{content}</AuthTokenProvider>
     </ClerkProvider>

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useOnboardingStore, type OnboardingAccount } from "@/stores/use-onboarding-store";
 import { useCreateProfile } from "@/hooks/use-users";
 import { useCreateScore } from "@/hooks/use-scores";
 import { useCreateAccount } from "@/hooks/use-accounts";
+import { useUploadReport } from "@/hooks/use-report-import";
+import type { ReportImportResponse } from "@/lib/api-client";
 import {
   SCORE_SOURCES,
   SCORING_MODELS,
@@ -15,6 +17,14 @@ import {
   ACCOUNT_TYPES,
 } from "@/lib/score-sources";
 import { api } from "@/lib/api-client";
+
+interface ManualScore {
+  id: string;
+  score_value: number;
+  scoring_model: string;
+  bureau: string;
+  source: string;
+}
 
 // ─── Ambient orb keyframes (injected via style tag) ──────────────
 const ambientStyles = `
@@ -90,6 +100,13 @@ export default function OnboardingPage() {
   const createScore = useCreateScore();
   const createAccount = useCreateAccount();
 
+  const uploadReport = useUploadReport();
+  const reportInputRef = useRef<HTMLInputElement>(null);
+  const [reportResults, setReportResults] = useState<ReportImportResponse[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const [addedScores, setAddedScores] = useState<ManualScore[]>([]);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingProfile, setIsCheckingProfile] = useState(false);
 
@@ -126,6 +143,37 @@ export default function OnboardingPage() {
     resetAccountForm();
   };
 
+  const handleReportFile = (file: File) => {
+    setUploadError(null);
+    if (file.type !== "application/pdf") {
+      setUploadError("Only PDF files are accepted");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setUploadError("File too large (max 20MB)");
+      return;
+    }
+    uploadReport.mutate(file, {
+      onSuccess: (data) => {
+        setReportResults((prev) => [...prev, data]);
+      },
+    });
+  };
+
+  const handleAddManualScore = () => {
+    if (!scoreValid || scoreValue === null || !scoringModel || !bureau) return;
+    setAddedScores((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), score_value: scoreValue, scoring_model: scoringModel, bureau, source: "manual_entry" },
+    ]);
+    // Reset form for next entry
+    useOnboardingStore.setState({ scoreValue: null, scoreSource: null, scoringModel: null, bureau: null });
+  };
+
+  const removeManualScore = (id: string) => {
+    setAddedScores((prev) => prev.filter((s) => s.id !== id));
+  };
+
   const scoreValid =
     scoreSource &&
     scoreValue !== null &&
@@ -133,6 +181,9 @@ export default function OnboardingPage() {
     scoreValue <= 850 &&
     scoringModel &&
     bureau;
+
+  // Allow continuing if at least one score was added or one report uploaded
+  const canContinueFromScore = addedScores.length > 0 || reportResults.length > 0;
 
   const handleExistingAccount = async () => {
     setIsCheckingProfile(true);
@@ -150,22 +201,24 @@ export default function OnboardingPage() {
   };
 
   const handleSubmit = async () => {
-    if (!scoringModel || !bureau || scoreValue === null) return;
+    if (addedScores.length === 0 && reportResults.length === 0) return;
     setIsSubmitting(true);
     try {
       await createProfile.mutateAsync({
         preferences: { goal_type: goalType },
       });
 
-      await createScore.mutateAsync({
-        score_value: scoreValue,
-        scoring_model: scoringModel,
-        bureau: bureau,
-        source: "manual_entry",
-      });
-
-      await Promise.all(
-        accounts.map((acct) =>
+      // Scores and accounts can run in parallel — both depend on profile, not each other
+      await Promise.all([
+        ...addedScores.map((s) =>
+          createScore.mutateAsync({
+            score_value: s.score_value,
+            scoring_model: s.scoring_model,
+            bureau: s.bureau,
+            source: s.source,
+          })
+        ),
+        ...accounts.map((acct) =>
           createAccount.mutateAsync({
             creditor_name: acct.creditor_name,
             account_type: acct.account_type,
@@ -173,8 +226,8 @@ export default function OnboardingPage() {
             credit_limit: acct.credit_limit,
             monthly_payment: acct.monthly_payment,
           })
-        )
-      );
+        ),
+      ]);
 
       completeOnboarding();
       router.push("/credit-builder/diagnostic");
@@ -191,7 +244,6 @@ export default function OnboardingPage() {
   const bureauLocked = selectedSource?.bureau != null;
 
   const goalLabel = GOAL_TYPES.find((g) => g.value === goalType)?.label;
-  const modelLabel = SCORING_MODELS.find((m) => m.value === scoringModel)?.label;
 
   return (
     <>
@@ -315,6 +367,32 @@ export default function OnboardingPage() {
                 </select>
               </div>
 
+              {/* Add Score button */}
+              <button
+                onClick={handleAddManualScore}
+                disabled={!scoreValid}
+                className="mt-4 w-full rounded-xl bg-blue-600/80 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600/80"
+              >
+                + Add Score
+              </button>
+
+              {/* Added scores list */}
+              {addedScores.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {addedScores.map((s) => (
+                    <div key={s.id} className="flex items-center justify-between rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2">
+                      <div>
+                        <p className="text-sm font-medium text-white">{s.score_value}</p>
+                        <p className="text-xs text-white/40">
+                          {SCORING_MODELS.find((m) => m.value === s.scoring_model)?.label} · {BUREAUS.find((b) => b.value === s.bureau)?.label}
+                        </p>
+                      </div>
+                      <button onClick={() => removeManualScore(s.id)} className="text-white/40 hover:text-red-400">&times;</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <a
                 href="/scores/sources"
                 target="_blank"
@@ -324,9 +402,82 @@ export default function OnboardingPage() {
                 Where do I find my score?
               </a>
 
+              {/* ── Or upload credit report ── */}
+              <div className="mt-6 flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/15" />
+                <span className="text-xs text-white/40">or</span>
+                <div className="h-px flex-1 bg-white/15" />
+              </div>
+
+              <div className="mt-4">
+                <input
+                  ref={reportInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleReportFile(file);
+                    if (reportInputRef.current) reportInputRef.current.value = "";
+                  }}
+                  className="hidden"
+                />
+
+                {/* Uploaded report results */}
+                {reportResults.length > 0 && (
+                  <div className="space-y-2 mb-3">
+                    {reportResults.map((r, i) => (
+                      <div key={i} className="rounded-xl border border-green-500/30 bg-green-500/10 p-3">
+                        <div className="flex items-center gap-2">
+                          <svg className="h-4 w-4 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                          </svg>
+                          <p className="text-xs font-medium text-green-300">
+                            {r.bureau ? `${r.bureau.charAt(0).toUpperCase() + r.bureau.slice(1)}` : "Report"} — {r.scores_created} score{r.scores_created !== 1 ? "s" : ""}, {r.accounts_created} account{r.accounts_created !== 1 ? "s" : ""}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Upload button (always shown for adding more) */}
+                <button
+                  onClick={() => reportInputRef.current?.click()}
+                  disabled={uploadReport.isPending}
+                  className="w-full rounded-xl border border-dashed border-white/20 py-4 text-center transition-colors hover:border-white/40 hover:bg-white/[0.03] disabled:opacity-60"
+                >
+                  {uploadReport.isPending ? (
+                    <span className="flex items-center justify-center gap-2 text-sm text-white/60">
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      Processing report...
+                    </span>
+                  ) : (
+                    <>
+                      <svg className="mx-auto h-6 w-6 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                      </svg>
+                      <p className="mt-1.5 text-sm text-white/50">
+                        <span className="font-medium text-blue-400">
+                          {reportResults.length > 0 ? "Upload another report" : "Upload credit report"}
+                        </span> (PDF)
+                      </p>
+                    </>
+                  )}
+                </button>
+
+                {uploadError && (
+                  <p className="mt-2 text-sm text-red-400">{uploadError}</p>
+                )}
+                {uploadReport.isError && !uploadError && (
+                  <p className="mt-2 text-sm text-red-400">
+                    {uploadReport.error?.message ?? "Upload failed"}
+                  </p>
+                )}
+              </div>
+
               <button
                 onClick={() => setSlide(2)}
-                disabled={!scoreValid}
+                disabled={!canContinueFromScore}
                 className="mt-4 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600"
               >
                 Continue
@@ -508,9 +659,12 @@ export default function OnboardingPage() {
 
               <div className="mt-6 space-y-2 text-left">
                 <div className="rounded-xl border border-white/[0.15] bg-white/[0.05] px-4 py-3">
-                  <p className="text-xs text-white/40">Score</p>
+                  <p className="text-xs text-white/40">Scores</p>
                   <p className="text-sm font-medium text-white">
-                    {scoreValue} · {modelLabel}
+                    {addedScores.length > 0 && `${addedScores.length} manual`}
+                    {addedScores.length > 0 && reportResults.length > 0 && " + "}
+                    {reportResults.length > 0 && `${reportResults.length} imported`}
+                    {addedScores.length === 0 && reportResults.length === 0 && "—"}
                   </p>
                 </div>
                 {accounts.length > 0 && (
