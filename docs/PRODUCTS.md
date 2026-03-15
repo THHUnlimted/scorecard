@@ -93,7 +93,11 @@ Different products use different FICO models. The `preferred_scoring_model` + `p
 - **Chase 5/24:** Count `accounts_opened_last_24mo`, hard-fail if >=5
 - **pulls_all_three_bureaus:** Use lowest bureau score for evaluation
 - **secured_deposit:** Info-only display (no scoring impact)
-- **Unknown keys:** Return `status: "unknown"` (graceful degradation)
+- **max_new_accounts_24mo:** Evaluated against profile, pass/fail with count
+- **max_*_cards patterns:** Dynamic handler for issuer card limits (e.g., `max_amex_credit_cards`, `max_capital_one_cards`, `max_discover_cards`) — shows limit as info
+- **20+ known keys with human-readable descriptions:** `charge_card`, `existing_amex_soft_pull`, `amex_apply_with_confidence`, `once_per_lifetime_bonus`, `one_card_per_5_days`, `two_cards_per_90_days`, `one_app_per_6mo`, `no_sapphire_bonus_48mo`, `no_current_sapphire`, `no_bonus_48mo`, `no_bonus_24mo`, `citi_48mo_bonus_rule`, `secured_deposit_required`, `requires_bank_account`, `no_pending_bankruptcy`, `student_status_required`, `good_grade_bonus`, `auto_review_6mo`, `auto_review_7mo`, `credit_tier`
+- **Metadata keys skipped:** `description`, `deposit_range_cents`, `credit_limit_cents`, `min_credit_limit` — these are config data, not user-facing requirements
+- **Unknown keys:** Fallback formats the key as Title Case (no longer shows raw `Requirement: key_name`)
 
 ### Dataclasses
 

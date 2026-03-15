@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ApprovalBadge } from "@/components/score-builder/approval-badge";
+import { formatEnumLabel } from "@/lib/format";
 import type { ProductRecommendation } from "@/lib/api-client";
 
 interface ProductCardProps {
@@ -91,7 +92,7 @@ export function ProductCard({
             </span>
           )}
           <span className="capitalize">
-            {product.category.replace(/_/g, " ")}
+            {formatEnumLabel(product.category)}
           </span>
         </div>
       </div>
@@ -108,7 +109,7 @@ export function ProductCard({
               <div className="flex items-center gap-1.5">
                 {criterionIcon(c.status)}
                 <span className="capitalize text-gray-700">
-                  {c.criterion.replace(/_/g, " ")}
+                  {formatEnumLabel(c.criterion)}
                 </span>
               </div>
               <span className="text-gray-500">

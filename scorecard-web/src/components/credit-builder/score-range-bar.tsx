@@ -1,6 +1,7 @@
 "use client";
 
 import type { ScoreRange } from "@/lib/api-client";
+import { formatScoringModel } from "@/lib/format";
 
 interface ScoreRangeBarProps {
   range: ScoreRange;
@@ -24,10 +25,10 @@ export function ScoreRangeBar({ range }: ScoreRangeBarProps) {
   const highPct = ((clamp(range.estimated_high) - min) / (max - min)) * 100;
 
   return (
-    <div className="rounded-lg bg-white p-3 shadow-sm" aria-label={`${range.scoring_model} score range`}>
+    <div className="rounded-lg bg-white p-3 shadow-sm" aria-label={`${formatScoringModel(range.scoring_model)} score range`}>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-navy">
-          {range.scoring_model}
+          {formatScoringModel(range.scoring_model)}
         </span>
         <span className={`text-xs font-semibold ${changeColor}`}>
           {range.change_low >= 0 ? "+" : ""}

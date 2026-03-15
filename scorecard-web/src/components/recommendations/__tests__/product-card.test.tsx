@@ -80,10 +80,10 @@ describe("ProductCard", () => {
     });
     render(<ProductCard recommendation={rec} onApply={vi.fn()} isApplying={false} />);
     // pass and fail should be shown, not_applicable should be filtered
-    expect(screen.getByText("credit score")).toBeInTheDocument();
-    expect(screen.getByText("utilization")).toBeInTheDocument();
+    expect(screen.getByText("Credit Score")).toBeInTheDocument();
+    expect(screen.getByText("Utilization")).toBeInTheDocument();
     // dti has not_applicable status — filtered out
-    expect(screen.queryByText("dti")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dti")).not.toBeInTheDocument();
   });
 
   it("apply button calls handler", () => {

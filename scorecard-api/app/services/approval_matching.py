@@ -441,6 +441,101 @@ def _evaluate_inquiry_criterion(
 # ---------------------------------------------------------------------------
 
 
+def _format_requirement_key(key: str) -> str:
+    """Convert a snake_case requirement key to a human-readable label."""
+    return key.replace("_", " ").title()
+
+
+# Keys that are metadata / configuration, not user-facing requirements
+_SKIP_KEYS = frozenset({
+    "description",
+    "deposit_range_cents",
+    "credit_limit_cents",
+    "min_credit_limit",
+})
+
+# Human-readable descriptions for known requirement keys
+_REQUIREMENT_DISPLAY: dict[str, tuple[str, str]] = {
+    # (description, detail)
+    "charge_card": (
+        "Charge card — no pre-set spending limit",
+        "Pay-in-full expected each month; no revolving balance",
+    ),
+    "existing_amex_soft_pull": (
+        "Existing Amex cardholders may get a soft pull",
+        "Amex typically does a soft pull for current cardholders",
+    ),
+    "amex_apply_with_confidence": (
+        "Apply With Confidence pre-check available",
+        "Check your approval odds without a hard inquiry",
+    ),
+    "once_per_lifetime_bonus": (
+        "One sign-up bonus per card per lifetime",
+        "You cannot receive the welcome bonus if you've had it before",
+    ),
+    "one_card_per_5_days": (
+        "Max one approval per 5 days",
+        "Amex limits approvals to one card every 5 days",
+    ),
+    "two_cards_per_90_days": (
+        "Max two approvals per 90 days",
+        "Amex limits approvals to two cards every 90 days",
+    ),
+    "one_app_per_6mo": (
+        "One application per 6 months",
+        "This issuer limits applications to once every 6 months",
+    ),
+    "no_sapphire_bonus_48mo": (
+        "No Sapphire bonus in past 48 months",
+        "Cannot have received a Sapphire sign-up bonus in the last 4 years",
+    ),
+    "no_current_sapphire": (
+        "Cannot hold another Sapphire card",
+        "You must not currently hold a Sapphire Preferred or Reserve",
+    ),
+    "no_bonus_48mo": (
+        "No bonus on this card family in past 48 months",
+        "Bonus restricted if you received one on the same card family recently",
+    ),
+    "no_bonus_24mo": (
+        "No bonus on this card in past 24 months",
+        "Bonus restricted if you received one on the same card recently",
+    ),
+    "citi_48mo_bonus_rule": (
+        "Citi 48-month bonus restriction",
+        "No bonus if you received one on the same card family in past 48 months",
+    ),
+    "secured_deposit_required": (
+        "Security deposit required",
+        "A refundable deposit is needed to open this card",
+    ),
+    "requires_bank_account": (
+        "Bank account required",
+        "You need a checking or savings account to apply",
+    ),
+    "no_pending_bankruptcy": (
+        "No pending bankruptcy",
+        "Applications are declined if you have a pending bankruptcy",
+    ),
+    "student_status_required": (
+        "Student status required",
+        "This card is designed for current students",
+    ),
+    "good_grade_bonus": (
+        "GPA bonus available",
+        "$20 statement credit each year your GPA is 3.0 or higher",
+    ),
+    "auto_review_6mo": (
+        "Automatic upgrade review after 6 months",
+        "Your account is reviewed for a credit line increase after 6 months",
+    ),
+    "auto_review_7mo": (
+        "Automatic upgrade review after 7 months",
+        "Your account is reviewed monthly for unsecured upgrade starting at 7 months",
+    ),
+}
+
+
 def _evaluate_special_requirements(
     profile: UserCreditProfile, product: Product
 ) -> list[SpecialRequirementResult]:
@@ -452,6 +547,10 @@ def _evaluate_special_requirements(
     results: list[SpecialRequirementResult] = []
 
     for key, value in reqs.items():
+        # Skip metadata keys that aren't user-facing requirements
+        if key in _SKIP_KEYS:
+            continue
+
         if key == "chase_5_24":
             count = profile.accounts_opened_last_24mo
             if count < 5:
@@ -470,7 +569,6 @@ def _evaluate_special_requirements(
                 ))
 
         elif key == "pulls_all_three_bureaus":
-            # Use lowest bureau score
             all_scores = []
             for bureau_scores in profile.scores_by_bureau.values():
                 all_scores.extend(bureau_scores.values())
@@ -497,12 +595,53 @@ def _evaluate_special_requirements(
                 detail=str(value) if value else None,
             ))
 
-        else:
+        elif key.startswith("max_") and key.endswith("_cards"):
+            # Issuer card limits: max_amex_credit_cards, max_capital_one_cards, etc.
+            issuer_part = key.replace("max_", "").replace("_cards", "").replace("_credit", "")
+            issuer_name = _format_requirement_key(issuer_part)
+            max_count = int(value) if isinstance(value, (int, float)) else value
             results.append(SpecialRequirementResult(
                 requirement_key=key,
-                status="unknown",
-                description=f"Requirement: {key}",
-                detail=str(value) if value else None,
+                status="info",
+                description=f"Max {max_count} {issuer_name} cards",
+                detail=f"This issuer limits you to {max_count} personal cards",
+            ))
+
+        elif key == "max_new_accounts_24mo":
+            max_count = int(value) if isinstance(value, (int, float)) else value
+            count = profile.accounts_opened_last_24mo
+            results.append(SpecialRequirementResult(
+                requirement_key=key,
+                status="pass" if count < max_count else "fail",
+                description=f"Max {max_count} new accounts in 24 months ({count} currently)",
+                detail=f"This issuer strongly weights low recent account openings",
+            ))
+
+        elif key == "credit_tier":
+            tier_label = str(value).title() if value else "Fair"
+            results.append(SpecialRequirementResult(
+                requirement_key=key,
+                status="info",
+                description=f"Designed for {tier_label} credit",
+                detail=f"This card targets applicants with {tier_label.lower()} credit profiles",
+            ))
+
+        elif key in _REQUIREMENT_DISPLAY:
+            desc, detail = _REQUIREMENT_DISPLAY[key]
+            results.append(SpecialRequirementResult(
+                requirement_key=key,
+                status="info",
+                description=desc,
+                detail=detail,
+            ))
+
+        else:
+            # Fallback: format the key nicely
+            results.append(SpecialRequirementResult(
+                requirement_key=key,
+                status="info",
+                description=_format_requirement_key(key),
+                detail=str(value) if value and value is not True else None,
             ))
 
     return results

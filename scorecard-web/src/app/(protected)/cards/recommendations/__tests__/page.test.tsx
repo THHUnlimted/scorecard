@@ -131,7 +131,7 @@ describe("RecommendationsPage", () => {
 
     renderWithProviders(<RecommendationsPage />);
     // Clicking a category tab should call the hook with new filters
-    fireEvent.click(screen.getByText("Travel"));
+    fireEvent.click(screen.getByRole("tab", { name: "Travel" }));
     // The component re-renders with the new category state
     expect(mockUseProductRecommendations).toHaveBeenCalled();
   });

@@ -239,6 +239,7 @@ The web app has never been deployed. All development through Phases 1–4 has be
 |---|---|---|
 | 5-post1 | Credit report imports: PDF upload endpoint, parser pipeline, security hardening, migration 0014–0015 | 2026-03-14 |
 | 5-post2 | L1–L9 bug fixes: parser logging, date regex hardening, filename sanitization, API client dedup, next/image, TransUnion bureau detection fix | 2026-03-14 |
+| 5-post3 | Recommendations page fixes: encrypted email crash fix, real product seeding, Score Builder rewired from mock→API, underscore formatting cleanup, special requirements display | 2026-03-14 |
 
 ### Known technical debt (entering Phase 6)
 

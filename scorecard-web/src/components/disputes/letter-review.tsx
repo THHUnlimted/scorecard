@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { LetterDetailResponse } from "@/lib/api-client";
 import { api } from "@/lib/api-client";
 import { formatLetterType } from "@/lib/dispute-states";
+import { formatEnumLabel } from "@/lib/format";
 
 interface LetterReviewProps {
   letters: LetterDetailResponse[];
@@ -138,7 +139,7 @@ export function LetterReview({ letters }: LetterReviewProps) {
           {content.sections?.map((section, i) => (
             <div key={i} className="border-l-2 border-electric-blue/20 pl-4">
               <p className="text-xs font-medium uppercase text-gray-500">
-                {section.section_name.replace(/_/g, " ")}
+                {formatEnumLabel(section.section_name)}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-gray-700 whitespace-pre-wrap">
                 {section.content}
