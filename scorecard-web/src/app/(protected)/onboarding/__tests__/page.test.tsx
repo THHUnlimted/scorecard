@@ -107,7 +107,12 @@ vi.mock("@/stores/use-onboarding-store", () => {
       const full = getAll();
       return selector ? selector(full) : full;
     },
-    { getState: () => getAll() }
+    {
+      getState: () => getAll(),
+      setState: (partial: Record<string, unknown>) => {
+        Object.assign(storeRef.current, partial);
+      },
+    }
   );
   return { useOnboardingStore: hook };
 });
@@ -196,7 +201,8 @@ describe("OnboardingPage", () => {
     expect(continueBtn).toBeDisabled();
   });
 
-  it("continue enabled when score valid", () => {
+  it("continue enabled when score valid", async () => {
+    const user = userEvent.setup();
     storeRef.current = {
       ...storeRef.current,
       currentSlide: 1,
@@ -207,7 +213,14 @@ describe("OnboardingPage", () => {
     };
     renderWithProviders(<OnboardingPage />);
 
+    // Continue is disabled until a score is added to the list
     const continueBtn = screen.getByText("Continue");
+    expect(continueBtn).toBeDisabled();
+
+    // Click "+ Add Score" to add the score to the list
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Now Continue should be enabled
     expect(continueBtn).not.toBeDisabled();
   });
 
@@ -262,39 +275,11 @@ describe("OnboardingPage", () => {
     expect(goalBtn.className).toContain("border-blue-500/60");
   });
 
-  it("confirmation slide shows summary", () => {
-    storeRef.current = {
-      ...storeRef.current,
-      currentSlide: 4,
-      scoreValue: 720,
-      scoringModel: "vantage_3",
-      bureau: "transunion",
-      goalType: "general_improvement",
-      accounts: [
-        {
-          id: "a-1",
-          creditor_name: "Chase",
-          account_type: "credit_card",
-          current_balance: 1000,
-          credit_limit: 5000,
-          monthly_payment: null,
-        },
-      ],
-    };
-    renderWithProviders(<OnboardingPage />);
-
-    expect(screen.getByText("All Set")).toBeInTheDocument();
-    expect(screen.getByText(/720/)).toBeInTheDocument();
-    expect(screen.getByText("1 account")).toBeInTheDocument();
-    expect(screen.getByText("Build My Score")).toBeInTheDocument();
-    expect(screen.getByText("Go to Dashboard")).toBeInTheDocument();
-  });
-
-  it("Go to Dashboard calls API endpoints in order", async () => {
+  it("confirmation slide shows summary", async () => {
     const user = userEvent.setup();
     storeRef.current = {
       ...storeRef.current,
-      currentSlide: 4,
+      currentSlide: 1,
       scoreSource: "creditwise",
       scoreValue: 720,
       scoringModel: "vantage_3",
@@ -311,7 +296,51 @@ describe("OnboardingPage", () => {
         },
       ],
     };
-    renderWithProviders(<OnboardingPage />);
+    const { rerender } = renderWithProviders(<OnboardingPage />);
+
+    // Add a score on slide 1
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Navigate to confirmation slide (rerender preserves useState)
+    storeRef.current.currentSlide = 4;
+    rerender(<OnboardingPage />);
+
+    expect(screen.getByText("All Set")).toBeInTheDocument();
+    expect(screen.getByText(/1 manual/)).toBeInTheDocument();
+    expect(screen.getByText("1 account")).toBeInTheDocument();
+    expect(screen.getByText("Build My Score")).toBeInTheDocument();
+    expect(screen.getByText("Go to Dashboard")).toBeInTheDocument();
+  });
+
+  it("Go to Dashboard calls API endpoints in order", async () => {
+    const user = userEvent.setup();
+    storeRef.current = {
+      ...storeRef.current,
+      currentSlide: 1,
+      scoreSource: "creditwise",
+      scoreValue: 720,
+      scoringModel: "vantage_3",
+      bureau: "transunion",
+      goalType: "general_improvement",
+      accounts: [
+        {
+          id: "a-1",
+          creditor_name: "Chase",
+          account_type: "credit_card",
+          current_balance: 1000,
+          credit_limit: 5000,
+          monthly_payment: null,
+        },
+      ],
+    };
+    const { rerender } = renderWithProviders(<OnboardingPage />);
+
+    // Add a score on slide 1
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Navigate to confirmation slide
+    storeRef.current.currentSlide = 4;
+    rerender(<OnboardingPage />);
 
     await user.click(screen.getByText("Go to Dashboard"));
 
