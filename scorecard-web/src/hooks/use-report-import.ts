@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { accountKeys } from "@/hooks/use-accounts";
 import { scoreKeys } from "@/hooks/use-scores";
 import { diagnosticKeys } from "@/hooks/use-diagnostic";
+import { productKeys } from "@/hooks/use-products";
 
 // ─── Query keys ─────────────────────────────────────────────────
 
@@ -44,6 +45,7 @@ export function useUploadReport() {
       queryClient.invalidateQueries({ queryKey: accountKeys.all });
       queryClient.invalidateQueries({ queryKey: scoreKeys.all });
       queryClient.invalidateQueries({ queryKey: diagnosticKeys.all });
+      queryClient.invalidateQueries({ queryKey: productKeys.recommendations() });
 
       const parts: string[] = [];
       if (data.accounts_created > 0) parts.push(`${data.accounts_created} new account${data.accounts_created > 1 ? "s" : ""}`);

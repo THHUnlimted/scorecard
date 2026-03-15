@@ -118,6 +118,8 @@ These are known constraints and lessons from previous build steps. Follow them t
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
+- Clerk `<SignIn>` / `<SignUp>` must use `fallbackRedirectUrl` (not `forceRedirectUrl`). `forceRedirectUrl` unconditionally overrides all redirects, breaking page retention on refresh/navigation.
+- When wiping test user data from the database, also clear `scorecard-onboarding` from the browser's `localStorage` — the persisted `onboardingComplete: true` flag will otherwise bypass OnboardingGuard while the profile API returns 404.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 - `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
 - `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
