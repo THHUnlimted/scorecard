@@ -1151,9 +1151,7 @@ export const api = {
       }),
 
     getDetail: (id: string) =>
-      request<ProductResponse>(`/api/v1/products/${id}`, {
-        skipAuth: true,
-      }),
+      request<ProductResponse>(`/api/v1/products/${id}`),
 
     recommendations: (filters?: RecommendationFilters) =>
       request<RecommendationListResponse>("/api/v1/products/recommendations", {

@@ -13,19 +13,9 @@ import {
   OpportunityCards,
   DebtSummary,
 } from "@/components/home";
+import { formatScoringModel } from "@/lib/format";
 
 const bureauOrder = ["transunion", "equifax", "experian"] as const;
-
-const scoringModelDisplay: Record<string, string> = {
-  fico_2: "FICO\u00AE 2",
-  fico_4: "FICO\u00AE 4",
-  fico_5: "FICO\u00AE 5",
-  fico_8: "FICO\u00AE 8",
-  fico_auto_8: "FICO\u00AE Auto 8",
-  fico_bankcard_8: "FICO\u00AE Bankcard 8",
-  vantage_3: "VantageScore 3.0",
-  vantage_4: "VantageScore 4.0",
-};
 
 export default function HomePage() {
   const [addScoreBureau, setAddScoreBureau] = useState<
@@ -45,7 +35,7 @@ export default function HomePage() {
       bureau,
       score: match?.score_value ?? null,
       model: match?.scoring_model
-        ? (scoringModelDisplay[match.scoring_model] ?? match.scoring_model)
+        ? formatScoringModel(match.scoring_model)
         : "FICO\u00AE 8",
       updatedLabel: match?.score_date ? `Updated ${match.score_date}` : "No data yet",
     };
