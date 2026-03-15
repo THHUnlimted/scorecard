@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-14 (5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
+> Last updated: 2026-03-15 (5-post4 — score→recommendations wiring, onboarding multi-score, Clerk redirect fix, CI test fix)
 
 ---
 
@@ -264,6 +264,11 @@ The web app has never been deployed. All development through Phases 1–4 has be
 - `<SignIn>` and `<SignUp>` components changed from `forceRedirectUrl="/home"` to `fallbackRedirectUrl="/home"`
 - `ClerkProvider` in root layout updated with `signInFallbackRedirectUrl` and `signUpFallbackRedirectUrl`
 - Fix: `forceRedirectUrl` always overrode the saved redirect URL, causing all navigation to redirect to `/home` after any Clerk interaction
+
+**CI test fix:**
+- 3 onboarding tests (`page.test.tsx`) updated for multi-score flow: tests now click "+ Add Score" to populate component-local `addedScores` state before asserting Continue is enabled, checking confirmation summary, or verifying API calls on submit
+- Added `setState` to mock Zustand store (needed by `handleAddManualScore` which calls `useOnboardingStore.setState()` to reset the form)
+- Tests 2 and 3 use `rerender()` to switch from slide 1→4 while preserving `useState` state across re-renders
 
 ### Known technical debt (entering Phase 6)
 
