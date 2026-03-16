@@ -241,6 +241,7 @@ The web app has never been deployed. All development through Phases 1–4 has be
 | 5-post2 | L1–L9 bug fixes: parser logging, date regex hardening, filename sanitization, API client dedup, next/image, TransUnion bureau detection fix | 2026-03-14 |
 | 5-post3 | Recommendations page fixes: encrypted email crash fix, real product seeding, Score Builder rewired from mock→API, underscore formatting cleanup, special requirements display | 2026-03-14 |
 | 5-post4 | Score→recommendations wiring, onboarding multi-score + PDF upload, recommendations inline score adder, Clerk redirect fix | 2026-03-15 |
+| 5-post5 | Design mode (Clerk-free preview), onboarding welcome animations, multi-select goals, mortgage "Coming Soon", goalType→string[] | 2026-03-15 |
 
 ### 5-post4 — What was changed
 

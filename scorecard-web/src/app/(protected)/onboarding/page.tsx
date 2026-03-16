@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useOnboardingStore, type OnboardingAccount } from "@/stores/use-onboarding-store";
@@ -26,12 +26,175 @@ interface ManualScore {
   source: string;
 }
 
-// ─── Ambient orb keyframes (injected via style tag) ──────────────
+// ─── Ambient orb + welcome animation keyframes ──────────────────
 const ambientStyles = `
 @keyframes drift1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px,-20px); } }
 @keyframes drift2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-20px,30px); } }
 @keyframes drift3 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(15px,25px); } }
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(59,130,246,0.4), 0 0 60px rgba(59,130,246,0.1); }
+  50% { box-shadow: 0 0 30px rgba(59,130,246,0.6), 0 0 80px rgba(59,130,246,0.2); }
+}
+@keyframes ring-rotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes fade-up {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
 `;
+
+// ─── Animated score counter hook ─────────────────────────────────
+
+function useAnimatedScore() {
+  const [score, setScore] = useState(760);
+  const frameRef = useRef<number>();
+  const targetRef = useRef(760);
+  const currentRef = useRef(760);
+
+  const pickNewTarget = useCallback(() => {
+    const targets = [680, 695, 710, 725, 740, 755, 760, 770, 785, 800, 812];
+    let next: number;
+    do {
+      next = targets[Math.floor(Math.random() * targets.length)];
+    } while (next === targetRef.current);
+    targetRef.current = next;
+  }, []);
+
+  useEffect(() => {
+    let elapsed = 0;
+    let lastTime = performance.now();
+    const HOLD_MS = 3500;
+
+    const tick = (now: number) => {
+      const dt = now - lastTime;
+      lastTime = now;
+      elapsed += dt;
+
+      const diff = targetRef.current - currentRef.current;
+      if (Math.abs(diff) > 0.3) {
+        currentRef.current += diff * 0.02;
+        const rounded = Math.round(currentRef.current);
+        setScore((prev) => (prev === rounded ? prev : rounded));
+      } else if (currentRef.current !== targetRef.current) {
+        currentRef.current = targetRef.current;
+        setScore(targetRef.current);
+      }
+
+      if (elapsed > HOLD_MS && currentRef.current === targetRef.current) {
+        elapsed = 0;
+        pickNewTarget();
+      }
+
+      frameRef.current = requestAnimationFrame(tick);
+    };
+
+    frameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    };
+  }, [pickNewTarget]);
+
+  return score;
+}
+
+// ─── Welcome slide component ────────────────────────────────────
+
+function WelcomeSlide({
+  onGetStarted,
+  onExistingAccount,
+  isCheckingProfile,
+}: {
+  onGetStarted: () => void;
+  onExistingAccount: () => void;
+  isCheckingProfile: boolean;
+}) {
+  const animatedScore = useAnimatedScore();
+
+  const scoreRatio = (animatedScore - 300) / 550;
+  const ringGradient =
+    scoreRatio > 0.7
+      ? "from-emerald-400 via-blue-400 to-cyan-400"
+      : scoreRatio > 0.5
+        ? "from-blue-400 via-indigo-400 to-purple-400"
+        : "from-amber-400 via-orange-400 to-red-400";
+
+  return (
+    <div className="flex flex-col items-center text-center">
+      {/* Animated score ring */}
+      <div
+        className="relative mb-10 flex h-40 w-40 items-center justify-center"
+        style={{ animation: "fade-up 0.8s ease-out both" }}
+      >
+        <div
+          className={`absolute inset-0 rounded-full bg-gradient-to-r ${ringGradient} opacity-60 blur-sm`}
+          style={{ animation: "ring-rotate 8s linear infinite" }}
+        />
+        <div className="absolute inset-[3px] rounded-full bg-[#04040E]" />
+        <span
+          className="relative font-display text-5xl font-bold tabular-nums"
+          style={{
+            background: `linear-gradient(135deg, #fff 30%, rgba(147,197,253,0.9) 100%)`,
+            WebkitBackgroundClip: "text",
+            WebkitTextFillColor: "transparent",
+          }}
+        >
+          {animatedScore}
+        </span>
+      </div>
+
+      <h1
+        className="font-display text-4xl font-bold text-white"
+        style={{ animation: "fade-up 0.8s ease-out 0.2s both" }}
+      >
+        Scorecard
+      </h1>
+
+      <p
+        className="mt-3 text-sm tracking-wide"
+        style={{ animation: "fade-up 0.8s ease-out 0.4s both" }}
+      >
+        <span className="text-white/60">Credit </span>
+        <span
+          className="font-semibold"
+          style={{
+            background: "linear-gradient(90deg, rgba(147,197,253,0.8) 0%, #fff 25%, rgba(147,197,253,0.8) 50%, #fff 75%, rgba(147,197,253,0.8) 100%)",
+            backgroundSize: "200% auto",
+            WebkitBackgroundClip: "text",
+            WebkitTextFillColor: "transparent",
+            animation: "shimmer 3s linear infinite",
+          }}
+        >
+          Intelligence
+        </span>
+      </p>
+
+      <button
+        onClick={onGetStarted}
+        className="mt-12 w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 py-4 text-sm font-semibold text-white transition-all hover:from-blue-500 hover:to-blue-400 active:scale-[0.98]"
+        style={{
+          animation: "fade-up 0.8s ease-out 0.6s both, pulse-glow 3s ease-in-out 1.4s infinite",
+        }}
+      >
+        Get Started
+      </button>
+
+      <button
+        onClick={onExistingAccount}
+        disabled={isCheckingProfile}
+        className="mt-4 text-sm text-white/40 transition-colors hover:text-white/70 disabled:opacity-50"
+        style={{ animation: "fade-up 0.8s ease-out 0.8s both" }}
+      >
+        {isCheckingProfile ? "Checking..." : "I already have an account"}
+      </button>
+    </div>
+  );
+}
 
 // ─── Sub-components ──────────────────────────────────────────────
 
@@ -94,7 +257,7 @@ export default function OnboardingPage() {
   const goalType = useOnboardingStore((s) => s.goalType);
   const {
     setSlide, setScoreSource, setScoreValue, setScoringModel,
-    setBureau, addAccount, removeAccount, setGoalType, completeOnboarding,
+    setBureau, addAccount, removeAccount, toggleGoal, completeOnboarding,
   } = useOnboardingStore.getState();
   const createProfile = useCreateProfile();
   const createScore = useCreateScore();
@@ -205,7 +368,7 @@ export default function OnboardingPage() {
     setIsSubmitting(true);
     try {
       await createProfile.mutateAsync({
-        preferences: { goal_type: goalType },
+        preferences: { goal_type: goalType[0] ?? null },
       });
 
       // Scores and accounts can run in parallel — both depend on profile, not each other
@@ -243,12 +406,12 @@ export default function OnboardingPage() {
   const modelLocked = selectedSource?.scoringModel != null;
   const bureauLocked = selectedSource?.bureau != null;
 
-  const goalLabel = GOAL_TYPES.find((g) => g.value === goalType)?.label;
+  const goalLabels = GOAL_TYPES.filter((g) => goalType.includes(g.value)).map((g) => g.label);
 
   return (
     <>
       <style>{ambientStyles}</style>
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#04040E]">
+      <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden bg-[#04040E] py-12">
         {/* Ambient orbs */}
         <div
           className="pointer-events-none absolute left-[-10%] top-[10%] h-[400px] w-[400px] rounded-full bg-blue-600/20 blur-[80px]"
@@ -267,30 +430,11 @@ export default function OnboardingPage() {
         <div className="relative w-full max-w-[400px] px-6">
           {/* ─── Slide 0: Welcome ─── */}
           {currentSlide === 0 && (
-            <div className="flex flex-col items-center text-center">
-              {/* Score preview ring */}
-              <div className="relative mb-8 flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-br from-blue-500/30 to-purple-500/20 shadow-lg shadow-blue-500/10">
-                <span className="font-display text-4xl font-bold text-white">760</span>
-              </div>
-
-              <h1 className="font-display text-3xl font-bold text-white">Scorecard</h1>
-              <p className="mt-2 text-sm text-white/60">Credit Intelligence</p>
-
-              <button
-                onClick={() => setSlide(1)}
-                className="mt-10 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
-              >
-                Get Started
-              </button>
-
-              <button
-                onClick={handleExistingAccount}
-                disabled={isCheckingProfile}
-                className="mt-3 text-sm text-white/50 transition-colors hover:text-white/80 disabled:opacity-50"
-              >
-                {isCheckingProfile ? "Checking..." : "I already have an account"}
-              </button>
-            </div>
+            <WelcomeSlide
+              onGetStarted={() => setSlide(1)}
+              onExistingAccount={handleExistingAccount}
+              isCheckingProfile={isCheckingProfile}
+            />
           )}
 
           {/* ─── Slide 1: Score ─── */}
@@ -393,14 +537,94 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <a
-                href="/scores/sources"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 block text-center text-xs text-white/50 underline transition-colors hover:text-white/70"
-              >
-                Where do I find my score?
-              </a>
+              {/* Tip + helper link */}
+              <div className="mt-5 rounded-xl border border-blue-500/10 bg-blue-500/[0.04] px-4 py-3">
+                <p className="text-xs leading-relaxed text-white/50">
+                  <span className="font-medium text-blue-400/80">Tip:</span>{" "}
+                  Card recommendations require at least 1 FICO® 8 score. Most banks and credit unions provide this free.
+                </p>
+                <a
+                  href="https://www.myfico.com/free-credit-score"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-block text-xs text-blue-400/70 underline underline-offset-2 transition-colors hover:text-blue-300"
+                >
+                  Don&apos;t have one? Check yours free &rarr;
+                </a>
+              </div>
+
+              {/* ── Or upload credit report ── */}
+              <div className="mt-6 flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/15" />
+                <span className="text-xs text-white/40">or</span>
+                <div className="h-px flex-1 bg-white/15" />
+              </div>
+
+              <div className="mt-4">
+                <input
+                  ref={reportInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleReportFile(file);
+                    if (reportInputRef.current) reportInputRef.current.value = "";
+                  }}
+                  className="hidden"
+                />
+
+                {/* Uploaded report results */}
+                {reportResults.length > 0 && (
+                  <div className="space-y-2 mb-3">
+                    {reportResults.map((r, i) => (
+                      <div key={i} className="rounded-xl border border-green-500/30 bg-green-500/10 p-3">
+                        <div className="flex items-center gap-2">
+                          <svg className="h-4 w-4 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                          </svg>
+                          <p className="text-xs font-medium text-green-300">
+                            {r.bureau ? `${r.bureau.charAt(0).toUpperCase() + r.bureau.slice(1)}` : "Report"} — {r.scores_created} score{r.scores_created !== 1 ? "s" : ""}, {r.accounts_created} account{r.accounts_created !== 1 ? "s" : ""}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Upload button (always shown for adding more) */}
+                <button
+                  onClick={() => reportInputRef.current?.click()}
+                  disabled={uploadReport.isPending}
+                  className="w-full rounded-xl border border-dashed border-white/20 py-4 text-center transition-colors hover:border-white/40 hover:bg-white/[0.03] disabled:opacity-60"
+                >
+                  {uploadReport.isPending ? (
+                    <span className="flex items-center justify-center gap-2 text-sm text-white/60">
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      Processing report...
+                    </span>
+                  ) : (
+                    <>
+                      <svg className="mx-auto h-6 w-6 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                      </svg>
+                      <p className="mt-1.5 text-sm text-white/50">
+                        <span className="font-medium text-blue-400">
+                          {reportResults.length > 0 ? "Upload another report" : "Upload credit report"}
+                        </span> (PDF)
+                      </p>
+                    </>
+                  )}
+                </button>
+
+                {uploadError && (
+                  <p className="mt-2 text-sm text-red-400">{uploadError}</p>
+                )}
+                {uploadReport.isError && !uploadError && (
+                  <p className="mt-2 text-sm text-red-400">
+                    {uploadReport.error?.message ?? "Upload failed"}
+                  </p>
+                )}
+              </div>
 
               {/* ── Or upload credit report ── */}
               <div className="mt-6 flex items-center gap-3">
@@ -611,31 +835,64 @@ export default function OnboardingPage() {
               <h2 className="font-display text-2xl font-bold text-white">Your Goal</h2>
               <p className="mt-1 text-sm text-white/50">What are you working toward?</p>
 
-              <div className="mt-6 space-y-3">
-                {GOAL_TYPES.map((goal) => (
-                  <button
-                    key={goal.value}
-                    onClick={() => setGoalType(goal.value)}
-                    className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors ${
-                      goalType === goal.value
-                        ? "border-blue-500/60 bg-blue-600/15"
-                        : "border-white/[0.15] bg-white/[0.05] hover:bg-white/[0.08]"
-                    }`}
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/70">
-                      <GoalIcon icon={goal.icon} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">{goal.label}</p>
-                      <p className="mt-0.5 text-xs text-white/40">{goal.description}</p>
-                    </div>
-                  </button>
-                ))}
+              <p className="mt-1 text-xs text-white/30">Select one or both</p>
+
+              <div className="mt-5 space-y-3">
+                {GOAL_TYPES.filter((g) => g.value !== "mortgage_readiness").map((goal) => {
+                  const selected = goalType.includes(goal.value);
+                  return (
+                    <button
+                      key={goal.value}
+                      onClick={() => toggleGoal(goal.value)}
+                      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors ${
+                        selected
+                          ? "border-blue-500/60 bg-blue-600/15"
+                          : "border-white/[0.15] bg-white/[0.05] hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/70">
+                        <GoalIcon icon={goal.icon} />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-white">{goal.label}</p>
+                        <p className="mt-0.5 text-xs text-white/40">{goal.description}</p>
+                      </div>
+                      {/* Checkbox indicator */}
+                      <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                        selected
+                          ? "border-blue-500 bg-blue-500"
+                          : "border-white/20 bg-transparent"
+                      }`}>
+                        {selected && (
+                          <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                          </svg>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {/* Mortgage Ready — coming soon, grayed out at bottom */}
+                <div
+                  className="flex w-full items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-left opacity-50 cursor-not-allowed"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white/30">
+                    <GoalIcon icon="home" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-white/50">Mortgage Ready</p>
+                    <p className="mt-0.5 text-xs text-white/25">Optimize your score for a home purchase</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/35">
+                    Coming Soon
+                  </span>
+                </div>
               </div>
 
               <button
                 onClick={() => setSlide(4)}
-                disabled={!goalType}
+                disabled={goalType.length === 0}
                 className="mt-8 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600"
               >
                 Continue
@@ -677,7 +934,7 @@ export default function OnboardingPage() {
                 )}
                 <div className="rounded-xl border border-white/[0.15] bg-white/[0.05] px-4 py-3">
                   <p className="text-xs text-white/40">Goal</p>
-                  <p className="text-sm font-medium text-white">{goalLabel}</p>
+                  <p className="text-sm font-medium text-white">{goalLabels.join(" + ") || "—"}</p>
                 </div>
               </div>
 

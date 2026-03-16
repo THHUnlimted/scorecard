@@ -41,7 +41,7 @@ const mockOnboardingState = (onboardingComplete: boolean) => {
       scoringModel: null,
       bureau: null,
       accounts: [],
-      goalType: null,
+      goalType: [],
       setSlide: vi.fn(),
       setScoreSource: vi.fn(),
       setScoreValue: vi.fn(),
@@ -49,7 +49,7 @@ const mockOnboardingState = (onboardingComplete: boolean) => {
       setBureau: vi.fn(),
       addAccount: vi.fn(),
       removeAccount: vi.fn(),
-      setGoalType: vi.fn(),
+      toggleGoal: vi.fn(),
       completeOnboarding: vi.fn(),
       reset: vi.fn(),
     })

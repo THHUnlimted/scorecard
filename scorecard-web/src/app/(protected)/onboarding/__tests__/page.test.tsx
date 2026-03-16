@@ -56,7 +56,7 @@ vi.mock("@/lib/api-client", () => ({
 const {
   storeRef, mockSetSlide, mockSetScoreSource, mockSetScoreValue,
   mockSetScoringModel, mockSetBureau, mockAddAccount, mockRemoveAccount,
-  mockSetGoalType, mockCompleteOnboarding,
+  mockToggleGoal, mockCompleteOnboarding,
 } = vi.hoisted(() => {
   const storeRef = {
     current: {
@@ -69,7 +69,7 @@ const {
         id: string; creditor_name: string; account_type: string;
         current_balance: number | null; credit_limit: number | null; monthly_payment: number | null;
       }>,
-      goalType: null as string | null,
+      goalType: [] as string[],
       onboardingComplete: false,
     },
   };
@@ -83,7 +83,7 @@ const {
     mockSetBureau: fn(),
     mockAddAccount: fn(),
     mockRemoveAccount: fn(),
-    mockSetGoalType: fn(),
+    mockToggleGoal: fn(),
     mockCompleteOnboarding: fn(),
   };
 });
@@ -97,7 +97,7 @@ vi.mock("@/stores/use-onboarding-store", () => {
     setBureau: mockSetBureau,
     addAccount: mockAddAccount,
     removeAccount: mockRemoveAccount,
-    setGoalType: mockSetGoalType,
+    toggleGoal: mockToggleGoal,
     completeOnboarding: mockCompleteOnboarding,
     reset: vi.fn(),
   };
@@ -127,7 +127,7 @@ beforeEach(() => {
   mockSetSlide.mockClear();
   mockSetScoreSource.mockClear();
   mockSetScoreValue.mockClear();
-  mockSetGoalType.mockClear();
+  mockToggleGoal.mockClear();
   mockAddAccount.mockClear();
   mockRemoveAccount.mockClear();
   mockCompleteOnboarding.mockClear();
@@ -139,7 +139,7 @@ beforeEach(() => {
     scoringModel: null,
     bureau: null,
     accounts: [],
-    goalType: null,
+    goalType: [],
     onboardingComplete: false,
   };
 });
@@ -254,20 +254,20 @@ describe("OnboardingPage", () => {
     expect(mockSetSlide).toHaveBeenCalledWith(3);
   });
 
-  it("goal selection calls setGoalType", async () => {
+  it("goal selection calls toggleGoal", async () => {
     const user = userEvent.setup();
     storeRef.current.currentSlide = 3;
     renderWithProviders(<OnboardingPage />);
 
     await user.click(screen.getByText("Build My Score").closest("button")!);
-    expect(mockSetGoalType).toHaveBeenCalledWith("general_improvement");
+    expect(mockToggleGoal).toHaveBeenCalledWith("general_improvement");
   });
 
   it("goal card highlighted when selected", () => {
     storeRef.current = {
       ...storeRef.current,
       currentSlide: 3,
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
     };
     renderWithProviders(<OnboardingPage />);
 
@@ -284,7 +284,7 @@ describe("OnboardingPage", () => {
       scoreValue: 720,
       scoringModel: "vantage_3",
       bureau: "transunion",
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
       accounts: [
         {
           id: "a-1",
@@ -321,7 +321,7 @@ describe("OnboardingPage", () => {
       scoreValue: 720,
       scoringModel: "vantage_3",
       bureau: "transunion",
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
       accounts: [
         {
           id: "a-1",

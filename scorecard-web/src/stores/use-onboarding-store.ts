@@ -18,7 +18,7 @@ interface OnboardingState {
   scoringModel: string | null;
   bureau: string | null;
   accounts: OnboardingAccount[];
-  goalType: string | null;
+  goalType: string[];
   onboardingComplete: boolean;
 }
 
@@ -30,7 +30,7 @@ interface OnboardingActions {
   setBureau: (bureau: string | null) => void;
   addAccount: (account: OnboardingAccount) => void;
   removeAccount: (id: string) => void;
-  setGoalType: (goal: string) => void;
+  toggleGoal: (goal: string) => void;
   completeOnboarding: () => void;
   reset: () => void;
 }
@@ -42,7 +42,7 @@ const initialState: OnboardingState = {
   scoringModel: null,
   bureau: null,
   accounts: [],
-  goalType: null,
+  goalType: [],
   onboardingComplete: false,
 };
 
@@ -75,7 +75,12 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
           accounts: state.accounts.filter((a) => a.id !== id),
         })),
 
-      setGoalType: (goal) => set({ goalType: goal }),
+      toggleGoal: (goal) =>
+        set((state) => ({
+          goalType: state.goalType.includes(goal)
+            ? state.goalType.filter((g) => g !== goal)
+            : [...state.goalType, goal],
+        })),
 
       completeOnboarding: () =>
         set({
