@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-interface BureauScore {
+export interface BureauScore {
   bureau: "transunion" | "equifax" | "experian";
   score: number | null;
   model: string;
@@ -12,6 +12,7 @@ interface BureauScore {
 interface BureauScoreStripProps {
   scores: BureauScore[];
   className?: string;
+  onAddScore?: (bureau: "transunion" | "equifax" | "experian") => void;
 }
 
 const bureauDisplayName: Record<string, string> = {
@@ -20,7 +21,7 @@ const bureauDisplayName: Record<string, string> = {
   experian: "Experian",
 };
 
-export function BureauScoreStrip({ scores, className }: BureauScoreStripProps) {
+export function BureauScoreStrip({ scores, className, onAddScore }: BureauScoreStripProps) {
   const defaultIndex = scores.findIndex((s) => s.score !== null);
   const [activeIndex, setActiveIndex] = useState(
     defaultIndex >= 0 ? defaultIndex : 0
@@ -78,9 +79,20 @@ export function BureauScoreStrip({ scores, className }: BureauScoreStripProps) {
               </div>
             </>
           ) : (
-            <div className="font-display font-[900] text-[72px] leading-none tracking-[-3px] text-[#ccc]">
-              —
-            </div>
+            <button
+              type="button"
+              onClick={() => onAddScore?.(active.bureau)}
+              className="group flex flex-col items-center gap-1 mx-auto"
+              aria-label={`Add ${bureauDisplayName[active.bureau] ?? active.bureau} score`}
+              data-testid={`add-score-${active.bureau}`}
+            >
+              <div className="font-display font-[900] text-[72px] leading-none tracking-[-3px] text-[#ccc] transition-colors duration-200 group-hover:text-electric-blue group-active:text-electric-blue">
+                +
+              </div>
+              <span className="text-[11px] font-semibold tracking-[0.5px] text-[#aaa] transition-colors duration-200 group-hover:text-electric-blue group-active:text-electric-blue">
+                Add Score
+              </span>
+            </button>
           )}
         </div>
       )}

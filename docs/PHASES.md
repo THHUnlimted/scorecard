@@ -243,6 +243,29 @@ The web app has never been deployed. All development through Phases 1–4 has be
 | 5-post4 | Score→recommendations wiring, onboarding multi-score + PDF upload, recommendations inline score adder, Clerk redirect fix | 2026-03-15 |
 | 5-post5 | Design mode (Clerk-free preview), onboarding welcome animations, multi-select goals, mortgage "Coming Soon", goalType→string[] | 2026-03-15 |
 
+### 5-post4 — What was changed
+
+**Score → Recommendations wiring:**
+- `useCreateScore` (`use-scores.ts`) now invalidates `productKeys.recommendations()` on success — any score added from any page triggers recommendation refresh (narrowed from `productKeys.all` to avoid invalidating static product list/detail caches)
+- `useUploadReport` (`use-report-import.ts`) now invalidates `productKeys.recommendations()` on success — PDF imports trigger recommendation refresh
+
+**Onboarding multi-score + PDF upload:**
+- Onboarding score slide (slide 1) redesigned: users can add multiple manual scores via "+ Add Score" button with remove capability
+- PDF upload zone added to score slide — multiple PDFs can be uploaded during onboarding
+- `canContinueFromScore = addedScores.length > 0 || reportResults.length > 0` — at least one score or report required
+- `handleSubmit` creates all manual scores and accounts in a single `Promise.all` (scores and accounts are independent — both depend on profile, not each other)
+- Confirmation slide (slide 4) shows "X manual + Y imported" summary
+
+**Recommendations inline score adder:**
+- Card Recommendations page (`/cards/recommendations`) now has a collapsible "Update Your Score" panel
+- 3-column form: Score input (300–850), Scoring Model select, Bureau select
+- "Save Score & Refresh" button with loading state — uses `useCreateScore` which auto-invalidates recommendations
+
+**Clerk redirect fix:**
+- `<SignIn>` and `<SignUp>` components changed from `forceRedirectUrl="/home"` to `fallbackRedirectUrl="/home"`
+- `ClerkProvider` in root layout updated with `signInFallbackRedirectUrl` and `signUpFallbackRedirectUrl`
+- Fix: `forceRedirectUrl` always overrode the saved redirect URL, causing all navigation to redirect to `/home` after any Clerk interaction
+
 ### Known technical debt (entering Phase 6)
 
 - 6 SQLite test workarounds (documented in tests/SQLITE_DEBT.md — stable, not causing issues)

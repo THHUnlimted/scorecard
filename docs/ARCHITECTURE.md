@@ -42,7 +42,7 @@
 
 **State management.** Zustand for global state (user profile, active scores, dispute status). React Query v5 (TanStack Query) for all server state, caching, and background refetching. No Redux.
 
-**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success.
+**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success. Note: `ScoreCreate`, `AccountCreate`, and other mutation interfaces use `string` for enum fields (bureau, scoring_model, source, etc.). This is known debt — these should be narrowed to union types matching the backend's Pydantic enums to catch invalid values at compile time instead of runtime 422s.
 
 **Styling.** Tailwind CSS with custom theme matching design tokens. CSS modules or Framer Motion for complex animations (vortex pulse, iridescent tabbar glow). Existing keyframe animations port directly.
 

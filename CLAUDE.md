@@ -126,6 +126,12 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
 - **Design mode:** `NEXT_PUBLIC_DESIGN_MODE=true` swaps Clerk with mocks (webpack alias in `next.config.mjs` → `src/lib/design-mode/`), intercepts all API calls with mock data (`api-client.ts`), and clears onboarding localStorage at module load. Use for UI iteration without backend/auth. Mock state is mutable — POST mutations toggle profile/score/account state to simulate onboarding flow.
 - Onboarding `goalType` is `string[]` (multi-select) stored via `toggleGoal()` in Zustand. Backend still receives `goal_type` (first selected) for backwards compat.
+- **Next.js 14 `params` are plain objects, not Promises.** Do NOT use `use(params)` or `params: Promise<{}>` — that's a Next.js 15 pattern. Use `const { id } = params;` directly.
+- **Enum display formatting:** Use shared formatters from `src/lib/format.ts` — `formatScoringModel()` for scoring models (e.g., `fico_8` → `FICO® 8`), `formatEnumLabel()` for generic snake_case values (e.g., `cash_back` → `Cash Back`), `formatBureau()` for bureau names. Never use inline `.replace(/_/g, " ")` — always use the shared formatters.
+- **API client `skipAuth`:** Only use `skipAuth: true` on truly public endpoints. Most product endpoints require JWT auth — do not set `skipAuth: true` on authenticated endpoints or the request will 401 and redirect to sign-in.
+- Modal/sheet overlays must use `style={{ zIndex: 10000 }}` or higher — the glassmorphism tabbar uses `z-index: 9990` in `tabbar.module.css`. Standard Tailwind `z-50` (z-index: 50) is insufficient.
+- Backend enum values for scores: `scoring_model` accepts `fico_2`, `fico_4`, `fico_5`, `fico_8`, `fico_auto_8`, `fico_bankcard_8`, `vantage_3`, `vantage_4`. `source` accepts `manual_entry`, `credit_report_import`, `monitoring_service`. `bureau` accepts `transunion`, `equifax`, `experian`. Frontend components must send these exact values, not display names.
+- Do not run `pnpm build` while the dev server (`pnpm dev`) is running — they share the `.next` directory and the production build will corrupt the dev server's cache, requiring a full `rm -rf .next` and restart.
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)
