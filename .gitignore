@@ -1,6 +1,9 @@
 # MCP server config (may contain session tokens)
 .mcp.json
 
+# Design mode mocks (local dev only, never deploy)
+scorecard-web/src/lib/design-mode/
+
 # Python
 __pycache__/
 *.pyc
