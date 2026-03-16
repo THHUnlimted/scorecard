@@ -118,10 +118,14 @@ These are known constraints and lessons from previous build steps. Follow them t
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
+- Clerk `<SignIn>` / `<SignUp>` must use `fallbackRedirectUrl` (not `forceRedirectUrl`). `forceRedirectUrl` unconditionally overrides all redirects, breaking page retention on refresh/navigation.
+- When wiping test user data from the database, also clear `scorecard-onboarding` from the browser's `localStorage` — the persisted `onboardingComplete: true` flag will otherwise bypass OnboardingGuard while the profile API returns 404.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 - `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
 - `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
 - Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
+- **Design mode:** `NEXT_PUBLIC_DESIGN_MODE=true` swaps Clerk with mocks (webpack alias in `next.config.mjs` → `src/lib/design-mode/`), intercepts all API calls with mock data (`api-client.ts`), and clears onboarding localStorage at module load. Use for UI iteration without backend/auth. Mock state is mutable — POST mutations toggle profile/score/account state to simulate onboarding flow.
+- Onboarding `goalType` is `string[]` (multi-select) stored via `toggleGoal()` in Zustand. Backend still receives `goal_type` (first selected) for backwards compat.
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)

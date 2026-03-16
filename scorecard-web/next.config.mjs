@@ -1,5 +1,26 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const isDesignMode = process.env.NEXT_PUBLIC_DESIGN_MODE === "true";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // In design mode, swap Clerk modules with lightweight mocks
+  ...(isDesignMode && {
+    webpack: (config) => {
+      // Order matters: more-specific path first
+      config.resolve.alias["@clerk/nextjs/server"] = path.resolve(
+        __dirname,
+        "src/lib/design-mode/mock-clerk-server.ts"
+      );
+      config.resolve.alias["@clerk/nextjs"] = path.resolve(
+        __dirname,
+        "src/lib/design-mode/mock-clerk.tsx"
+      );
+      return config;
+    },
+  }),
   async headers() {
     return [
       {

@@ -141,6 +141,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // ─── File upload helper ─────────────────────────────────────────
 
 async function uploadFile<T>(path: string, file: File): Promise<T> {
+  if (process.env.NEXT_PUBLIC_DESIGN_MODE === "true") {
+    const { handleMockMutation } = await import("./design-mode/mock-data");
+    return handleMockMutation<T>(path, { fileName: file.name });
+  }
+
   const url = `${getApiBaseUrl()}${path}`;
   const formData = new FormData();
   formData.append("file", file);

@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, ApiError, type ScoreCreate } from "@/lib/api-client";
+import { productKeys } from "@/hooks/use-products";
 
 // ─── Query keys ─────────────────────────────────────────────────
 
@@ -37,6 +38,7 @@ export function useCreateScore() {
     onSuccess: () => {
       toast.success("Score recorded successfully");
       queryClient.invalidateQueries({ queryKey: scoreKeys.all });
+      queryClient.invalidateQueries({ queryKey: productKeys.recommendations() });
     },
     onError: (error: Error) => {
       const msg = error instanceof ApiError ? error.message : "Something went wrong";
