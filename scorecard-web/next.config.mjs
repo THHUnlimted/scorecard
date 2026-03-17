@@ -32,6 +32,15 @@ const nextConfig = {
         "@clerk/nextjs$": mockClient,
         ...config.resolve.alias,
       };
+    } else {
+      // Design-mode directory is gitignored — doesn't exist in CI/production.
+      // Alias to false so webpack replaces the import with an empty module
+      // instead of failing to resolve the missing files.
+      const mockDataPath = path.resolve(__dirname, "./src/lib/design-mode/mock-data");
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        [mockDataPath]: false,
+      };
     }
     return config;
   },
