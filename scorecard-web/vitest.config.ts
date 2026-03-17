@@ -15,6 +15,11 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // design-mode/ is gitignored — alias to false so Vite doesn't fail
+      [path.resolve(__dirname, "./src/lib/design-mode/mock-data")]: path.resolve(
+        __dirname,
+        "./src/test/__mocks__/empty-module.ts"
+      ),
     },
   },
 });
