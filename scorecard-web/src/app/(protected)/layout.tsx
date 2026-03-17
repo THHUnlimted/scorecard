@@ -36,10 +36,11 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <OnboardingGuard>
-      <AppHeader />
-      <div className="pb-24">{children}</div>
-      <GlassmorphismTabbar />
+    <OnboardingGuard
+      header={<AppHeader />}
+      tabbar={<GlassmorphismTabbar />}
+    >
+      {children}
     </OnboardingGuard>
   );
 }

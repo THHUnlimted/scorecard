@@ -411,7 +411,7 @@ export default function OnboardingPage() {
   return (
     <>
       <style>{ambientStyles}</style>
-      <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden bg-[#04040E] py-12">
+      <div className="relative flex h-dvh items-start justify-center overflow-x-hidden overflow-y-auto bg-[#04040E] py-12">
         {/* Ambient orbs */}
         <div
           className="pointer-events-none absolute left-[-10%] top-[10%] h-[400px] w-[400px] rounded-full bg-blue-600/20 blur-[80px]"
@@ -427,7 +427,7 @@ export default function OnboardingPage() {
         />
 
         {/* Slide container */}
-        <div className="relative w-full max-w-[400px] px-6">
+        <div className="relative my-auto w-full max-w-[400px] px-6">
           {/* ─── Slide 0: Welcome ─── */}
           {currentSlide === 0 && (
             <WelcomeSlide
@@ -551,79 +551,6 @@ export default function OnboardingPage() {
                 >
                   Don&apos;t have one? Check yours free &rarr;
                 </a>
-              </div>
-
-              {/* ── Or upload credit report ── */}
-              <div className="mt-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-white/15" />
-                <span className="text-xs text-white/40">or</span>
-                <div className="h-px flex-1 bg-white/15" />
-              </div>
-
-              <div className="mt-4">
-                <input
-                  ref={reportInputRef}
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleReportFile(file);
-                    if (reportInputRef.current) reportInputRef.current.value = "";
-                  }}
-                  className="hidden"
-                />
-
-                {/* Uploaded report results */}
-                {reportResults.length > 0 && (
-                  <div className="space-y-2 mb-3">
-                    {reportResults.map((r, i) => (
-                      <div key={i} className="rounded-xl border border-green-500/30 bg-green-500/10 p-3">
-                        <div className="flex items-center gap-2">
-                          <svg className="h-4 w-4 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                          </svg>
-                          <p className="text-xs font-medium text-green-300">
-                            {r.bureau ? `${r.bureau.charAt(0).toUpperCase() + r.bureau.slice(1)}` : "Report"} — {r.scores_created} score{r.scores_created !== 1 ? "s" : ""}, {r.accounts_created} account{r.accounts_created !== 1 ? "s" : ""}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Upload button (always shown for adding more) */}
-                <button
-                  onClick={() => reportInputRef.current?.click()}
-                  disabled={uploadReport.isPending}
-                  className="w-full rounded-xl border border-dashed border-white/20 py-4 text-center transition-colors hover:border-white/40 hover:bg-white/[0.03] disabled:opacity-60"
-                >
-                  {uploadReport.isPending ? (
-                    <span className="flex items-center justify-center gap-2 text-sm text-white/60">
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                      Processing report...
-                    </span>
-                  ) : (
-                    <>
-                      <svg className="mx-auto h-6 w-6 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                      </svg>
-                      <p className="mt-1.5 text-sm text-white/50">
-                        <span className="font-medium text-blue-400">
-                          {reportResults.length > 0 ? "Upload another report" : "Upload credit report"}
-                        </span> (PDF)
-                      </p>
-                    </>
-                  )}
-                </button>
-
-                {uploadError && (
-                  <p className="mt-2 text-sm text-red-400">{uploadError}</p>
-                )}
-                {uploadReport.isError && !uploadError && (
-                  <p className="mt-2 text-sm text-red-400">
-                    {uploadReport.error?.message ?? "Upload failed"}
-                  </p>
-                )}
               </div>
 
               {/* ── Or upload credit report ── */}
