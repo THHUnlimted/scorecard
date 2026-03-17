@@ -9,10 +9,17 @@
  */
 
 // ─── Design mode mock intercept ──────────────────────────────
+// Uses variable-based import path so TypeScript doesn't resolve the
+// gitignored design-mode directory at compile time.
 const _isDesignMode = process.env.NEXT_PUBLIC_DESIGN_MODE === "true";
-let _designMocks: typeof import("./design-mode/mock-data") | null = null;
+interface DesignMocks {
+  getMockResponse<T>(path: string): T;
+  handleMockMutation<T>(path: string, body: unknown): T;
+}
+let _designMocks: DesignMocks | null = null;
 if (_isDesignMode && typeof window !== "undefined") {
-  import("./design-mode/mock-data").then((m) => {
+  const mockPath = "./design-mode/mock-data";
+  import(mockPath).then((m: DesignMocks) => {
     _designMocks = m;
   });
 }
