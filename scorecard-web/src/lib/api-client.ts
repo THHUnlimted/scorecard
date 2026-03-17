@@ -8,6 +8,15 @@
  * supply the async getToken function from Clerk's useAuth() hook.
  */
 
+// ─── Design mode mock intercept ──────────────────────────────
+const _isDesignMode = process.env.NEXT_PUBLIC_DESIGN_MODE === "true";
+let _designMocks: typeof import("./design-mode/mock-data") | null = null;
+if (_isDesignMode && typeof window !== "undefined") {
+  import("./design-mode/mock-data").then((m) => {
+    _designMocks = m;
+  });
+}
+
 function getApiBaseUrl(): string {
   const url = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!url) {
@@ -99,6 +108,14 @@ interface RequestOptions {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers = {}, params, skipAuth = false } = options;
 
+  // Design mode: return mock data without hitting backend
+  if (_isDesignMode && _designMocks) {
+    if (method === "GET") {
+      return _designMocks.getMockResponse<T>(path);
+    }
+    return _designMocks.handleMockMutation<T>(path, body);
+  }
+
   let url = `${getApiBaseUrl()}${path}`;
 
   if (params) {
@@ -141,6 +158,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // ─── File upload helper ─────────────────────────────────────────
 
 async function uploadFile<T>(path: string, file: File): Promise<T> {
+  // Design mode: return mock upload response
+  if (_isDesignMode && _designMocks) {
+    return _designMocks.handleMockMutation<T>(path, { fileName: file.name });
+  }
+
   const url = `${getApiBaseUrl()}${path}`;
   const formData = new FormData();
   formData.append("file", file);
