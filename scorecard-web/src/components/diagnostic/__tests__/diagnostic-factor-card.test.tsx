@@ -63,82 +63,89 @@ const emptyItemsFactor: FactorAssessmentResponse = {
 };
 
 describe("DiagnosticFactorCard", () => {
-  it("renders factor name and weight percentage", () => {
+  it("renders factor name in collapsed header", () => {
     render(
       <DiagnosticFactorCard factor={goodFactor} isSelected={false} onSelect={() => {}} />
     );
-    expect(screen.getByText("Credit Mix · 10%")).toBeInTheDocument();
+    expect(screen.getByText("Credit Mix")).toBeInTheDocument();
   });
 
-  it("renders good status badge with correct colors", () => {
+  it("renders gain pill in collapsed header", () => {
     render(
-      <DiagnosticFactorCard factor={goodFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={criticalFactor} isSelected={false} onSelect={() => {}} />
+    );
+    // Gain pill shows absolute values with en-dash, e.g. "15–25"
+    expect(screen.getByText(/15–25/)).toBeInTheDocument();
+  });
+
+  it("renders status badge with theme colors when expanded", () => {
+    render(
+      <DiagnosticFactorCard factor={goodFactor} isSelected={true} onSelect={() => {}} />
     );
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("Good");
-    expect(badge.className).toContain("bg-[#d4edda]");
-    expect(badge.className).toContain("text-[#155724]");
+    // Theme-matched badge (gray for credit_mix)
+    expect(badge.className).toContain("bg-gray-200");
   });
 
-  it("renders needs_attention badge with correct colors", () => {
+  it("renders needs_attention badge when expanded", () => {
     render(
-      <DiagnosticFactorCard factor={needsAttentionFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={needsAttentionFactor} isSelected={true} onSelect={() => {}} />
     );
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("Needs Attention");
-    expect(badge.className).toContain("bg-[#fff3cd]");
-    expect(badge.className).toContain("text-[#856404]");
+    // Theme-matched badge (emerald for payment_history)
+    expect(badge.className).toContain("bg-emerald-100");
   });
 
-  it("renders critical badge with correct colors", () => {
+  it("renders critical badge when expanded", () => {
     render(
-      <DiagnosticFactorCard factor={criticalFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={criticalFactor} isSelected={true} onSelect={() => {}} />
     );
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("Critical");
-    expect(badge.className).toContain("bg-[#f8d7da]");
-    expect(badge.className).toContain("text-[#721c24]");
+    // Theme-matched badge (violet for credit_utilization)
+    expect(badge.className).toContain("bg-violet-100");
   });
 
-  it("renders impact range in font-display font-black", () => {
+  it("renders gain banner with font-display when expanded", () => {
     render(
-      <DiagnosticFactorCard factor={criticalFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={criticalFactor} isSelected={true} onSelect={() => {}} />
     );
-    const impact = screen.getByText("+15 to +25 pts");
-    expect(impact.className).toContain("font-display");
-    expect(impact.className).toContain("font-black");
+    const gainText = screen.getByText(/point gain/);
+    expect(gainText.parentElement!.querySelector(".font-display")).toBeTruthy();
   });
 
-  it("renders first specific item creditor and description", () => {
+  it("renders creditor details when expanded", () => {
     render(
-      <DiagnosticFactorCard factor={criticalFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={criticalFactor} isSelected={true} onSelect={() => {}} />
     );
     expect(screen.getByText("Chase Sapphire")).toBeInTheDocument();
     expect(screen.getByText("Utilization at 78%")).toBeInTheDocument();
   });
 
-  it("renders Fix this CTA", () => {
+  it("renders Fix this CTA when expanded", () => {
     render(
-      <DiagnosticFactorCard factor={goodFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={goodFactor} isSelected={true} onSelect={() => {}} />
     );
     expect(screen.getByText("Fix this →")).toBeInTheDocument();
   });
 
   it("handles empty specific_items gracefully", () => {
     render(
-      <DiagnosticFactorCard factor={emptyItemsFactor} isSelected={false} onSelect={() => {}} />
+      <DiagnosticFactorCard factor={emptyItemsFactor} isSelected={true} onSelect={() => {}} />
     );
-    // Should still render the card without error
-    expect(screen.getByText("Credit Mix · 10%")).toBeInTheDocument();
+    // Should still render expanded card without error
+    expect(screen.getByText("Credit Mix")).toBeInTheDocument();
     expect(screen.queryByText("Account Types")).not.toBeInTheDocument();
   });
 
-  it("applies selected border when isSelected is true", () => {
+  it("sets aria-expanded true when isSelected", () => {
     render(
       <DiagnosticFactorCard factor={goodFactor} isSelected={true} onSelect={() => {}} />
     );
     const button = screen.getByRole("button");
-    expect(button.className).toContain("border-electric-blue");
+    expect(button).toHaveAttribute("aria-expanded", "true");
   });
 
   it("calls onSelect when clicked", async () => {
