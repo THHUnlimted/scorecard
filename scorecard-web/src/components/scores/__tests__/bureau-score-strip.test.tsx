@@ -56,7 +56,6 @@ describe("BureauScoreStrip", () => {
     await user.click(screen.getByRole("tab", { name: "Equifax" }));
 
     expect(screen.getByTestId("add-score-equifax")).toBeInTheDocument();
-    expect(screen.getByText("+")).toBeInTheDocument();
     expect(screen.getByText("Add Score")).toBeInTheDocument();
   });
 

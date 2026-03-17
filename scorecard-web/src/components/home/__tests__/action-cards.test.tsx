@@ -29,13 +29,13 @@ describe("ActionCards", () => {
       />
     );
 
-    expect(screen.getByText("POTENTIAL SCORE BOOST")).toBeInTheDocument();
+    expect(screen.getByText("Score Boost")).toBeInTheDocument();
     expect(screen.getByText("Pay down Chase card balance")).toBeInTheDocument();
-    expect(screen.getByText("3/5 actions")).toBeInTheDocument();
-    expect(screen.getByText("RISK REDUCTION")).toBeInTheDocument();
+    expect(screen.getByText("3/5")).toBeInTheDocument();
+    expect(screen.getByText("Risk Reduction")).toBeInTheDocument();
     expect(screen.getByText(/Credit Utilization/)).toBeInTheDocument();
-    expect(screen.getByText("IDENTITY PROTECTION")).toBeInTheDocument();
-    expect(screen.getByText("UPCOMING PAYMENT")).toBeInTheDocument();
+    expect(screen.getByText("Identity Protection")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming Payment")).toBeInTheDocument();
   });
 
   it("shows loading skeletons when isLoading", () => {
@@ -65,7 +65,7 @@ describe("ActionCards", () => {
       />
     );
 
-    const boostCard = screen.getByText("POTENTIAL SCORE BOOST").closest("[role='button']")!;
+    const boostCard = screen.getByText("Score Boost").closest("[role='button']")!;
     await user.click(boostCard);
     expect(pushMock).toHaveBeenCalledWith("/credit-builder/paths");
   });
@@ -82,7 +82,7 @@ describe("ActionCards", () => {
       />
     );
 
-    const identityCard = screen.getByText("IDENTITY PROTECTION").closest("[role='button']")!;
+    const identityCard = screen.getByText("Identity Protection").closest("[role='button']")!;
     await user.click(identityCard);
     expect(toast).toHaveBeenCalledWith("Coming in Scorecard Premium");
   });
