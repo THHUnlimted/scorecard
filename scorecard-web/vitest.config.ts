@@ -1,9 +1,23 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+/** Stub out the gitignored design-mode/mock-data module for tests */
+function stubDesignMode(): Plugin {
+  const stub = path.resolve(__dirname, "./src/test/__mocks__/empty-module.ts");
+  return {
+    name: "stub-design-mode",
+    enforce: "pre",
+    resolveId(source) {
+      if (source.includes("design-mode/mock-data")) {
+        return stub;
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [stubDesignMode(), react()],
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.tsx"],
@@ -15,11 +29,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      // design-mode/ is gitignored — alias to false so Vite doesn't fail
-      [path.resolve(__dirname, "./src/lib/design-mode/mock-data")]: path.resolve(
-        __dirname,
-        "./src/test/__mocks__/empty-module.ts"
-      ),
     },
   },
 });
