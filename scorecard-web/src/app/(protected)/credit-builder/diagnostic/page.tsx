@@ -11,20 +11,19 @@ import { NextActionCard } from "@/components/diagnostic/next-action-card";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import type { FactorAssessmentResponse } from "@/lib/api-client";
 
-function sortFactorsByGain(
+/** Max absolute gain for a factor */
+function maxGain(f: FactorAssessmentResponse): number {
+  return Math.max(
+    Math.abs(f.contribution_estimate_high),
+    Math.abs(f.contribution_estimate_low)
+  );
+}
+
+/** Sort by point gain descending; zero-gain factors sink to bottom (green / healthy) */
+function sortAndFilterFactors(
   factors: FactorAssessmentResponse[]
 ): FactorAssessmentResponse[] {
-  return [...factors].sort((a, b) => {
-    const gainA = Math.max(
-      Math.abs(a.contribution_estimate_high),
-      Math.abs(a.contribution_estimate_low)
-    );
-    const gainB = Math.max(
-      Math.abs(b.contribution_estimate_high),
-      Math.abs(b.contribution_estimate_low)
-    );
-    return gainB - gainA;
-  });
+  return [...factors].sort((a, b) => maxGain(b) - maxGain(a));
 }
 
 export default function DiagnosticPage() {
@@ -64,7 +63,7 @@ export default function DiagnosticPage() {
   if (!report) return null;
 
   const isMockData = report.user_id === "mock";
-  const sortedFactors = sortFactorsByGain(report.factors);
+  const sortedFactors = sortAndFilterFactors(report.factors);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
