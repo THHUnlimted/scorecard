@@ -1,21 +1,24 @@
-/* Vortex Art Cards — ported from scorecard-app-phase5.html */
+/* Vortex Art Cards — modern redesign */
 
 .vortexCard {
-  border-radius: 22px;
+  border-radius: 20px;
   overflow: hidden;
   position: relative;
-  padding: 22px;
-  min-height: 170px;
+  padding: 24px;
+  min-height: 140px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   cursor: pointer;
-  transition: transform 0.2s ease;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.09);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .vortexCard:active {
   transform: scale(0.98);
+}
+
+.vortexCard:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
 
 .cardBg {
@@ -31,97 +34,64 @@
 
 /* ── Blue Variant ── */
 .blue .cardBg {
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(0, 64, 255, 0.9) 0%, rgba(26, 0, 102, 0.95) 40%, #080022 70%),
-    repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(0, 212, 255, 0.03) 2px, rgba(0, 212, 255, 0.03) 4px);
-  background-size: 100% 100%, 100% 4px;
-}
-
-.blue .cardBg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 45% 50%, rgba(0, 212, 255, 0.25) 0%, transparent 30%),
-    radial-gradient(circle at 55% 45%, rgba(0, 100, 255, 0.3) 0%, transparent 40%),
-    radial-gradient(circle at 50% 50%, rgba(0, 180, 255, 0.15) 0%, transparent 50%);
-  animation: vpulse 8s ease-in-out infinite;
+  background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 50%, #0F172A 100%);
 }
 
 .blue .cardBg::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  opacity: 0.5;
+  top: -40%;
+  right: -20%;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 70%);
 }
 
 /* ── Amber Variant ── */
 .amber .cardBg {
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(204, 136, 0, 0.85) 0%, rgba(153, 68, 170, 0.6) 45%, #2a0a3a 75%),
-    repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 184, 112, 0.03) 2px, rgba(255, 184, 112, 0.03) 4px);
-  background-size: 100% 100%, 100% 4px;
-}
-
-.amber .cardBg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 45% 50%, rgba(255, 184, 112, 0.3) 0%, transparent 30%),
-    radial-gradient(circle at 55% 55%, rgba(204, 136, 0, 0.25) 0%, transparent 40%);
-  animation: vpulse 10s ease-in-out infinite;
+  background: linear-gradient(135deg, #1C1108 0%, #3D2408 50%, #1C1108 100%);
 }
 
 .amber .cardBg::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  opacity: 0.5;
+  top: -40%;
+  right: -20%;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.2) 0%, transparent 70%);
 }
 
 /* ── Purple Variant ── */
 .purple .cardBg {
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(120, 40, 200, 0.85) 0%, rgba(80, 20, 140, 0.9) 40%, #1a0530 70%),
-    repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(180, 100, 255, 0.03) 2px, rgba(180, 100, 255, 0.03) 4px);
-  background-size: 100% 100%, 100% 4px;
-}
-
-.purple .cardBg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 45% 50%, rgba(180, 100, 255, 0.25) 0%, transparent 30%),
-    radial-gradient(circle at 55% 55%, rgba(120, 40, 200, 0.2) 0%, transparent 40%);
-  animation: vpulse 9s ease-in-out infinite;
+  background: linear-gradient(135deg, #1A0B2E 0%, #2D1B4E 50%, #1A0B2E 100%);
 }
 
 .purple .cardBg::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  opacity: 0.5;
+  top: -40%;
+  right: -20%;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.2) 0%, transparent 70%);
 }
 
 /* ── Navy Variant ── */
 .navy .cardBg {
-  background: linear-gradient(135deg, #0A0A2E 0%, #0d1040 50%, #0A0A2E 100%);
+  background: linear-gradient(135deg, #0A0A1A 0%, #111827 50%, #0A0A1A 100%);
 }
 
 .navy .cardBg::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  opacity: 0.5;
-}
-
-@keyframes vpulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.05); }
+  top: -40%;
+  right: -20%;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.18) 0%, transparent 70%);
 }

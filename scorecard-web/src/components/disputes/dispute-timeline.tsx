@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { TransitionRecord } from "@/lib/api-client";
 import { getStateDisplay } from "@/lib/dispute-states";
+import { formatEnumLabel } from "@/lib/format";
 import { formatDate } from "@/lib/format";
 import { TimelineDot, TimelineConnector, TimelineContainer } from "@/components/shared/timeline";
 
@@ -117,7 +118,7 @@ export function DisputeTimeline({ transitions, currentState }: DisputeTimelinePr
                           <div className="flex gap-2">
                             <dt className="font-medium text-gray-500">Trigger:</dt>
                             <dd className="text-gray-700">
-                              {transition.trigger.replace(/_/g, " ")}
+                              {formatEnumLabel(transition.trigger)}
                             </dd>
                           </div>
                           <div className="flex gap-2">

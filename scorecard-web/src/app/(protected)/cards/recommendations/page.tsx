@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useProductRecommendations, useApplyProduct } from "@/hooks/use-products";
+import { useCreateScore } from "@/hooks/use-scores";
 import { useOutcomes } from "@/hooks/use-outcomes";
 import { AdvertiserDisclosure } from "@/components/recommendations/advertiser-disclosure";
 import {
@@ -12,6 +13,7 @@ import {
 import { ProductCard } from "@/components/recommendations/product-card";
 import { OutcomeSheet } from "@/components/recommendations/outcome-sheet";
 import { ErrorDisplay } from "@/components/ui/error-display";
+import { SCORING_MODELS, BUREAUS } from "@/lib/score-sources";
 import type { ProductRecommendation, OutcomeResponse } from "@/lib/api-client";
 
 function sortRecommendations(
@@ -41,6 +43,29 @@ export default function RecommendationsPage() {
   const [category, setCategory] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("best_match");
   const [outcomeProduct, setOutcomeProduct] = useState<{ id: string; name: string } | null>(null);
+
+  // Inline score adder state
+  const [showScoreForm, setShowScoreForm] = useState(false);
+  const [newScore, setNewScore] = useState("");
+  const [newModel, setNewModel] = useState("fico_8");
+  const [newBureau, setNewBureau] = useState("transunion");
+  const createScore = useCreateScore();
+
+  const scoreVal = Number(newScore);
+  const scoreInRange = newScore !== "" && scoreVal >= 300 && scoreVal <= 850;
+
+  const handleAddScore = () => {
+    if (!scoreInRange) return;
+    createScore.mutate(
+      { score_value: scoreVal, scoring_model: newModel, bureau: newBureau, source: "manual_entry" },
+      {
+        onSuccess: () => {
+          setNewScore("");
+          setShowScoreForm(false);
+        },
+      }
+    );
+  };
 
   const { data, isLoading, error, refetch } = useProductRecommendations(
     category ? { category } : undefined
@@ -102,6 +127,87 @@ export default function RecommendationsPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
       <AdvertiserDisclosure />
+
+      {/* Inline score adder */}
+      <div className="rounded-card bg-white shadow-sm border border-black/[0.04] overflow-hidden">
+        <button
+          onClick={() => setShowScoreForm(!showScoreForm)}
+          className="flex w-full items-center justify-between px-4 py-3 text-left"
+        >
+          <div className="flex items-center gap-2">
+            <svg className="h-4 w-4 text-electric-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span className="text-sm font-semibold text-navy">Update Your Score</span>
+          </div>
+          <svg
+            className={`h-4 w-4 text-gray-400 transition-transform ${showScoreForm ? "rotate-180" : ""}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+          </svg>
+        </button>
+
+        {showScoreForm && (
+          <div className="border-t border-black/[0.04] px-4 py-4 space-y-3">
+            <p className="text-xs text-gray-500">
+              Add or update a credit score to refresh your recommendations.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-xs text-gray-500">Score</label>
+                <input
+                  type="number"
+                  min={300}
+                  max={850}
+                  placeholder="300–850"
+                  value={newScore}
+                  onChange={(e) => setNewScore(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue/40"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-gray-500">Model</label>
+                <select
+                  value={newModel}
+                  onChange={(e) => setNewModel(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue/40"
+                >
+                  {SCORING_MODELS.map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-gray-500">Bureau</label>
+                <select
+                  value={newBureau}
+                  onChange={(e) => setNewBureau(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue/40"
+                >
+                  {BUREAUS.map((b) => (
+                    <option key={b.value} value={b.value}>{b.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <button
+              onClick={handleAddScore}
+              disabled={!scoreInRange || createScore.isPending}
+              className="w-full rounded-lg bg-electric-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-electric-blue-light disabled:opacity-40"
+            >
+              {createScore.isPending ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Saving...
+                </span>
+              ) : (
+                "Save Score & Refresh"
+              )}
+            </button>
+          </div>
+        )}
+      </div>
 
       <ProductFilterBar
         selectedCategory={category}

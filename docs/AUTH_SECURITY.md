@@ -122,6 +122,14 @@ Backend JWT verification is **fully implemented** as of Step 3a:
 - All 62 endpoints use JWT `sub` claim for user identity — no query/body user_id parameters remain
 - `actor_id` on transitions and prefill requests comes from JWT, not request body
 
+### Clerk Redirect Behavior (Fixed in 5-post4)
+
+**Problem:** `<SignIn>` and `<SignUp>` components used `forceRedirectUrl="/home"`, which always overrode the saved redirect URL. This caused all navigation to redirect to `/home` after any Clerk interaction — clicking links or refreshing would send users to `/home` instead of retaining their current page.
+
+**Fix:** Changed to `fallbackRedirectUrl="/home"` on both `<SignIn>` and `<SignUp>` components. Added `signInFallbackRedirectUrl="/home"` and `signUpFallbackRedirectUrl="/home"` to `<ClerkProvider>` in the root layout.
+
+**Rule:** Always use `fallbackRedirectUrl` (not `forceRedirectUrl`) for post-auth redirects. `fallbackRedirectUrl` only applies when Clerk has no saved redirect URL (e.g., user navigated directly to sign-in). `forceRedirectUrl` unconditionally overrides all redirects and should only be used when the destination must always be the same regardless of where the user came from.
+
 ### From Step 3f (Frontend Auth)
 - `AuthTokenProvider` component in `scorecard-web/src/components/auth/` registers Clerk's `getToken()` so all API requests include `Authorization: Bearer <JWT>` automatically
 - Blob-based authenticated downloads for DOCX/PDF (fetch with auth headers, create blob URL, trigger download)

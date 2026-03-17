@@ -118,10 +118,20 @@ These are known constraints and lessons from previous build steps. Follow them t
 - React Query v5 provider configured with staleTime: 60s, retry: 1, refetchOnWindowFocus: false
 - Typed API client in `src/lib/api-client.ts` — all backend schemas have TypeScript equivalents
 - In components with 50+ lines of JSX, use per-field selectors (`useStore(s => s.field)`) and `getState()` for actions. Never subscribe to the full store with `const store = useStore()`.
+- Clerk `<SignIn>` / `<SignUp>` must use `fallbackRedirectUrl` (not `forceRedirectUrl`). `forceRedirectUrl` unconditionally overrides all redirects, breaking page retention on refresh/navigation.
+- When wiping test user data from the database, also clear `scorecard-onboarding` from the browser's `localStorage` — the persisted `onboardingComplete: true` flag will otherwise bypass OnboardingGuard while the profile API returns 404.
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 - `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
 - `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
 - Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
+- Onboarding `goalType` is `string[]` (multi-select) stored via `toggleGoal()` in Zustand. Backend still receives `goal_type` (first selected) for backwards compat.
+- Design mode (`src/lib/design-mode/`) is gitignored — local-only dev tool for UI iteration without Clerk/backend. Not deployed to production.
+- **Next.js 14 `params` are plain objects, not Promises.** Do NOT use `use(params)` or `params: Promise<{}>` — that's a Next.js 15 pattern. Use `const { id } = params;` directly.
+- **Enum display formatting:** Use shared formatters from `src/lib/format.ts` — `formatScoringModel()` for scoring models (e.g., `fico_8` → `FICO® 8`), `formatEnumLabel()` for generic snake_case values (e.g., `cash_back` → `Cash Back`), `formatBureau()` for bureau names. Never use inline `.replace(/_/g, " ")` — always use the shared formatters.
+- **API client `skipAuth`:** Only use `skipAuth: true` on truly public endpoints. Most product endpoints require JWT auth — do not set `skipAuth: true` on authenticated endpoints or the request will 401 and redirect to sign-in.
+- Modal/sheet overlays must use `style={{ zIndex: 10000 }}` or higher — the glassmorphism tabbar uses `z-index: 9990` in `tabbar.module.css`. Standard Tailwind `z-50` (z-index: 50) is insufficient.
+- Backend enum values for scores: `scoring_model` accepts `fico_2`, `fico_4`, `fico_5`, `fico_8`, `fico_auto_8`, `fico_bankcard_8`, `vantage_3`, `vantage_4`. `source` accepts `manual_entry`, `credit_report_import`, `monitoring_service`. `bureau` accepts `transunion`, `equifax`, `experian`. Frontend components must send these exact values, not display names.
+- Do not run `pnpm build` while the dev server (`pnpm dev`) is running — they share the `.next` directory and the production build will corrupt the dev server's cache, requiring a full `rm -rf .next` and restart.
 
 ### FastAPI / Python (Backend)
 - Target runtime: **Python 3.12.x** (enforced in Docker test container)

@@ -42,7 +42,7 @@
 
 **State management.** Zustand for global state (user profile, active scores, dispute status). React Query v5 (TanStack Query) for all server state, caching, and background refetching. No Redux.
 
-**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success.
+**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success. Note: `ScoreCreate`, `AccountCreate`, and other mutation interfaces use `string` for enum fields (bureau, scoring_model, source, etc.). This is known debt — these should be narrowed to union types matching the backend's Pydantic enums to catch invalid values at compile time instead of runtime 422s.
 
 **Styling.** Tailwind CSS with custom theme matching design tokens. CSS modules or Framer Motion for complex animations (vortex pulse, iridescent tabbar glow). Existing keyframe animations port directly.
 
@@ -230,7 +230,7 @@ scorecard-api/
 | | `/api/v1/reports` | GET (list imports) | 5-post1 |
 | | `/api/v1/reports/{import_id}` | GET (import detail) | 5-post1 |
 
-**Routing guard (Step 5b):** `OnboardingGuard` wraps all `(protected)` layout children. New users without a profile are redirected to `/onboarding`. Two-signal check: `useUserProfile()` API call (authoritative) + `onboardingComplete` localStorage flag (fast-path UX optimization). The guard is a client component imported into the server layout via standard Next.js composition.
+**Routing guard (Step 5b):** `OnboardingGuard` wraps all `(protected)` layout children. New users without a profile are redirected to `/onboarding`. Two-signal check: `useUserProfile()` API call (authoritative) + `onboardingComplete` localStorage flag (fast-path UX optimization). The guard is a client component imported into the server layout via standard Next.js composition. **Important:** When wiping user data from the database, `scorecard-onboarding` must also be cleared from `localStorage` — otherwise `onboardingComplete: true` persists and the guard skips onboarding, but the profile API returns 404 (broken state).
 
 **Frontend hooks (through Step 5a):**
 
@@ -239,7 +239,7 @@ scorecard-api/
 | `use-disputes.ts` | useDisputes, useDisputeState, useTransitionHistory, useTransition | Phase 2 |
 | `use-users.ts` | useUserProfile, useCreateProfile | Step 3f-infra |
 | `use-accounts.ts` | useAccounts, useCreateAccount, useUpdateAccount | Step 3f-infra |
-| `use-scores.ts` | useScores, useLatestScores, useCreateScore | Step 3f-infra |
+| `use-scores.ts` | useScores, useLatestScores, useCreateScore | Step 3f-infra (updated 5-post4: invalidates productKeys.recommendations()) |
 | `use-simulation.ts` | useSimulationHistory, useRunSimulation | Step 3f-infra |
 | `use-paths.ts` | usePaths, usePath, usePathProgress, useGeneratePaths, step workflow hooks | Step 3f-infra |
 | `use-recalculations.ts` | useRecalculations, useRecalculation, useTriggerRecalculation | Step 3f-infra |
@@ -247,7 +247,7 @@ scorecard-api/
 | `use-products.ts` | useProducts, useProduct, useProductRecommendations, useApplyProduct | Step 4c/4d |
 | `use-outcomes.ts` | useOutcomes, useOutcome, useReportOutcome, useUpdateOutcome | Step 5a |
 | `use-notifications.ts` | useNotifications, useUnreadCount, useMarkRead | Step 5a |
-| `use-report-import.ts` | useReportImports, useReportImport, useUploadReport | 5-post1 |
+| `use-report-import.ts` | useReportImports, useReportImport, useUploadReport | 5-post1 (updated 5-post4: invalidates productKeys.recommendations()) |
 
 **API client namespaces (through 5-post1):** `disputes`, `letters`, `gaps`, `users`, `accounts`, `scores`, `simulation`, `paths`, `recalculations`, `diagnostic`, `products`, `outcomes`, `notifications`, `reports`
 

@@ -1,3 +1,8 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async headers() {
@@ -16,6 +21,19 @@ const nextConfig = {
         ],
       },
     ];
+  },
+  webpack: (config) => {
+    if (process.env.NEXT_PUBLIC_DESIGN_MODE === "true") {
+      const mockClient = path.resolve(__dirname, "./src/lib/design-mode/mock-clerk.tsx");
+      const mockServer = path.resolve(__dirname, "./src/lib/design-mode/mock-clerk-server.ts");
+
+      config.resolve.alias = {
+        "@clerk/nextjs/server": mockServer,
+        "@clerk/nextjs$": mockClient,
+        ...config.resolve.alias,
+      };
+    }
+    return config;
   },
 };
 

@@ -32,7 +32,7 @@ interface OnboardingStore {
   scoringModel: string | null;
   bureau: string | null;
   accounts: OnboardingAccount[];
-  goalType: string | null;
+  goalType: string[];
   onboardingComplete: boolean;
   setSlide: (slide: number) => void;
   setScoreSource: (sourceId: string) => void;
@@ -41,7 +41,7 @@ interface OnboardingStore {
   setBureau: (bureau: string | null) => void;
   addAccount: (account: OnboardingAccount) => void;
   removeAccount: (id: string) => void;
-  setGoalType: (goal: string) => void;
+  toggleGoal: (goal: string) => void;
   completeOnboarding: () => void;
   reset: () => void;
 }
@@ -61,7 +61,7 @@ beforeEach(() => {
     scoringModel: null,
     bureau: null,
     accounts: [],
-    goalType: null,
+    goalType: [],
     onboardingComplete: false,
   });
   localStorageMock.clear();
@@ -76,7 +76,7 @@ describe("useOnboardingStore", () => {
     expect(state.scoringModel).toBeNull();
     expect(state.bureau).toBeNull();
     expect(state.accounts).toEqual([]);
-    expect(state.goalType).toBeNull();
+    expect(state.goalType).toEqual([]);
     expect(state.onboardingComplete).toBe(false);
   });
 

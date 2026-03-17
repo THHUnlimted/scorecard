@@ -13,6 +13,7 @@ import { StepActions } from "@/components/credit-builder/step-actions";
 import { StepVerification } from "@/components/credit-builder/step-verification";
 import { StepContingencies } from "@/components/credit-builder/step-contingencies";
 import type { ContingencyOption } from "@/lib/api-client";
+import { formatEnumLabel } from "@/lib/format";
 
 interface PageProps {
   params: Promise<{ pathId: string; stepId: string }>;
@@ -115,7 +116,7 @@ export default function StepDetailPage({ params }: PageProps) {
             {Object.entries(step.action_params).map(([key, value]) => (
               <div key={key} className="flex gap-2 text-sm">
                 <dt className="font-medium text-gray-500 capitalize">
-                  {key.replace(/_/g, " ")}:
+                  {formatEnumLabel(key)}:
                 </dt>
                 <dd className="text-gray-700">{String(value)}</dd>
               </div>

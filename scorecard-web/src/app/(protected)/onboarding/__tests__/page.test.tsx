@@ -56,7 +56,7 @@ vi.mock("@/lib/api-client", () => ({
 const {
   storeRef, mockSetSlide, mockSetScoreSource, mockSetScoreValue,
   mockSetScoringModel, mockSetBureau, mockAddAccount, mockRemoveAccount,
-  mockSetGoalType, mockCompleteOnboarding,
+  mockToggleGoal, mockCompleteOnboarding,
 } = vi.hoisted(() => {
   const storeRef = {
     current: {
@@ -69,7 +69,7 @@ const {
         id: string; creditor_name: string; account_type: string;
         current_balance: number | null; credit_limit: number | null; monthly_payment: number | null;
       }>,
-      goalType: null as string | null,
+      goalType: [] as string[],
       onboardingComplete: false,
     },
   };
@@ -83,7 +83,7 @@ const {
     mockSetBureau: fn(),
     mockAddAccount: fn(),
     mockRemoveAccount: fn(),
-    mockSetGoalType: fn(),
+    mockToggleGoal: fn(),
     mockCompleteOnboarding: fn(),
   };
 });
@@ -97,7 +97,7 @@ vi.mock("@/stores/use-onboarding-store", () => {
     setBureau: mockSetBureau,
     addAccount: mockAddAccount,
     removeAccount: mockRemoveAccount,
-    setGoalType: mockSetGoalType,
+    toggleGoal: mockToggleGoal,
     completeOnboarding: mockCompleteOnboarding,
     reset: vi.fn(),
   };
@@ -107,7 +107,12 @@ vi.mock("@/stores/use-onboarding-store", () => {
       const full = getAll();
       return selector ? selector(full) : full;
     },
-    { getState: () => getAll() }
+    {
+      getState: () => getAll(),
+      setState: (partial: Record<string, unknown>) => {
+        Object.assign(storeRef.current, partial);
+      },
+    }
   );
   return { useOnboardingStore: hook };
 });
@@ -122,7 +127,7 @@ beforeEach(() => {
   mockSetSlide.mockClear();
   mockSetScoreSource.mockClear();
   mockSetScoreValue.mockClear();
-  mockSetGoalType.mockClear();
+  mockToggleGoal.mockClear();
   mockAddAccount.mockClear();
   mockRemoveAccount.mockClear();
   mockCompleteOnboarding.mockClear();
@@ -134,7 +139,7 @@ beforeEach(() => {
     scoringModel: null,
     bureau: null,
     accounts: [],
-    goalType: null,
+    goalType: [],
     onboardingComplete: false,
   };
 });
@@ -196,7 +201,8 @@ describe("OnboardingPage", () => {
     expect(continueBtn).toBeDisabled();
   });
 
-  it("continue enabled when score valid", () => {
+  it("continue enabled when score valid", async () => {
+    const user = userEvent.setup();
     storeRef.current = {
       ...storeRef.current,
       currentSlide: 1,
@@ -207,7 +213,14 @@ describe("OnboardingPage", () => {
     };
     renderWithProviders(<OnboardingPage />);
 
+    // Continue is disabled until a score is added to the list
     const continueBtn = screen.getByText("Continue");
+    expect(continueBtn).toBeDisabled();
+
+    // Click "+ Add Score" to add the score to the list
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Now Continue should be enabled
     expect(continueBtn).not.toBeDisabled();
   });
 
@@ -241,20 +254,20 @@ describe("OnboardingPage", () => {
     expect(mockSetSlide).toHaveBeenCalledWith(3);
   });
 
-  it("goal selection calls setGoalType", async () => {
+  it("goal selection calls toggleGoal", async () => {
     const user = userEvent.setup();
     storeRef.current.currentSlide = 3;
     renderWithProviders(<OnboardingPage />);
 
     await user.click(screen.getByText("Build My Score").closest("button")!);
-    expect(mockSetGoalType).toHaveBeenCalledWith("general_improvement");
+    expect(mockToggleGoal).toHaveBeenCalledWith("general_improvement");
   });
 
   it("goal card highlighted when selected", () => {
     storeRef.current = {
       ...storeRef.current,
       currentSlide: 3,
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
     };
     renderWithProviders(<OnboardingPage />);
 
@@ -262,14 +275,16 @@ describe("OnboardingPage", () => {
     expect(goalBtn.className).toContain("border-blue-500/60");
   });
 
-  it("confirmation slide shows summary", () => {
+  it("confirmation slide shows summary", async () => {
+    const user = userEvent.setup();
     storeRef.current = {
       ...storeRef.current,
-      currentSlide: 4,
+      currentSlide: 1,
+      scoreSource: "creditwise",
       scoreValue: 720,
       scoringModel: "vantage_3",
       bureau: "transunion",
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
       accounts: [
         {
           id: "a-1",
@@ -281,10 +296,17 @@ describe("OnboardingPage", () => {
         },
       ],
     };
-    renderWithProviders(<OnboardingPage />);
+    const { rerender } = renderWithProviders(<OnboardingPage />);
+
+    // Add a score on slide 1
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Navigate to confirmation slide (rerender preserves useState)
+    storeRef.current.currentSlide = 4;
+    rerender(<OnboardingPage />);
 
     expect(screen.getByText("All Set")).toBeInTheDocument();
-    expect(screen.getByText(/720/)).toBeInTheDocument();
+    expect(screen.getByText(/1 manual/)).toBeInTheDocument();
     expect(screen.getByText("1 account")).toBeInTheDocument();
     expect(screen.getByText("Build My Score")).toBeInTheDocument();
     expect(screen.getByText("Go to Dashboard")).toBeInTheDocument();
@@ -294,12 +316,12 @@ describe("OnboardingPage", () => {
     const user = userEvent.setup();
     storeRef.current = {
       ...storeRef.current,
-      currentSlide: 4,
+      currentSlide: 1,
       scoreSource: "creditwise",
       scoreValue: 720,
       scoringModel: "vantage_3",
       bureau: "transunion",
-      goalType: "general_improvement",
+      goalType: ["general_improvement"],
       accounts: [
         {
           id: "a-1",
@@ -311,7 +333,14 @@ describe("OnboardingPage", () => {
         },
       ],
     };
-    renderWithProviders(<OnboardingPage />);
+    const { rerender } = renderWithProviders(<OnboardingPage />);
+
+    // Add a score on slide 1
+    await user.click(screen.getByText("+ Add Score"));
+
+    // Navigate to confirmation slide
+    storeRef.current.currentSlide = 4;
+    rerender(<OnboardingPage />);
 
     await user.click(screen.getByText("Go to Dashboard"));
 

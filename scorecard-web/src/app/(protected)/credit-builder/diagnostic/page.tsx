@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useDiagnostic, useDiagnosticRefresh } from "@/hooks/use-diagnostic";
 import { useLatestScores } from "@/hooks/use-scores";
@@ -12,14 +11,19 @@ import { NextActionCard } from "@/components/diagnostic/next-action-card";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import type { FactorAssessmentResponse } from "@/lib/api-client";
 
-function sortFactors(
-  factors: FactorAssessmentResponse[],
-  primaryDrag: string
+function sortFactorsByGain(
+  factors: FactorAssessmentResponse[]
 ): FactorAssessmentResponse[] {
   return [...factors].sort((a, b) => {
-    if (a.factor_name === primaryDrag) return -1;
-    if (b.factor_name === primaryDrag) return 1;
-    return 0;
+    const gainA = Math.max(
+      Math.abs(a.contribution_estimate_high),
+      Math.abs(a.contribution_estimate_low)
+    );
+    const gainB = Math.max(
+      Math.abs(b.contribution_estimate_high),
+      Math.abs(b.contribution_estimate_low)
+    );
+    return gainB - gainA;
   });
 }
 
@@ -30,34 +34,7 @@ export default function DiagnosticPage() {
   const activePathId = usePathStore((s) => s.activePathId);
   const { selectedFactor, setSelectedFactor } = useDiagnosticStore();
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const totalItems = report?.factors.length ?? 0;
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const cardWidth = 264;
-    const index = Math.round(el.scrollLeft / cardWidth);
-    setActiveIndex(Math.min(index, totalItems - 1));
-  }, [totalItems]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.addEventListener("scroll", handleScroll, { passive: true });
-    return () => el.removeEventListener("scroll", handleScroll);
-  }, [handleScroll]);
-
-  function scrollToIndex(index: number) {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollTo({ left: index * 264, behavior: "smooth" });
-  }
-
-  const currentScore =
-    latestScores?.scores?.[0]?.score_value ?? 0;
+  const currentScore = latestScores?.scores?.[0]?.score_value ?? 0;
 
   // Loading
   if (isLoading) {
@@ -67,7 +44,7 @@ export default function DiagnosticPage() {
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-32 animate-pulse rounded-card bg-gray-200"
+              className="h-16 animate-pulse rounded-2xl bg-gray-200"
             />
           ))}
         </div>
@@ -87,7 +64,7 @@ export default function DiagnosticPage() {
   if (!report) return null;
 
   const isMockData = report.user_id === "mock";
-  const sortedFactors = sortFactors(report.factors, report.primary_drag_factor);
+  const sortedFactors = sortFactorsByGain(report.factors);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
@@ -101,47 +78,33 @@ export default function DiagnosticPage() {
         isMockData={isMockData}
       />
 
-      {/* Factor carousel */}
-      <div>
-        <div
-          ref={scrollRef}
-          className="flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 scrollbar-hide"
-          role="region"
-          aria-label="Diagnostic factor carousel"
-        >
-          {sortedFactors.map((factor) => (
+      {/* Factor cards — z-stacked accordion */}
+      <div className="relative">
+        {sortedFactors.map((factor, i) => (
+          <div
+            key={factor.factor_name}
+            className="relative"
+            style={{
+              zIndex:
+                selectedFactor === factor.factor_name
+                  ? 20
+                  : sortedFactors.length - i,
+              marginTop: i === 0 ? 0 : -10,
+            }}
+          >
             <DiagnosticFactorCard
-              key={factor.factor_name}
               factor={factor}
               isSelected={selectedFactor === factor.factor_name}
-              onSelect={() => setSelectedFactor(factor.factor_name)}
+              onSelect={() =>
+                setSelectedFactor(
+                  selectedFactor === factor.factor_name
+                    ? ""
+                    : factor.factor_name
+                )
+              }
             />
-          ))}
-        </div>
-
-        {/* Dot navigation */}
-        {totalItems > 0 && (
-          <div
-            className="mt-2 flex items-center justify-center gap-1.5"
-            role="tablist"
-            aria-label="Carousel navigation"
-          >
-            {Array.from({ length: totalItems }, (_, i) => (
-              <button
-                key={i}
-                onClick={() => scrollToIndex(i)}
-                className={`rounded-full transition-all ${
-                  i === activeIndex
-                    ? "h-2 w-[22px] bg-electric-blue"
-                    : "h-2 w-2 bg-gray-300"
-                }`}
-                role="tab"
-                aria-selected={i === activeIndex}
-                aria-label={`Go to factor ${i + 1}`}
-              />
-            ))}
           </div>
-        )}
+        ))}
       </div>
 
       <NextActionCard
@@ -154,7 +117,7 @@ export default function DiagnosticPage() {
         href="/cards/recommendations"
         className="block text-center text-sm font-medium text-electric-blue hover:text-electric-blue-light"
       >
-        See cards you&apos;re likely approved for →
+        See cards you&apos;re likely approved for &rarr;
       </Link>
     </div>
   );

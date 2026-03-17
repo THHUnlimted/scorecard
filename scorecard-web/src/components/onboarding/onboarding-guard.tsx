@@ -14,7 +14,15 @@ function FullPageSpinner() {
   );
 }
 
-export function OnboardingGuard({ children }: { children: React.ReactNode }) {
+export function OnboardingGuard({
+  children,
+  header,
+  tabbar,
+}: {
+  children: React.ReactNode;
+  header?: React.ReactNode;
+  tabbar?: React.ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const profileQuery = useUserProfile();
@@ -36,8 +44,17 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
     router.replace("/onboarding");
   }, [isOnboardingRoute, isLoading, hasProfile, onboardingComplete, router]);
 
+  // Onboarding renders full-screen without app chrome (header, tabbar, pb-24)
   if (isOnboardingRoute) return <>{children}</>;
   if (isLoading) return <FullPageSpinner />;
-  if (hasProfile || onboardingComplete) return <>{children}</>;
+  if (hasProfile || onboardingComplete) {
+    return (
+      <>
+        {header}
+        <div className="pb-24">{children}</div>
+        {tabbar}
+      </>
+    );
+  }
   return <FullPageSpinner />;
 }
