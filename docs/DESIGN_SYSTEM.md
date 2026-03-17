@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Design tokens, component specifications, UI fidelity requirements
-> Last updated: 2026-03-13 (Landing page)
+> Last updated: 2026-03-16 (5.5 — Visual modernization)
 
 ---
 
@@ -651,3 +651,33 @@ All animations use GSAP 3 (`gsap` npm package):
 - 3 landing-diagnostic tests (heading, gauge SVG circles, 5 factor badges)
 - 2 combo-score tests (digit strip count, 0-9 spans per strip)
 - 4 landing-page tests (section IDs, nav, footer, hero)
+
+---
+
+## Implementation Notes (5.5 — Visual Modernization)
+
+### Vortex Card Redesign
+- **Old:** Complex CSS with SVG `feTurbulence` noise textures in `::after` pseudo-elements, `@keyframes vpulse` animation (8–10s pulse cycles), double pseudo-element stacking (`::before` gradient + `::after` noise). ~128 lines.
+- **New:** Clean dark gradients (`linear-gradient(135deg, ...)`) with subtle radial glow via single `::after` pseudo-element. ~98 lines. No animations, no noise textures.
+- Variants: blue (`#0F172A→#1E3A5F`), amber (`#1C1108→#3D2408`), purple (`#1A0B2E→#2D1B4E`), navy (`#0A0A1A→#111827`)
+- CSS module: `src/styles/vortex.module.css`
+
+### Bureau Score Strip — SVG Arc Gauge
+- Parametric SVG arc: 240° sweep (150°→390°), radius 82, center (100,100), viewBox `0 0 200 170`
+- Score-to-arc ratio: `(score - 300) / 550` clamped to [0,1]
+- Tier colors: ≥740 green (`#22C55E`), ≥670 blue (`#3B82F6`), ≥580 amber (`#F59E0B`), <580 red (`#EF4444`)
+- Tier labels: Excellent, Good, Fair, Poor — displayed as pill badge overlaid on arc center
+- Tab bar: pill segmented control (`bg-[#f0f0f0] rounded-full`) replacing underline tabs
+- Empty state: dashed circle with SVG plus icon, `data-testid="add-score-{bureau}"`
+- Component: `src/components/scores/bureau-score-strip.tsx`
+
+### Action Card Labels
+- Changed from ALL CAPS (`"POTENTIAL SCORE BOOST"`) to Title Case (`"Score Boost"`)
+- Per-variant accent colors: blue→`text-blue-400`, amber→`text-amber-400`, purple→`text-violet-400`, navy→`text-indigo-400`
+- Chevron arrow added to all cards (circular `bg-white/10`, SVG chevron)
+- Progress format: `"3/5"` (no "actions" suffix)
+
+### CSS Spec Updates
+- VortexCard labels: `text-[11px] font-semibold uppercase tracking-[1.5px]` with per-variant accent color (was: `text-[10px] font-bold uppercase tracking-[1.5px] text-white/70`)
+- VortexCard descriptions: `text-[16px] font-semibold text-white` (was: `text-[15px]`)
+- Chevron indicators: `w-8 h-8 rounded-full bg-white/10` with SVG path chevron — used in ActionCards, DiagnosticVortex, CreditBuilderSummary empty state

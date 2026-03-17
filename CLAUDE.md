@@ -184,6 +184,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Zustand stores with `persist` middleware capture `window.localStorage` at module definition time. Component tests that transitively import a persisted store must mock the store via `vi.mock(...)` — do not import the real store. Standalone store tests use `beforeAll(async () => import(...))` to defer import after localStorage is mocked.
 - `window.matchMedia` is not available in jsdom. Global mock in `src/test/setup.tsx` returns `matches: false` by default. Components using `useReducedMotion()` hook are covered automatically.
 - Prefer `data-testid` attributes over Tailwind class-based selectors for test stability — utility classes are not semantic and cause false matches on nested elements.
+- When changing UI label text in components, always search test files (`**/*.test.tsx`) for the old text strings — test assertions against label content are common and must be updated in the same commit. Use `data-testid` for structural assertions; text assertions for label content are expected to be coupled to design.
 - SQLite debt: `tests/SQLITE_DEBT.md` (6 documented workarounds)
 - All endpoint tests use `auth_headers_for(user_id)` from `tests/conftest.py` for JWT auth
 

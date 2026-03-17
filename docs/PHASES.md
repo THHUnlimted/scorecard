@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Phase timeline, deliverables, acceptance criteria, dependency chain
-> Last updated: 2026-03-14 (5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
+> Last updated: 2026-03-16 (5.5 — Visual modernization, vortex redesign, arc gauge)
 
 ---
 
@@ -242,6 +242,7 @@ The web app has never been deployed. All development through Phases 1–4 has be
 | 5-post3 | Recommendations page fixes: encrypted email crash fix, real product seeding, Score Builder rewired from mock→API, underscore formatting cleanup, special requirements display | 2026-03-14 |
 | 5-post4 | Score→recommendations wiring, onboarding multi-score + PDF upload, recommendations inline score adder, Clerk redirect fix | 2026-03-15 |
 | 5-post5 | Design mode (Clerk-free preview), onboarding welcome animations, multi-select goals, mortgage "Coming Soon", goalType→string[] | 2026-03-15 |
+| 5.5 | Visual modernization: vortex card redesign (clean gradients), bureau score strip SVG arc gauge, action card Title Case labels + chevron arrows, diagnostic vortex modernization | 2026-03-16 |
 
 ### 5-post4 — What was changed
 
