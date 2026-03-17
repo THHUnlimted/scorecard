@@ -9,8 +9,9 @@
  */
 
 // ─── Design mode mock intercept ──────────────────────────────
-// Uses variable-based import path so TypeScript doesn't resolve the
-// gitignored design-mode directory at compile time.
+// tsconfig excludes src/lib/design-mode so TS won't resolve the
+// gitignored directory. Webpack dead-code-eliminates this block
+// when NEXT_PUBLIC_DESIGN_MODE is unset (production).
 const _isDesignMode = process.env.NEXT_PUBLIC_DESIGN_MODE === "true";
 interface DesignMocks {
   getMockResponse<T>(path: string): T;
@@ -18,8 +19,7 @@ interface DesignMocks {
 }
 let _designMocks: DesignMocks | null = null;
 if (_isDesignMode && typeof window !== "undefined") {
-  const mockPath = "./design-mode/mock-data";
-  import(mockPath).then((m: DesignMocks) => {
+  import("./design-mode/mock-data").then((m: DesignMocks) => {
     _designMocks = m;
   });
 }
