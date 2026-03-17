@@ -17,7 +17,7 @@ export function DiagnosticVortex({
   const router = useRouter();
 
   if (isLoading) {
-    return <div className="animate-pulse rounded-[18px] min-h-[130px] bg-gray-200" />;
+    return <div className="animate-pulse rounded-[20px] min-h-[130px] bg-gray-200" />;
   }
 
   return (
@@ -26,33 +26,39 @@ export function DiagnosticVortex({
       className="min-h-[130px] mb-5"
       onClick={() => router.push("/credit-builder/diagnostic")}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex-1">
-          <div className="text-[10.5px] font-bold uppercase tracking-[1.8px] text-[#44DDDD] mb-1.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[1.5px] text-blue-400 mb-2">
             Credit Diagnostic
           </div>
           {currentScore !== null && scorePotential !== null ? (
             <>
-              <p className="text-white font-semibold text-[18px] max-w-[85%] leading-snug">
+              <p className="text-white font-semibold text-[16px] max-w-[90%] leading-snug">
                 See what&apos;s dragging your score down and get a personalized plan to fix it.
               </p>
-              <div className="flex items-center gap-2 mt-2.5">
-                <span className="font-display font-[900] text-[24px] text-white">
+              <div className="flex items-center gap-2.5 mt-3">
+                <span className="font-display font-[900] text-[26px] text-white">
                   {currentScore}
                 </span>
-                <span className="text-white/50 text-sm">→</span>
-                <span className="font-display font-[900] text-[24px] text-[#66AAFF]">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" className="opacity-40">
+                  <path d="M1 6h12M10 2l4 4-4 4" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="font-display font-[900] text-[26px] text-blue-400">
                   {scorePotential}
                 </span>
               </div>
             </>
           ) : (
-            <p className="text-white font-semibold text-[18px] max-w-[85%] leading-snug">
+            <p className="text-white font-semibold text-[16px] leading-snug">
               Run your first diagnostic
             </p>
           )}
         </div>
-        <div className="text-white/70 text-[22px] flex-shrink-0">›</div>
+        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
+          <svg width="11" height="11" viewBox="0 0 10 10" fill="none">
+            <path d="M3.5 2L6.5 5L3.5 8" stroke="rgba(255,255,255,0.7)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
       </div>
     </VortexCard>
   );

@@ -149,13 +149,20 @@ export function CreditBuilderSummary({
   if (items.length === 0) {
     return (
       <Link href="/credit-builder">
-        <div className={CARD_CLASS}>
-          <h2 className="font-display font-[800] text-[26px] text-[#111] mb-3">
-            Credit Builder
-          </h2>
-          <p className="text-sm text-[#888]">
-            Start building your credit
-          </p>
+        <div className={`${CARD_CLASS} flex items-center justify-between`}>
+          <div>
+            <h2 className="font-display font-[800] text-[26px] text-[#111] mb-1">
+              Credit Builder
+            </h2>
+            <p className="text-sm text-[#888]">
+              Start building your credit
+            </p>
+          </div>
+          <div className="w-8 h-8 rounded-full bg-[#f5f5f5] flex items-center justify-center flex-shrink-0">
+            <svg width="12" height="12" viewBox="0 0 10 10" fill="none">
+              <path d="M3.5 2L6.5 5L3.5 8" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
         </div>
       </Link>
     );

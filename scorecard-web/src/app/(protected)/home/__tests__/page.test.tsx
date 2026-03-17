@@ -115,10 +115,10 @@ describe("HomePage", () => {
     expect(screen.getByText("Take action today")).toBeInTheDocument();
 
     // Action cards
-    expect(screen.getByText("POTENTIAL SCORE BOOST")).toBeInTheDocument();
-    expect(screen.getByText("RISK REDUCTION")).toBeInTheDocument();
-    expect(screen.getByText("IDENTITY PROTECTION")).toBeInTheDocument();
-    expect(screen.getByText("UPCOMING PAYMENT")).toBeInTheDocument();
+    expect(screen.getByText("Score Boost")).toBeInTheDocument();
+    expect(screen.getByText("Risk Reduction")).toBeInTheDocument();
+    expect(screen.getByText("Identity Protection")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming Payment")).toBeInTheDocument();
 
     // Credit Manager chips
     expect(screen.getByText("Credit Manager")).toBeInTheDocument();
@@ -152,7 +152,7 @@ describe("HomePage", () => {
     setAllLoaded();
     renderWithProviders(<HomePage />);
 
-    expect(screen.getByText("1/2 actions")).toBeInTheDocument();
+    expect(screen.getByText("1/2")).toBeInTheDocument();
     expect(screen.getByText("File a dispute with Equifax")).toBeInTheDocument();
   });
 });
