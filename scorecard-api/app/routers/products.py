@@ -65,6 +65,26 @@ _ENUM_FIELDS = {
     "preferred_bureau": (_VALID_BUREAUS, "INVALID_BUREAU"),
 }
 
+# SQLAlchemy Enum() stores member **names** (e.g. "CREDIT_CARD") by default,
+# not member values ("credit_card").  Seed data and API payloads use lowercase
+# values, so we must convert to the Python enum member before assigning to
+# the ORM model.
+_VALUE_TO_ENUM = {
+    "product_type": ProductType,
+    "category": ProductCategory,
+    "data_confidence": DataConfidence,
+    "preferred_scoring_model": ScoringModel,
+}
+
+
+def _coerce_enums(fields: dict) -> dict:
+    """Convert lowercase enum values to Python enum members for ORM storage."""
+    for key, enum_cls in _VALUE_TO_ENUM.items():
+        val = fields.get(key)
+        if val is not None and isinstance(val, str):
+            fields[key] = enum_cls(val)
+    return fields
+
 
 def _product_to_response(p: Product) -> ProductResponse:
     return ProductResponse(
@@ -308,13 +328,19 @@ def create_product(
         preferred_bureau=body.preferred_bureau,
     )
 
+    coerced = _coerce_enums({
+        "product_type": body.product_type,
+        "category": body.category,
+        "data_confidence": body.data_confidence,
+        "preferred_scoring_model": body.preferred_scoring_model,
+    })
     product = Product(
         issuer=body.issuer,
         product_name=body.product_name,
-        product_type=body.product_type,
-        category=body.category,
-        data_confidence=body.data_confidence,
-        preferred_scoring_model=body.preferred_scoring_model,
+        product_type=coerced["product_type"],
+        category=coerced["category"],
+        data_confidence=coerced["data_confidence"],
+        preferred_scoring_model=coerced["preferred_scoring_model"],
         preferred_bureau=body.preferred_bureau,
         min_fico_score=body.min_fico_score,
         min_income=body.min_income,
@@ -377,6 +403,7 @@ def update_product(
         preferred_bureau=updates.get("preferred_bureau"),
     )
 
+    _coerce_enums(updates)
     for field, value in updates.items():
         setattr(product, field, value)
 
@@ -460,7 +487,7 @@ def seed_products(
                     item["last_verified_at"].replace("Z", "+00:00")
                 )
 
-            field_values = {
+            field_values = _coerce_enums({
                 "product_type": item["product_type"],
                 "category": item["category"],
                 "data_confidence": item["data_confidence"],
@@ -479,7 +506,7 @@ def seed_products(
                 "affiliate_commission_cents": item.get("affiliate_commission_cents"),
                 "is_active": item.get("is_active", True),
                 "last_verified_at": last_verified,
-            }
+            })
 
             key = (item["issuer"], item["product_name"])
             existing = existing_map.get(key)
