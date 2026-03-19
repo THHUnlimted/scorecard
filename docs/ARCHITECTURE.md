@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-14 (Fix 5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
+> Last updated: 2026-03-19 (Tech Debt v1 — CORS catch-all, enum contracts, product auto-seed, Next.js 15)
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| Frontend | Next.js 14+ (React, TypeScript strict) | Componentizes existing UI; React Native bridge for iOS |
+| Frontend | Next.js 15 (React 19, TypeScript strict) | Componentizes existing UI; React Native bridge for iOS |
 | Backend | FastAPI (Python 3.12.x) | AI-native; async; auto-generated OpenAPI docs |
 | Database | PostgreSQL 16 + Redis 7 | ACID relational integrity for credit data; caching layer |
 | AI Layer | Anthropic Claude API (abstracted) | Structured output quality; swappable to self-hosted later |
@@ -42,7 +42,14 @@
 
 **State management.** Zustand for global state (user profile, active scores, dispute status). React Query v5 (TanStack Query) for all server state, caching, and background refetching. No Redux.
 
-**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success. Note: `ScoreCreate`, `AccountCreate`, and other mutation interfaces use `string` for enum fields (bureau, scoring_model, source, etc.). This is known debt — these should be narrowed to union types matching the backend's Pydantic enums to catch invalid values at compile time instead of runtime 422s.
+**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success.
+
+**Enum contract system (Tech Debt v1).** All API-facing enums are defined in three coordinated layers:
+- **Backend models:** `(str, enum.Enum)` classes in `app/models/` (e.g. `Bureau`, `ScoringModel`, `AccountType`)
+- **Backend schemas:** `@field_validator` on every Pydantic input schema calls `coerce_enum()` from `app/utils.py` — accepts enum name (`FICO_8`), value (`fico_8`), or case-insensitive variants (`Fico_8`). Validation errors return `VALIDATION_ERROR` (not per-field codes like `INVALID_BUREAU`).
+- **Frontend types:** `src/lib/enums.ts` defines `as const` objects + union types for all enums. `api-client.ts` interfaces use these union types instead of `string`. Display name maps consolidated in `src/lib/format.ts`.
+
+This replaced the previous pattern of inline `_VALID_*` sets in routers and `string`-typed frontend interfaces.
 
 **Styling.** Tailwind CSS with custom theme matching design tokens. CSS modules or Framer Motion for complex animations (vortex pulse, iridescent tabbar glow). Existing keyframe animations port directly.
 
@@ -79,7 +86,7 @@ JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. K
 ```json
 {"error_code": "string", "message": "string", "correlation_id": "uuid"}
 ```
-No endpoint may return a different error shape. The global exception handler in `app/main.py` enforces this. All routers use `raise HTTPException(...)` — never direct `JSONResponse` for errors.
+No endpoint may return a different error shape. The global exception handler in `app/middleware/errors.py` enforces this (`register_exception_handlers()`), and `CORSSafeExceptionMiddleware` extends the guarantee to middleware-level exceptions. Pydantic validation errors use `error_code: "VALIDATION_ERROR"` with details in `detail.errors[]`. The `_sanitize_errors()` helper ensures Pydantic v2 error dicts are always JSON-serializable (raw `ValueError` objects in `ctx.error` are converted to strings). All routers use `raise HTTPException(...)` — never direct `JSONResponse` for errors.
 
 ### Backend Structure (As Built — Phase 2)
 
@@ -125,6 +132,7 @@ scorecard-api/
 │   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
 │   │   ├── notification_service.py # ✅ Step 4e: Novu-backed notification service (graceful degradation)
 │   │   ├── outcome_stats.py    # ✅ Step 4f: Cross-user outcome aggregation (approval rates, similar profiles)
+│   │   ├── product_seed.py    # Tech Debt v1: Product catalog seeding (startup auto-seed + admin endpoint)
 │   │   ├── report_parser/      # 5-post1: Credit report PDF parsing (bureau-specific regex, disposable v1)
 │   │   │   ├── import_service.py  # Orchestration: PDF → text → parse → dedup → DB write
 │   │   │   ├── base_parser.py     # ABC with shared date/dollar/last4 parsing
@@ -139,7 +147,7 @@ scorecard-api/
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
 │   │       └── claude_credit.py # ClaudeCreditService (simulation explanations + path generation)
 │   ├── dependencies.py          # get_authed_db — centralized RLS context FastAPI dependency
-│   ├── utils.py                 # Shared utilities (enum_val)
+│   ├── utils.py                 # Shared utilities (enum_val, coerce_enum)
 │   ├── tasks/                   # Celery background tasks
 │   │   ├── celery_app.py        # Celery app configuration (Redis broker)
 │   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
