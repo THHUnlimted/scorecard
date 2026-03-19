@@ -20,14 +20,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_admin_user_id, get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.base import Bureau
-from app.models.product import (
-    DataConfidence,
-    Product,
-    ProductCategory,
-    ProductType,
-)
-from app.models.score import ScoringModel
+from app.models.product import Product
 from app.schemas.products import (
     ProductAdminResponse,
     ProductCreate,
@@ -50,20 +43,6 @@ logger = logging.getLogger(__name__)
 
 public_router = APIRouter(prefix="/api/v1/products", tags=["products"])
 admin_router = APIRouter(prefix="/api/v1/admin/products", tags=["products-admin"])
-
-_VALID_PRODUCT_TYPES = {e.value for e in ProductType}
-_VALID_CATEGORIES = {e.value for e in ProductCategory}
-_VALID_DATA_CONFIDENCES = {e.value for e in DataConfidence}
-_VALID_SCORING_MODELS = {e.value for e in ScoringModel}
-_VALID_BUREAUS = {e.value for e in Bureau}
-
-_ENUM_FIELDS = {
-    "product_type": (_VALID_PRODUCT_TYPES, "INVALID_PRODUCT_TYPE"),
-    "category": (_VALID_CATEGORIES, "INVALID_CATEGORY"),
-    "data_confidence": (_VALID_DATA_CONFIDENCES, "INVALID_DATA_CONFIDENCE"),
-    "preferred_scoring_model": (_VALID_SCORING_MODELS, "INVALID_SCORING_MODEL"),
-    "preferred_bureau": (_VALID_BUREAUS, "INVALID_BUREAU"),
-}
 
 
 def _product_to_response(p: Product) -> ProductResponse:
@@ -99,22 +78,6 @@ def _product_to_admin_response(p: Product) -> ProductAdminResponse:
         affiliate_url=p.affiliate_url,
         affiliate_commission_cents=p.affiliate_commission_cents,
     )
-
-
-def _validate_enums(**fields: str | None) -> None:
-    """Validate enum string values, raising 422 on invalid input."""
-    for field_name, value in fields.items():
-        if value is None:
-            continue
-        valid_set, error_code = _ENUM_FIELDS[field_name]
-        if value not in valid_set:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "error_code": error_code,
-                    "message": f"Invalid {field_name}. Must be one of: {sorted(valid_set)}",
-                },
-            )
 
 
 # ---------------------------------------------------------------------------
@@ -300,14 +263,6 @@ def create_product(
     db: Session = Depends(get_db),
 ) -> ProductAdminResponse:
     """Create a new product (admin only)."""
-    _validate_enums(
-        product_type=body.product_type,
-        category=body.category,
-        data_confidence=body.data_confidence,
-        preferred_scoring_model=body.preferred_scoring_model,
-        preferred_bureau=body.preferred_bureau,
-    )
-
     product = Product(
         issuer=body.issuer,
         product_name=body.product_name,
@@ -367,15 +322,6 @@ def update_product(
         )
 
     updates = body.model_dump(exclude_unset=True)
-
-    # Validate any enum fields being updated
-    _validate_enums(
-        product_type=updates.get("product_type"),
-        category=updates.get("category"),
-        data_confidence=updates.get("data_confidence"),
-        preferred_scoring_model=updates.get("preferred_scoring_model"),
-        preferred_bureau=updates.get("preferred_bureau"),
-    )
 
     for field, value in updates.items():
         setattr(product, field, value)
@@ -444,11 +390,13 @@ def seed_products(
 
     for item in data.get("products", []):
         try:
-            # Validate enum fields from seed data
-            _validate_enums(
-                product_type=item.get("product_type"),
-                category=item.get("category"),
-                data_confidence=item.get("data_confidence"),
+            # Validate enum fields from seed data via ProductCreate schema
+            ProductCreate(
+                issuer=item["issuer"],
+                product_name=item["product_name"],
+                product_type=item["product_type"],
+                category=item["category"],
+                data_confidence=item["data_confidence"],
                 preferred_scoring_model=item.get("preferred_scoring_model"),
                 preferred_bureau=item.get("preferred_bureau"),
             )
@@ -498,8 +446,6 @@ def seed_products(
                 existing_map[key] = product
                 created += 1
 
-        except HTTPException as exc:
-            errors.append(f"{item.get('issuer', '?')} {item.get('product_name', '?')}: {exc.detail}")
         except Exception as exc:
             errors.append(f"{item.get('issuer', '?')} {item.get('product_name', '?')}: {exc}")
 

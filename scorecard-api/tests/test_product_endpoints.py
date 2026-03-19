@@ -211,7 +211,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadType Card",
             "product_type": "invalid_type",
         })
-        assert_error_response(resp, 422, "INVALID_PRODUCT_TYPE")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_category(self, client):
         resp = _create_product(client, {
@@ -219,7 +219,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadCat Card",
             "category": "invalid_cat",
         })
-        assert_error_response(resp, 422, "INVALID_CATEGORY")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_data_confidence(self, client):
         resp = _create_product(client, {
@@ -227,7 +227,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadConf Card",
             "data_confidence": "invalid_conf",
         })
-        assert_error_response(resp, 422, "INVALID_DATA_CONFIDENCE")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_scoring_model(self, client):
         resp = _create_product(client, {
@@ -235,7 +235,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadModel Card",
             "preferred_scoring_model": "invalid_model",
         })
-        assert_error_response(resp, 422, "INVALID_SCORING_MODEL")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_bureau(self, client):
         resp = _create_product(client, {
@@ -243,7 +243,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadBureau Card",
             "preferred_bureau": "invalid_bureau",
         })
-        assert_error_response(resp, 422, "INVALID_BUREAU")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_non_admin_forbidden(self, client):
         resp = _create_product(client, {

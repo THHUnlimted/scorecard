@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.score import Score, ScoringModel, ScoreSource
+from app.models.score import Score
 from app.schemas.scores import (
     LatestScoreResponse,
     ScoreCreate,
@@ -24,10 +24,6 @@ from app.utils import enum_val
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/scores", tags=["scores"])
-
-_VALID_SCORING_MODELS = {e.value for e in ScoringModel}
-_VALID_SOURCES = {e.value for e in ScoreSource}
-_VALID_BUREAUS = {"experian", "equifax", "transunion"}
 
 
 def _score_to_response(s: Score) -> ScoreResponse:
@@ -90,31 +86,6 @@ def record_score(
     db: Session = Depends(get_authed_db),
 ) -> ScoreResponse:
     """Record a new credit score (append-only — no updates or deletes)."""
-
-    if body.bureau not in _VALID_BUREAUS:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_BUREAU",
-                "message": f"Invalid bureau. Must be one of: {sorted(_VALID_BUREAUS)}",
-            },
-        )
-    if body.scoring_model not in _VALID_SCORING_MODELS:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_SCORING_MODEL",
-                "message": f"Invalid scoring_model. Must be one of: {sorted(_VALID_SCORING_MODELS)}",
-            },
-        )
-    if body.source not in _VALID_SOURCES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_SOURCE",
-                "message": f"Invalid source. Must be one of: {sorted(_VALID_SOURCES)}",
-            },
-        )
 
     score = Score(
         user_id=user_id,

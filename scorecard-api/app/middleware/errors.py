@@ -109,6 +109,26 @@ async def http_exception_handler(
     )
 
 
+def _sanitize_errors(errors: list[dict]) -> list[dict]:
+    """Make Pydantic v2 error dicts JSON-serializable.
+
+    Pydantic v2 can embed raw exception objects in ``ctx.error`` which
+    ``json.dumps`` cannot handle.  Convert them to strings.
+    """
+    sanitized = []
+    for err in errors:
+        err = dict(err)
+        ctx = err.get("ctx")
+        if ctx and isinstance(ctx, dict):
+            ctx = {
+                k: str(v) if not isinstance(v, (str, int, float, bool, type(None), list, dict)) else v
+                for k, v in ctx.items()
+            }
+            err["ctx"] = ctx
+        sanitized.append(err)
+    return sanitized
+
+
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
@@ -119,7 +139,7 @@ async def validation_exception_handler(
             "error_code": "VALIDATION_ERROR",
             "message": "Request validation failed",
             "correlation_id": cid,
-            "detail": {"errors": exc.errors()},
+            "detail": {"errors": _sanitize_errors(exc.errors())},
         },
     )
 

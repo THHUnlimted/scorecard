@@ -194,6 +194,26 @@ async function uploadFile<T>(path: string, file: File): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+import type {
+  Bureau,
+  ScoringModel,
+  ScoreSource,
+  AccountType,
+  PaymentStatus,
+  ProductType,
+  ProductCategory,
+  DataConfidence,
+  GoalType,
+  PathStrategy,
+  PathStatus,
+  StepStatus,
+  OutcomeStatus,
+  NotificationType,
+  NotificationChannel,
+  DeliveryStatus,
+  ImportStatus,
+} from "./enums";
+
 // ─── Type definitions matching backend Pydantic schemas ─────────
 
 export interface LetterSection {
@@ -411,12 +431,12 @@ export interface UserProfileResponse {
 // Accounts
 export interface AccountCreate {
   creditor_name: string;
-  account_type: string;
+  account_type: AccountType;
   account_number_last4?: string | null;
   current_balance?: number | null;
   credit_limit?: number | null;
   monthly_payment?: number | null;
-  payment_status?: string | null;
+  payment_status?: PaymentStatus | null;
   date_opened?: string | null;
   date_closed?: string | null;
   last_payment_date?: string | null;
@@ -424,17 +444,17 @@ export interface AccountCreate {
   late_payments_60?: number;
   late_payments_90?: number;
   is_authorized_user?: boolean;
-  bureau?: string | null;
+  bureau?: Bureau | null;
 }
 
 export interface AccountUpdate {
   creditor_name?: string | null;
-  account_type?: string | null;
+  account_type?: AccountType | null;
   account_number_last4?: string | null;
   current_balance?: number | null;
   credit_limit?: number | null;
   monthly_payment?: number | null;
-  payment_status?: string | null;
+  payment_status?: PaymentStatus | null;
   date_opened?: string | null;
   date_closed?: string | null;
   last_payment_date?: string | null;
@@ -442,19 +462,19 @@ export interface AccountUpdate {
   late_payments_60?: number | null;
   late_payments_90?: number | null;
   is_authorized_user?: boolean | null;
-  bureau?: string | null;
+  bureau?: Bureau | null;
 }
 
 export interface AccountResponse {
   id: string;
   user_id: string;
   creditor_name: string;
-  account_type: string;
+  account_type: AccountType;
   account_number_last4: string | null;
   current_balance: number | null;
   credit_limit: number | null;
   monthly_payment: number | null;
-  payment_status: string | null;
+  payment_status: PaymentStatus | null;
   date_opened: string | null;
   date_closed: string | null;
   last_payment_date: string | null;
@@ -462,7 +482,7 @@ export interface AccountResponse {
   late_payments_60: number;
   late_payments_90: number;
   is_authorized_user: boolean;
-  bureau: string | null;
+  bureau: Bureau | null;
   created_at: string;
   updated_at: string;
 }
@@ -474,20 +494,20 @@ export interface AccountListResponse {
 
 // Scores
 export interface ScoreCreate {
-  bureau: string;
-  scoring_model: string;
+  bureau: Bureau;
+  scoring_model: ScoringModel;
   score_value: number;
-  source: string;
+  source: ScoreSource;
   score_date?: string | null;
 }
 
 export interface ScoreResponse {
   id: string;
   user_id: string;
-  bureau: string;
-  scoring_model: string;
+  bureau: Bureau;
+  scoring_model: ScoringModel;
   score_value: number;
-  source: string;
+  source: ScoreSource;
   score_date: string | null;
   created_at: string;
 }
@@ -545,7 +565,7 @@ export interface FinancialConstraints {
 }
 
 export interface PathGenerateRequest {
-  goal_type: string;
+  goal_type: GoalType;
   financial_constraints: FinancialConstraints;
 }
 
@@ -561,7 +581,7 @@ export interface StepResponse {
   estimated_score_impact_low: number;
   estimated_score_impact_high: number;
   depends_on: string[] | null;
-  status: string;
+  status: StepStatus;
   verification_type: string | null;
   verification_notes: string | null;
   completed_at: string | null;
@@ -570,22 +590,22 @@ export interface StepResponse {
 }
 
 export interface StepStatusUpdate {
-  status: string;
+  status: StepStatus;
   verification_notes?: string | null;
 }
 
 export interface PathResponse {
   id: string;
   user_id: string;
-  goal_type: string;
-  strategy: string;
+  goal_type: GoalType;
+  strategy: PathStrategy;
   title: string;
   description: string;
   estimated_timeline_days: number;
   estimated_score_impact_low: number;
   estimated_score_impact_high: number;
   tradeoffs: string | null;
-  status: string;
+  status: PathStatus;
   financial_constraints: Record<string, unknown> | null;
   compliance_status: string;
   ai_model_used: string | null;
@@ -769,11 +789,11 @@ export interface ProductResponse {
   id: string;
   issuer: string;
   product_name: string;
-  product_type: string;
-  category: string;
-  data_confidence: string;
-  preferred_scoring_model: string | null;
-  preferred_bureau: string | null;
+  product_type: ProductType;
+  category: ProductCategory;
+  data_confidence: DataConfidence;
+  preferred_scoring_model: ScoringModel | null;
+  preferred_bureau: Bureau | null;
   min_fico_score: number | null;
   min_income: number | null;
   max_utilization: number | null;
@@ -807,13 +827,13 @@ export interface ProductFilters {
 
 export interface OutcomeCreateRequest {
   product_id: string;
-  outcome?: string;
+  outcome?: OutcomeStatus;
   credit_line_amount?: number | null;
   denial_reason?: string | null;
 }
 
 export interface OutcomeUpdateRequest {
-  outcome?: string | null;
+  outcome?: OutcomeStatus | null;
   credit_line_amount?: number | null;
   denial_reason?: string | null;
 }
@@ -822,7 +842,7 @@ export interface OutcomeResponse {
   id: string;
   user_id: string;
   product_id: string;
-  outcome: string;
+  outcome: OutcomeStatus;
   reported_at: string;
   credit_line_amount: number | null;
   denial_reason: string | null;
@@ -840,11 +860,11 @@ export interface OutcomeListResponse {
 
 export interface NotificationResponse {
   id: string;
-  notification_type: string;
-  channel: string;
+  notification_type: NotificationType;
+  channel: NotificationChannel;
   title: string;
   body: string;
-  delivery_status: string;
+  delivery_status: DeliveryStatus;
   delivered_at: string | null;
   read_at: string | null;
   metadata: Record<string, unknown> | null;
@@ -868,14 +888,14 @@ export interface NotificationFilters {
 }
 
 export interface NotificationPreferenceResponse {
-  notification_type: string;
-  channel: string;
+  notification_type: NotificationType;
+  channel: NotificationChannel;
   enabled: boolean;
 }
 
 export interface PreferenceItem {
-  notification_type: string;
-  channel: string;
+  notification_type: NotificationType;
+  channel: NotificationChannel;
   enabled: boolean;
 }
 
@@ -887,8 +907,8 @@ export interface NotificationPreferencesUpdateRequest {
 
 export interface ReportImportResponse {
   id: string;
-  bureau: string | null;
-  status: string;
+  bureau: Bureau | null;
+  status: ImportStatus;
   file_name: string;
   accounts_found: number;
   accounts_created: number;

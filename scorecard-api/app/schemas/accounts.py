@@ -2,7 +2,23 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.account import AccountType, PaymentStatus
+from app.models.base import Bureau
+from app.utils import coerce_enum
+
+
+def _coerce_account_type(v: str | None) -> str | None:
+    return coerce_enum(v, AccountType) if v is not None else None
+
+
+def _coerce_payment_status(v: str | None) -> str | None:
+    return coerce_enum(v, PaymentStatus) if v is not None else None
+
+
+def _coerce_bureau(v: str | None) -> str | None:
+    return coerce_enum(v, Bureau) if v is not None else None
 
 
 class AccountCreate(BaseModel):
@@ -24,6 +40,21 @@ class AccountCreate(BaseModel):
     is_authorized_user: bool = False
     bureau: str | None = None
 
+    @field_validator("account_type")
+    @classmethod
+    def validate_account_type(cls, v: str) -> str:
+        return coerce_enum(v, AccountType)
+
+    @field_validator("payment_status")
+    @classmethod
+    def validate_payment_status(cls, v: str | None) -> str | None:
+        return _coerce_payment_status(v)
+
+    @field_validator("bureau")
+    @classmethod
+    def validate_bureau(cls, v: str | None) -> str | None:
+        return _coerce_bureau(v)
+
 
 class AccountUpdate(BaseModel):
     """Request body for PUT /api/v1/accounts/{account_id}."""
@@ -43,6 +74,21 @@ class AccountUpdate(BaseModel):
     late_payments_90: int | None = Field(None, ge=0)
     is_authorized_user: bool | None = None
     bureau: str | None = None
+
+    @field_validator("account_type")
+    @classmethod
+    def validate_account_type(cls, v: str | None) -> str | None:
+        return _coerce_account_type(v)
+
+    @field_validator("payment_status")
+    @classmethod
+    def validate_payment_status(cls, v: str | None) -> str | None:
+        return _coerce_payment_status(v)
+
+    @field_validator("bureau")
+    @classmethod
+    def validate_bureau(cls, v: str | None) -> str | None:
+        return _coerce_bureau(v)
 
 
 class AccountResponse(BaseModel):

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useProductRecommendations, useApplyProduct } from "@/hooks/use-products";
 import { useCreateScore } from "@/hooks/use-scores";
+import type { Bureau, ScoringModel } from "@/lib/enums";
 import { useOutcomes } from "@/hooks/use-outcomes";
 import { AdvertiserDisclosure } from "@/components/recommendations/advertiser-disclosure";
 import {
@@ -47,8 +48,8 @@ export default function RecommendationsPage() {
   // Inline score adder state
   const [showScoreForm, setShowScoreForm] = useState(false);
   const [newScore, setNewScore] = useState("");
-  const [newModel, setNewModel] = useState("fico_8");
-  const [newBureau, setNewBureau] = useState("transunion");
+  const [newModel, setNewModel] = useState<ScoringModel>("fico_8");
+  const [newBureau, setNewBureau] = useState<Bureau>("transunion");
   const createScore = useCreateScore();
 
   const scoreVal = Number(newScore);
@@ -170,7 +171,7 @@ export default function RecommendationsPage() {
                 <label className="mb-1 block text-xs text-gray-500">Model</label>
                 <select
                   value={newModel}
-                  onChange={(e) => setNewModel(e.target.value)}
+                  onChange={(e) => setNewModel(e.target.value as ScoringModel)}
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue/40"
                 >
                   {SCORING_MODELS.map((m) => (
@@ -182,7 +183,7 @@ export default function RecommendationsPage() {
                 <label className="mb-1 block text-xs text-gray-500">Bureau</label>
                 <select
                   value={newBureau}
-                  onChange={(e) => setNewBureau(e.target.value)}
+                  onChange={(e) => setNewBureau(e.target.value as Bureau)}
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue/40"
                 >
                   {BUREAUS.map((b) => (
