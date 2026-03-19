@@ -8,10 +8,8 @@ affiliate fields (FTC compliance). Admin endpoints gated by
 ADMIN_USER_IDS env-var guard.
 """
 
-import json
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.exc import IntegrityError
@@ -20,14 +18,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_admin_user_id, get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.base import Bureau
-from app.models.product import (
-    DataConfidence,
-    Product,
-    ProductCategory,
-    ProductType,
-)
-from app.models.score import ScoringModel
+from app.models.product import Product
 from app.schemas.products import (
     ProductAdminResponse,
     ProductCreate,
@@ -119,22 +110,6 @@ def _product_to_admin_response(p: Product) -> ProductAdminResponse:
         affiliate_url=p.affiliate_url,
         affiliate_commission_cents=p.affiliate_commission_cents,
     )
-
-
-def _validate_enums(**fields: str | None) -> None:
-    """Validate enum string values, raising 422 on invalid input."""
-    for field_name, value in fields.items():
-        if value is None:
-            continue
-        valid_set, error_code = _ENUM_FIELDS[field_name]
-        if value not in valid_set:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "error_code": error_code,
-                    "message": f"Invalid {field_name}. Must be one of: {sorted(valid_set)}",
-                },
-            )
 
 
 # ---------------------------------------------------------------------------
@@ -436,23 +411,27 @@ def delete_product(
 
 
 @admin_router.post("/seed", response_model=SeedResult)
-def seed_products(
+def admin_seed_products(
     request: Request,
+    force: bool = Query(False, description="Force upsert even when products exist"),
     _admin_id: str = Depends(get_admin_user_id),
     db: Session = Depends(get_db),
 ) -> SeedResult:
     """Bulk import products from data/products_seed.json (admin only).
 
     Upserts on (issuer, product_name) — existing products are updated,
-    new products are created.
+    new products are created. Pass force=true to upsert when the table
+    already has data.
     """
-    seed_path = Path(__file__).resolve().parent.parent.parent / "data" / "products_seed.json"
-    if not seed_path.exists():
+    from app.services.product_seed import seed_products
+
+    result = seed_products(db, force=force)
+    if result.errors and result.total == 0:
         raise HTTPException(
             status_code=500,
             detail={
-                "error_code": "SEED_FILE_NOT_FOUND",
-                "message": "products_seed.json not found",
+                "error_code": "SEED_FAILED",
+                "message": "; ".join(result.errors),
             },
         )
 

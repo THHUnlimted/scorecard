@@ -2,7 +2,11 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.base import Bureau
+from app.models.score import ScoringModel, ScoreSource
+from app.utils import coerce_enum
 
 
 class ScoreCreate(BaseModel):
@@ -13,6 +17,21 @@ class ScoreCreate(BaseModel):
     score_value: int = Field(..., ge=300, le=850)
     source: str = Field(..., description="manual_entry, credit_report_import, monitoring_service")
     score_date: datetime | None = None
+
+    @field_validator("bureau")
+    @classmethod
+    def validate_bureau(cls, v: str) -> str:
+        return coerce_enum(v, Bureau)
+
+    @field_validator("scoring_model")
+    @classmethod
+    def validate_scoring_model(cls, v: str) -> str:
+        return coerce_enum(v, ScoringModel)
+
+    @field_validator("source")
+    @classmethod
+    def validate_source(cls, v: str) -> str:
+        return coerce_enum(v, ScoreSource)
 
 
 class ScoreResponse(BaseModel):

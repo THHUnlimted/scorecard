@@ -223,7 +223,7 @@ class TestOutcomeEndpoints:
             json={"product_id": product_id, "outcome": "invalid_status"},
             headers=USER_HEADERS,
         )
-        assert_error_response(resp, 422, "INVALID_OUTCOME")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_auto_captures_snapshot(self, client):
         """When user has a diagnostic, it should be auto-captured."""

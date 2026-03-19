@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/test-utils";
 import { StepActions } from "../step-actions";
 import type { StepResponse } from "@/lib/api-client";
+import type { StepStatus } from "@/lib/enums";
 
 // Mock the hooks used by StepActions
 vi.mock("@/hooks/use-paths", () => ({
@@ -90,7 +91,7 @@ describe("StepActions", () => {
 
   it("renders raw status text for unknown status", () => {
     renderWithProviders(
-      <StepActions step={makeStep({ status: "custom_status" as string })} pathId="path-1" onFailed={onFailed} />
+      <StepActions step={makeStep({ status: "custom_status" as StepStatus })} pathId="path-1" onFailed={onFailed} />
     );
     expect(screen.getByText("custom_status")).toBeInTheDocument();
   });

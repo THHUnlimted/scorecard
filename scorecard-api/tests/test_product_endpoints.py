@@ -211,7 +211,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadType Card",
             "product_type": "invalid_type",
         })
-        assert_error_response(resp, 422, "INVALID_PRODUCT_TYPE")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_category(self, client):
         resp = _create_product(client, {
@@ -219,7 +219,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadCat Card",
             "category": "invalid_cat",
         })
-        assert_error_response(resp, 422, "INVALID_CATEGORY")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_data_confidence(self, client):
         resp = _create_product(client, {
@@ -227,7 +227,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadConf Card",
             "data_confidence": "invalid_conf",
         })
-        assert_error_response(resp, 422, "INVALID_DATA_CONFIDENCE")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_scoring_model(self, client):
         resp = _create_product(client, {
@@ -235,7 +235,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadModel Card",
             "preferred_scoring_model": "invalid_model",
         })
-        assert_error_response(resp, 422, "INVALID_SCORING_MODEL")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_invalid_bureau(self, client):
         resp = _create_product(client, {
@@ -243,7 +243,7 @@ class TestProductAdminEndpoints:
             "product_name": "BadBureau Card",
             "preferred_bureau": "invalid_bureau",
         })
-        assert_error_response(resp, 422, "INVALID_BUREAU")
+        assert_error_response(resp, 422, "VALIDATION_ERROR")
 
     def test_create_non_admin_forbidden(self, client):
         resp = _create_product(client, {
@@ -347,7 +347,7 @@ class TestProductSeedEndpoint:
     """Tests for POST /api/v1/admin/products/seed."""
 
     def test_seed_creates_products(self, client):
-        resp = client.post("/api/v1/admin/products/seed", headers=ADMIN_HEADERS)
+        resp = client.post("/api/v1/admin/products/seed?force=true", headers=ADMIN_HEADERS)
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 15
@@ -356,7 +356,7 @@ class TestProductSeedEndpoint:
 
     def test_seed_upsert_second_run(self, client):
         """Running seed twice should update (not create duplicates)."""
-        resp = client.post("/api/v1/admin/products/seed", headers=ADMIN_HEADERS)
+        resp = client.post("/api/v1/admin/products/seed?force=true", headers=ADMIN_HEADERS)
         assert resp.status_code == 200
         data = resp.json()
         # Second run — all should be updates
