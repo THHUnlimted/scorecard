@@ -54,7 +54,7 @@ const ambientStyles = `
 
 function useAnimatedScore() {
   const [score, setScore] = useState(760);
-  const frameRef = useRef<number>();
+  const frameRef = useRef<number | undefined>(undefined);
   const targetRef = useRef(760);
   const currentRef = useRef(760);
 
