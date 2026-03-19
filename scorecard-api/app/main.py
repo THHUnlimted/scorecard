@@ -26,7 +26,7 @@ from app.config import settings  # noqa: E402
 from app.database import _LazyEngine  # noqa: E402
 from app.middleware.auth import JWTAuthMiddleware  # noqa: E402
 from app.middleware.correlation import CorrelationIDMiddleware  # noqa: E402
-from app.middleware.errors import register_exception_handlers  # noqa: E402
+from app.middleware.errors import CORSSafeExceptionMiddleware, register_exception_handlers  # noqa: E402
 from app.middleware.rate_limit import limiter, rate_limit_exceeded_handler  # noqa: E402
 from app.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
 from app.models import Base  # noqa: E402  — triggers model registration
@@ -109,15 +109,19 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
     # --- Middleware (last added = outermost = runs first) ---
-    # Execution order: CORS → CorrelationID → JWTAuth → SecurityHeaders → SlowAPI → route
+    # Execution order: CORS → CORSSafe → CorrelationID → JWTAuth → SecurityHeaders → SlowAPI → route
     # CORS must be outermost so it adds Access-Control-Allow-Origin to ALL
     # responses, including 401s from JWTAuthMiddleware. If CORS is inner to
     # JWTAuth, short-circuited 401 responses bypass CORSMiddleware and the
     # browser rejects them as CORS errors.
+    # CORSSafeExceptionMiddleware sits inside CORS but outside everything else
+    # so that any middleware exception becomes a structured JSON 500 *before*
+    # CORSMiddleware adds Access-Control-Allow-Origin headers.
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(JWTAuthMiddleware)
     app.add_middleware(CorrelationIDMiddleware)
+    app.add_middleware(CORSSafeExceptionMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

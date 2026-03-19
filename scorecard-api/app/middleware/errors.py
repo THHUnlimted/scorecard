@@ -1,4 +1,4 @@
-"""Global exception handlers for structured error responses.
+"""Global exception handlers and CORS-safe error middleware.
 
 Financial operations must never return generic 500 errors.  Every error
 includes a stable error_code, human-readable message, and the request's
@@ -8,9 +8,21 @@ If ``exc.detail`` is a dict, it is passed through as the JSON body with
 ``correlation_id`` injected.  This allows routers to raise
 ``HTTPException(status_code=422, detail={"error_code": ..., "message": ...})``
 and get a consistent structured response without bypassing the global handler.
+
+``CORSSafeExceptionMiddleware`` is a raw ASGI middleware that catches any
+exception propagating from inner middleware (e.g. CorrelationID, JWTAuth)
+before it reaches CORSMiddleware.  Without this, an unhandled middleware
+exception produces a bare 500 that never passes through
+``CORSMiddleware.process_response()``, so the browser rejects it as a CORS
+error — masking the real problem.
 """
 
+import json
 import logging
+import traceback
+import uuid
+
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +30,57 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
+
+
+class CORSSafeExceptionMiddleware:
+    """Raw ASGI middleware that catches exceptions from inner middleware.
+
+    Placed INSIDE CORSMiddleware but OUTSIDE all other middleware so that
+    any unhandled exception is converted to a structured JSON 500 response
+    *before* CORS headers are applied by the outer CORSMiddleware.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        try:
+            await self.app(scope, receive, send)
+        except Exception as exc:
+            # Extract correlation_id if the inner middleware set it
+            correlation_id = "unknown"
+            if "state" in scope:
+                correlation_id = scope["state"].get("correlation_id", "unknown")
+            if correlation_id == "unknown":
+                correlation_id = str(uuid.uuid4())
+
+            logger.exception(
+                "Unhandled middleware exception [correlation_id=%s]",
+                correlation_id,
+            )
+
+            body = json.dumps({
+                "error_code": "INTERNAL_ERROR",
+                "message": "An unexpected error occurred. Reference this correlation_id when contacting support.",
+                "correlation_id": correlation_id,
+            }).encode("utf-8")
+
+            await send({
+                "type": "http.response.start",
+                "status": 500,
+                "headers": [
+                    [b"content-type", b"application/json"],
+                    [b"content-length", str(len(body)).encode()],
+                ],
+            })
+            await send({
+                "type": "http.response.body",
+                "body": body,
+            })
 
 
 def _correlation_id(request: Request) -> str:

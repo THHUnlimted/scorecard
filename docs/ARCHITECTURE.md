@@ -50,15 +50,18 @@
 
 ## Backend Architecture
 
-### Middleware Stack (through Step 5e)
+### Middleware Stack (through Tech Debt v1)
 
 Request processing order (outermost → innermost):
 
-1. **SecurityHeadersMiddleware** (`app/middleware/security_headers.py`) — Adds HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY to all responses. Note: 401 responses from JWTAuthMiddleware also include these headers directly (because SecurityHeadersMiddleware's `call_next` never reaches the route on short-circuit).
-2. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
-3. **JWTAuthMiddleware** (`app/middleware/auth.py`) — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
-4. **RateLimitMiddleware** (`app/middleware/rate_limit.py`) — slowapi: 60/min default, 10/min AI endpoints (simulation, path gen, diagnostic refresh), 30/min admin. Health exempt via `@limiter.exempt`. Rate limit key: JWT user_id or client IP.
-5. **CORSMiddleware** — Standard CORS handling. Origins logged on startup.
+1. **CORSMiddleware** — Standard CORS handling. Origins logged on startup. Must be outermost.
+2. **CORSSafeExceptionMiddleware** (`app/middleware/errors.py`) — Raw ASGI middleware that catches any exception propagating from inner middleware and returns a structured JSON 500 *before* CORS headers are applied. Without this, a middleware crash produces a bare 500 that CORSMiddleware never processes, so the browser rejects it as a CORS error.
+3. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
+4. **JWTAuthMiddleware** (`app/middleware/auth.py`) — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
+5. **SecurityHeadersMiddleware** (`app/middleware/security_headers.py`) — Adds HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY to all responses. Note: 401 responses from JWTAuthMiddleware also include these headers directly (because SecurityHeadersMiddleware's `call_next` never reaches the route on short-circuit).
+6. **RateLimitMiddleware** (`app/middleware/rate_limit.py`) — slowapi: 60/min default, 10/min AI endpoints (simulation, path gen, diagnostic refresh), 30/min admin. Health exempt via `@limiter.exempt`. Rate limit key: JWT user_id or client IP.
+
+**Error handling guarantee:** Every HTTP response — whether from a route, middleware exception, or validation error — is structured JSON with `error_code`, `message`, and `correlation_id`. The `CORSSafeExceptionMiddleware` + `register_exception_handlers()` combination ensures this invariant holds even when exceptions originate inside the middleware stack.
 
 JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. Keys refreshed automatically on cache miss.
 
