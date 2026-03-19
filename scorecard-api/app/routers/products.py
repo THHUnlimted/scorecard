@@ -8,10 +8,8 @@ affiliate fields (FTC compliance). Admin endpoints gated by
 ADMIN_USER_IDS env-var guard.
 """
 
-import json
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.exc import IntegrityError
@@ -355,105 +353,27 @@ def delete_product(
 
 
 @admin_router.post("/seed", response_model=SeedResult)
-def seed_products(
+def admin_seed_products(
     request: Request,
+    force: bool = Query(False, description="Force upsert even when products exist"),
     _admin_id: str = Depends(get_admin_user_id),
     db: Session = Depends(get_db),
 ) -> SeedResult:
     """Bulk import products from data/products_seed.json (admin only).
 
     Upserts on (issuer, product_name) — existing products are updated,
-    new products are created.
+    new products are created. Pass force=true to upsert when the table
+    already has data.
     """
-    seed_path = Path(__file__).resolve().parent.parent.parent / "data" / "products_seed.json"
-    if not seed_path.exists():
+    from app.services.product_seed import seed_products
+
+    result = seed_products(db, force=force)
+    if result.errors and result.total == 0:
         raise HTTPException(
             status_code=500,
             detail={
-                "error_code": "SEED_FILE_NOT_FOUND",
-                "message": "products_seed.json not found",
+                "error_code": "SEED_FAILED",
+                "message": "; ".join(result.errors),
             },
         )
-
-    with open(seed_path) as f:
-        data = json.load(f)
-
-    # Pre-load existing products in one query to avoid N+1
-    existing_rows = db.query(Product).all()
-    existing_map: dict[tuple[str, str], Product] = {
-        (p.issuer, p.product_name): p for p in existing_rows
-    }
-
-    created = 0
-    updated = 0
-    errors: list[str] = []
-
-    for item in data.get("products", []):
-        try:
-            # Validate enum fields from seed data via ProductCreate schema
-            ProductCreate(
-                issuer=item["issuer"],
-                product_name=item["product_name"],
-                product_type=item["product_type"],
-                category=item["category"],
-                data_confidence=item["data_confidence"],
-                preferred_scoring_model=item.get("preferred_scoring_model"),
-                preferred_bureau=item.get("preferred_bureau"),
-            )
-
-            # Parse last_verified_at if present
-            last_verified = None
-            if item.get("last_verified_at"):
-                last_verified = datetime.fromisoformat(
-                    item["last_verified_at"].replace("Z", "+00:00")
-                )
-
-            field_values = {
-                "product_type": item["product_type"],
-                "category": item["category"],
-                "data_confidence": item["data_confidence"],
-                "preferred_scoring_model": item.get("preferred_scoring_model"),
-                "preferred_bureau": item.get("preferred_bureau"),
-                "min_fico_score": item.get("min_fico_score"),
-                "min_income": item.get("min_income"),
-                "max_utilization": item.get("max_utilization"),
-                "max_dti": item.get("max_dti"),
-                "min_account_age_months": item.get("min_account_age_months"),
-                "max_inquiries_12mo": item.get("max_inquiries_12mo"),
-                "special_requirements": item.get("special_requirements"),
-                "annual_fee": item.get("annual_fee", 0),
-                "signup_bonus_description": item.get("signup_bonus_description"),
-                "affiliate_url": item.get("affiliate_url"),
-                "affiliate_commission_cents": item.get("affiliate_commission_cents"),
-                "is_active": item.get("is_active", True),
-                "last_verified_at": last_verified,
-            }
-
-            key = (item["issuer"], item["product_name"])
-            existing = existing_map.get(key)
-
-            if existing:
-                for field, value in field_values.items():
-                    setattr(existing, field, value)
-                updated += 1
-            else:
-                product = Product(
-                    issuer=item["issuer"],
-                    product_name=item["product_name"],
-                    **field_values,
-                )
-                db.add(product)
-                existing_map[key] = product
-                created += 1
-
-        except Exception as exc:
-            errors.append(f"{item.get('issuer', '?')} {item.get('product_name', '?')}: {exc}")
-
-    db.commit()
-
-    return SeedResult(
-        created=created,
-        updated=updated,
-        total=created + updated,
-        errors=errors,
-    )
+    return result

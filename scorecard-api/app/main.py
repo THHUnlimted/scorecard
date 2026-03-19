@@ -85,10 +85,31 @@ def _validate_production_config() -> None:
         )
 
 
+def _auto_seed_products() -> None:
+    """Seed the products table if empty. Non-fatal — logs errors but doesn't prevent startup."""
+    try:
+        from app.database import get_session_local
+        from app.services.product_seed import seed_products
+
+        SessionLocal = get_session_local()
+        db = SessionLocal()
+        try:
+            result = seed_products(db)
+            if result.total > 0:
+                logger.info("Products table empty — seeded %d products", result.total)
+            if result.errors:
+                logger.warning("Product seed errors: %s", result.errors)
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("Auto-seed failed (non-fatal) — products can be seeded via admin API")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle for the FastAPI application."""
     _validate_production_config()
+    _auto_seed_products()
     logger.info("CORS origins: %s", settings.cors_origin_list)
     yield
     # Dispose engine on shutdown to release all pooled connections

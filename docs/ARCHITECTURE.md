@@ -305,6 +305,8 @@ Each method accepts structured input objects and returns structured output objec
 
 **Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat --concurrency=2`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS. Celery worker requires `C_FORCE_ROOT=true` (Railway runs as root). See `docs/DEPLOYMENT.md` for full setup.
 
+**Product auto-seed.** On startup, if the products table is empty, `seed_products()` from `app/services/product_seed.py` loads `data/products_seed.json` (15 products). Non-fatal — failure is logged but doesn't prevent startup. The admin endpoint `POST /api/v1/admin/products/seed?force=true` can force a re-seed at any time.
+
 **Production startup validation.** `_validate_production_config()` in `app/main.py` runs on lifespan startup. When `ALLOW_DEV_AUTH=false`: raises `RuntimeError` if `DATABASE_URL` uses superuser role or `CLERK_ISSUER` is blank. When `ALLOW_DEV_AUTH=true` (local dev default): logs warnings instead.
 
 **Health check.** `GET /api/v1/health` now checks DB (`SELECT 1`) and Redis (`PING`) connectivity. Returns `status: "healthy"` if both pass, `"degraded"` otherwise. Always returns 200 (standard composite health pattern). Response includes `db: bool` and `redis: bool` fields.

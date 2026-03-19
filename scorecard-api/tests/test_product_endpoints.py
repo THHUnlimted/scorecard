@@ -347,7 +347,7 @@ class TestProductSeedEndpoint:
     """Tests for POST /api/v1/admin/products/seed."""
 
     def test_seed_creates_products(self, client):
-        resp = client.post("/api/v1/admin/products/seed", headers=ADMIN_HEADERS)
+        resp = client.post("/api/v1/admin/products/seed?force=true", headers=ADMIN_HEADERS)
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 15
@@ -356,7 +356,7 @@ class TestProductSeedEndpoint:
 
     def test_seed_upsert_second_run(self, client):
         """Running seed twice should update (not create duplicates)."""
-        resp = client.post("/api/v1/admin/products/seed", headers=ADMIN_HEADERS)
+        resp = client.post("/api/v1/admin/products/seed?force=true", headers=ADMIN_HEADERS)
         assert resp.status_code == 200
         data = resp.json()
         # Second run — all should be updates
