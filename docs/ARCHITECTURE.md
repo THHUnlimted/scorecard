@@ -2,7 +2,7 @@
 
 > Source: Technical Specification v1.0, February 2026
 > Scope: Stack decisions, project structure, backend conventions, AI abstraction layer
-> Last updated: 2026-03-14 (Fix 5-post2 — L1–L9 bug fixes, TransUnion bureau detection fix)
+> Last updated: 2026-03-19 (Tech Debt v1 — CORS catch-all, enum contracts, product auto-seed, Next.js 15)
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| Frontend | Next.js 14+ (React, TypeScript strict) | Componentizes existing UI; React Native bridge for iOS |
+| Frontend | Next.js 15 (React 19, TypeScript strict) | Componentizes existing UI; React Native bridge for iOS |
 | Backend | FastAPI (Python 3.12.x) | AI-native; async; auto-generated OpenAPI docs |
 | Database | PostgreSQL 16 + Redis 7 | ACID relational integrity for credit data; caching layer |
 | AI Layer | Anthropic Claude API (abstracted) | Structured output quality; swappable to self-hosted later |
@@ -42,7 +42,14 @@
 
 **State management.** Zustand for global state (user profile, active scores, dispute status). React Query v5 (TanStack Query) for all server state, caching, and background refetching. No Redux.
 
-**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success. Note: `ScoreCreate`, `AccountCreate`, and other mutation interfaces use `string` for enum fields (bureau, scoring_model, source, etc.). This is known debt — these should be narrowed to union types matching the backend's Pydantic enums to catch invalid values at compile time instead of runtime 422s.
+**Data fetching.** Typed API client (`src/lib/api-client.ts`) with all backend Pydantic schemas as TypeScript interfaces. React Query hooks in `src/hooks/use-disputes.ts` with query key factories for cache invalidation. Mutations invalidate related caches on success.
+
+**Enum contract system (Tech Debt v1).** All API-facing enums are defined in three coordinated layers:
+- **Backend models:** `(str, enum.Enum)` classes in `app/models/` (e.g. `Bureau`, `ScoringModel`, `AccountType`)
+- **Backend schemas:** `@field_validator` on every Pydantic input schema calls `coerce_enum()` from `app/utils.py` — accepts enum name (`FICO_8`), value (`fico_8`), or case-insensitive variants (`Fico_8`). Validation errors return `VALIDATION_ERROR` (not per-field codes like `INVALID_BUREAU`).
+- **Frontend types:** `src/lib/enums.ts` defines `as const` objects + union types for all enums. `api-client.ts` interfaces use these union types instead of `string`. Display name maps consolidated in `src/lib/format.ts`.
+
+This replaced the previous pattern of inline `_VALID_*` sets in routers and `string`-typed frontend interfaces.
 
 **Styling.** Tailwind CSS with custom theme matching design tokens. CSS modules or Framer Motion for complex animations (vortex pulse, iridescent tabbar glow). Existing keyframe animations port directly.
 
@@ -50,15 +57,18 @@
 
 ## Backend Architecture
 
-### Middleware Stack (through Step 5e)
+### Middleware Stack (through Tech Debt v1)
 
 Request processing order (outermost → innermost):
 
-1. **SecurityHeadersMiddleware** (`app/middleware/security_headers.py`) — Adds HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY to all responses. Note: 401 responses from JWTAuthMiddleware also include these headers directly (because SecurityHeadersMiddleware's `call_next` never reaches the route on short-circuit).
-2. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
-3. **JWTAuthMiddleware** (`app/middleware/auth.py`) — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
-4. **RateLimitMiddleware** (`app/middleware/rate_limit.py`) — slowapi: 60/min default, 10/min AI endpoints (simulation, path gen, diagnostic refresh), 30/min admin. Health exempt via `@limiter.exempt`. Rate limit key: JWT user_id or client IP.
-5. **CORSMiddleware** — Standard CORS handling. Origins logged on startup.
+1. **CORSMiddleware** — Standard CORS handling. Origins logged on startup. Must be outermost.
+2. **CORSSafeExceptionMiddleware** (`app/middleware/errors.py`) — Raw ASGI middleware that catches any exception propagating from inner middleware and returns a structured JSON 500 *before* CORS headers are applied. Without this, a middleware crash produces a bare 500 that CORSMiddleware never processes, so the browser rejects it as a CORS error.
+3. **CorrelationIDMiddleware** — Generates/extracts `X-Correlation-ID` header for request tracing
+4. **JWTAuthMiddleware** (`app/middleware/auth.py`) — Validates Clerk JWT on all non-public paths. Extracts `sub` claim → `request.state.user_id`. Public path exemptions: `/api/v1/health`, `/api/v1/docs`, `/api/v1/openapi.json`, `/docs`, `/openapi.json`, `/redoc`
+5. **SecurityHeadersMiddleware** (`app/middleware/security_headers.py`) — Adds HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY to all responses. Note: 401 responses from JWTAuthMiddleware also include these headers directly (because SecurityHeadersMiddleware's `call_next` never reaches the route on short-circuit).
+6. **RateLimitMiddleware** (`app/middleware/rate_limit.py`) — slowapi: 60/min default, 10/min AI endpoints (simulation, path gen, diagnostic refresh), 30/min admin. Health exempt via `@limiter.exempt`. Rate limit key: JWT user_id or client IP.
+
+**Error handling guarantee:** Every HTTP response — whether from a route, middleware exception, or validation error — is structured JSON with `error_code`, `message`, and `correlation_id`. The `CORSSafeExceptionMiddleware` + `register_exception_handlers()` combination ensures this invariant holds even when exceptions originate inside the middleware stack.
 
 JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. Keys refreshed automatically on cache miss.
 
@@ -76,7 +86,7 @@ JWKS caching: `PyJWKClient(cache_jwk_set=True, lifespan=3600)` — 1-hour TTL. K
 ```json
 {"error_code": "string", "message": "string", "correlation_id": "uuid"}
 ```
-No endpoint may return a different error shape. The global exception handler in `app/main.py` enforces this. All routers use `raise HTTPException(...)` — never direct `JSONResponse` for errors.
+No endpoint may return a different error shape. The global exception handler in `app/middleware/errors.py` enforces this (`register_exception_handlers()`), and `CORSSafeExceptionMiddleware` extends the guarantee to middleware-level exceptions. Pydantic validation errors use `error_code: "VALIDATION_ERROR"` with details in `detail.errors[]`. The `_sanitize_errors()` helper ensures Pydantic v2 error dicts are always JSON-serializable (raw `ValueError` objects in `ctx.error` are converted to strings). All routers use `raise HTTPException(...)` — never direct `JSONResponse` for errors.
 
 ### Backend Structure (As Built — Phase 2)
 
@@ -122,6 +132,7 @@ scorecard-api/
 │   │   ├── approval_matching.py # ✅ Step 4d: Product matching + approval likelihood scoring
 │   │   ├── notification_service.py # ✅ Step 4e: Novu-backed notification service (graceful degradation)
 │   │   ├── outcome_stats.py    # ✅ Step 4f: Cross-user outcome aggregation (approval rates, similar profiles)
+│   │   ├── product_seed.py    # Tech Debt v1: Product catalog seeding (startup auto-seed + admin endpoint)
 │   │   ├── report_parser/      # 5-post1: Credit report PDF parsing (bureau-specific regex, disposable v1)
 │   │   │   ├── import_service.py  # Orchestration: PDF → text → parse → dedup → DB write
 │   │   │   ├── base_parser.py     # ABC with shared date/dollar/last4 parsing
@@ -136,7 +147,7 @@ scorecard-api/
 │   │       ├── claude.py        # ClaudeDisputeService (dispute letter generation)
 │   │       └── claude_credit.py # ClaudeCreditService (simulation explanations + path generation)
 │   ├── dependencies.py          # get_authed_db — centralized RLS context FastAPI dependency
-│   ├── utils.py                 # Shared utilities (enum_val)
+│   ├── utils.py                 # Shared utilities (enum_val, coerce_enum)
 │   ├── tasks/                   # Celery background tasks
 │   │   ├── celery_app.py        # Celery app configuration (Redis broker)
 │   │   ├── step_verification.py # Auto-verification task (every 6h via Beat)
@@ -301,6 +312,8 @@ Each method accepts structured input objects and returns structured output objec
 **Railway production URL:** `https://api-production-875f.up.railway.app`
 
 **Railway.** FastAPI backend as Docker container (`scorecard-api/Dockerfile`). Separate services for: API server, Celery worker (same image, CMD override: `celery -A app.tasks.celery_app worker --loglevel=info --beat --concurrency=2`), PostgreSQL 16, Redis 7. `DATABASE_URL` must use `scorecard_app` role — superuser bypasses all RLS. Celery worker requires `C_FORCE_ROOT=true` (Railway runs as root). See `docs/DEPLOYMENT.md` for full setup.
+
+**Product auto-seed.** On startup, if the products table is empty, `seed_products()` from `app/services/product_seed.py` loads `data/products_seed.json` (15 products). Non-fatal — failure is logged but doesn't prevent startup. The admin endpoint `POST /api/v1/admin/products/seed?force=true` can force a re-seed at any time.
 
 **Production startup validation.** `_validate_production_config()` in `app/main.py` runs on lifespan startup. When `ALLOW_DEV_AUTH=false`: raises `RuntimeError` if `DATABASE_URL` uses superuser role or `CLERK_ISSUER` is blank. When `ALLOW_DEV_AUTH=true` (local dev default): logs warnings instead.
 

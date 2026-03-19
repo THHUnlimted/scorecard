@@ -41,7 +41,7 @@ const mockAccounts: AccountResponse[] = [
     ...baseAccount,
     id: "a-3",
     creditor_name: "Auto Loan",
-    account_type: "installment",
+    account_type: "personal_loan",
     current_balance: 15000,
     credit_limit: null,
   },

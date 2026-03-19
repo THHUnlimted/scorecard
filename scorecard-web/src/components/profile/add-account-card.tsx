@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { ACCOUNT_TYPES } from "@/lib/score-sources";
+import type { AccountType } from "@/lib/enums";
 
 const LOAN_TYPES = new Set(["auto_loan", "mortgage", "student_loan", "personal_loan", "home_equity"]);
 
@@ -88,7 +89,7 @@ export function AddAccountCard() {
       createAccount.mutate(
         {
           creditor_name: form.creditorName.trim(),
-          account_type: form.accountType,
+          account_type: form.accountType as AccountType,
           current_balance: balance,
           credit_limit: isLoan ? null : limit,
           monthly_payment: isLoan ? payment : null,

@@ -8,10 +8,8 @@ affiliate fields (FTC compliance). Admin endpoints gated by
 ADMIN_USER_IDS env-var guard.
 """
 
-import json
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.exc import IntegrityError
@@ -20,14 +18,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_admin_user_id, get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.base import Bureau
-from app.models.product import (
-    DataConfidence,
-    Product,
-    ProductCategory,
-    ProductType,
-)
-from app.models.score import ScoringModel
+from app.models.product import Product
 from app.schemas.products import (
     ProductAdminResponse,
     ProductCreate,
@@ -50,40 +41,6 @@ logger = logging.getLogger(__name__)
 
 public_router = APIRouter(prefix="/api/v1/products", tags=["products"])
 admin_router = APIRouter(prefix="/api/v1/admin/products", tags=["products-admin"])
-
-_VALID_PRODUCT_TYPES = {e.value for e in ProductType}
-_VALID_CATEGORIES = {e.value for e in ProductCategory}
-_VALID_DATA_CONFIDENCES = {e.value for e in DataConfidence}
-_VALID_SCORING_MODELS = {e.value for e in ScoringModel}
-_VALID_BUREAUS = {e.value for e in Bureau}
-
-_ENUM_FIELDS = {
-    "product_type": (_VALID_PRODUCT_TYPES, "INVALID_PRODUCT_TYPE"),
-    "category": (_VALID_CATEGORIES, "INVALID_CATEGORY"),
-    "data_confidence": (_VALID_DATA_CONFIDENCES, "INVALID_DATA_CONFIDENCE"),
-    "preferred_scoring_model": (_VALID_SCORING_MODELS, "INVALID_SCORING_MODEL"),
-    "preferred_bureau": (_VALID_BUREAUS, "INVALID_BUREAU"),
-}
-
-# SQLAlchemy Enum() stores member **names** (e.g. "CREDIT_CARD") by default,
-# not member values ("credit_card").  Seed data and API payloads use lowercase
-# values, so we must convert to the Python enum member before assigning to
-# the ORM model.
-_VALUE_TO_ENUM = {
-    "product_type": ProductType,
-    "category": ProductCategory,
-    "data_confidence": DataConfidence,
-    "preferred_scoring_model": ScoringModel,
-}
-
-
-def _coerce_enums(fields: dict) -> dict:
-    """Convert lowercase enum values to Python enum members for ORM storage."""
-    for key, enum_cls in _VALUE_TO_ENUM.items():
-        val = fields.get(key)
-        if val is not None and isinstance(val, str):
-            fields[key] = enum_cls(val)
-    return fields
 
 
 def _product_to_response(p: Product) -> ProductResponse:
@@ -119,22 +76,6 @@ def _product_to_admin_response(p: Product) -> ProductAdminResponse:
         affiliate_url=p.affiliate_url,
         affiliate_commission_cents=p.affiliate_commission_cents,
     )
-
-
-def _validate_enums(**fields: str | None) -> None:
-    """Validate enum string values, raising 422 on invalid input."""
-    for field_name, value in fields.items():
-        if value is None:
-            continue
-        valid_set, error_code = _ENUM_FIELDS[field_name]
-        if value not in valid_set:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "error_code": error_code,
-                    "message": f"Invalid {field_name}. Must be one of: {sorted(valid_set)}",
-                },
-            )
 
 
 # ---------------------------------------------------------------------------
@@ -320,27 +261,13 @@ def create_product(
     db: Session = Depends(get_db),
 ) -> ProductAdminResponse:
     """Create a new product (admin only)."""
-    _validate_enums(
+    product = Product(
+        issuer=body.issuer,
+        product_name=body.product_name,
         product_type=body.product_type,
         category=body.category,
         data_confidence=body.data_confidence,
         preferred_scoring_model=body.preferred_scoring_model,
-        preferred_bureau=body.preferred_bureau,
-    )
-
-    coerced = _coerce_enums({
-        "product_type": body.product_type,
-        "category": body.category,
-        "data_confidence": body.data_confidence,
-        "preferred_scoring_model": body.preferred_scoring_model,
-    })
-    product = Product(
-        issuer=body.issuer,
-        product_name=body.product_name,
-        product_type=coerced["product_type"],
-        category=coerced["category"],
-        data_confidence=coerced["data_confidence"],
-        preferred_scoring_model=coerced["preferred_scoring_model"],
         preferred_bureau=body.preferred_bureau,
         min_fico_score=body.min_fico_score,
         min_income=body.min_income,
@@ -394,16 +321,6 @@ def update_product(
 
     updates = body.model_dump(exclude_unset=True)
 
-    # Validate any enum fields being updated
-    _validate_enums(
-        product_type=updates.get("product_type"),
-        category=updates.get("category"),
-        data_confidence=updates.get("data_confidence"),
-        preferred_scoring_model=updates.get("preferred_scoring_model"),
-        preferred_bureau=updates.get("preferred_bureau"),
-    )
-
-    _coerce_enums(updates)
     for field, value in updates.items():
         setattr(product, field, value)
 
@@ -436,105 +353,27 @@ def delete_product(
 
 
 @admin_router.post("/seed", response_model=SeedResult)
-def seed_products(
+def admin_seed_products(
     request: Request,
+    force: bool = Query(False, description="Force upsert even when products exist"),
     _admin_id: str = Depends(get_admin_user_id),
     db: Session = Depends(get_db),
 ) -> SeedResult:
     """Bulk import products from data/products_seed.json (admin only).
 
     Upserts on (issuer, product_name) — existing products are updated,
-    new products are created.
+    new products are created. Pass force=true to upsert when the table
+    already has data.
     """
-    seed_path = Path(__file__).resolve().parent.parent.parent / "data" / "products_seed.json"
-    if not seed_path.exists():
+    from app.services.product_seed import seed_products
+
+    result = seed_products(db, force=force)
+    if result.errors and result.total == 0:
         raise HTTPException(
             status_code=500,
             detail={
-                "error_code": "SEED_FILE_NOT_FOUND",
-                "message": "products_seed.json not found",
+                "error_code": "SEED_FAILED",
+                "message": "; ".join(result.errors),
             },
         )
-
-    with open(seed_path) as f:
-        data = json.load(f)
-
-    # Pre-load existing products in one query to avoid N+1
-    existing_rows = db.query(Product).all()
-    existing_map: dict[tuple[str, str], Product] = {
-        (p.issuer, p.product_name): p for p in existing_rows
-    }
-
-    created = 0
-    updated = 0
-    errors: list[str] = []
-
-    for item in data.get("products", []):
-        try:
-            # Validate enum fields from seed data
-            _validate_enums(
-                product_type=item.get("product_type"),
-                category=item.get("category"),
-                data_confidence=item.get("data_confidence"),
-                preferred_scoring_model=item.get("preferred_scoring_model"),
-                preferred_bureau=item.get("preferred_bureau"),
-            )
-
-            # Parse last_verified_at if present
-            last_verified = None
-            if item.get("last_verified_at"):
-                last_verified = datetime.fromisoformat(
-                    item["last_verified_at"].replace("Z", "+00:00")
-                )
-
-            field_values = _coerce_enums({
-                "product_type": item["product_type"],
-                "category": item["category"],
-                "data_confidence": item["data_confidence"],
-                "preferred_scoring_model": item.get("preferred_scoring_model"),
-                "preferred_bureau": item.get("preferred_bureau"),
-                "min_fico_score": item.get("min_fico_score"),
-                "min_income": item.get("min_income"),
-                "max_utilization": item.get("max_utilization"),
-                "max_dti": item.get("max_dti"),
-                "min_account_age_months": item.get("min_account_age_months"),
-                "max_inquiries_12mo": item.get("max_inquiries_12mo"),
-                "special_requirements": item.get("special_requirements"),
-                "annual_fee": item.get("annual_fee", 0),
-                "signup_bonus_description": item.get("signup_bonus_description"),
-                "affiliate_url": item.get("affiliate_url"),
-                "affiliate_commission_cents": item.get("affiliate_commission_cents"),
-                "is_active": item.get("is_active", True),
-                "last_verified_at": last_verified,
-            })
-
-            key = (item["issuer"], item["product_name"])
-            existing = existing_map.get(key)
-
-            if existing:
-                for field, value in field_values.items():
-                    setattr(existing, field, value)
-                updated += 1
-            else:
-                product = Product(
-                    issuer=item["issuer"],
-                    product_name=item["product_name"],
-                    **field_values,
-                )
-                db.add(product)
-                existing_map[key] = product
-                created += 1
-
-        except HTTPException as exc:
-            errors.append(f"{item.get('issuer', '?')} {item.get('product_name', '?')}: {exc.detail}")
-        except Exception as exc:
-            errors.append(f"{item.get('issuer', '?')} {item.get('product_name', '?')}: {exc}")
-
-    db.commit()
-
-    return SeedResult(
-        created=created,
-        updated=updated,
-        total=created + updated,
-        errors=errors,
-    )
+    return result

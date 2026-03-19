@@ -2,7 +2,10 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.notification import NotificationChannel, NotificationType
+from app.utils import coerce_enum
 
 
 class NotificationResponse(BaseModel):
@@ -37,6 +40,16 @@ class PreferenceItem(BaseModel):
     notification_type: str
     channel: str
     enabled: bool
+
+    @field_validator("notification_type")
+    @classmethod
+    def validate_notification_type(cls, v: str) -> str:
+        return coerce_enum(v, NotificationType)
+
+    @field_validator("channel")
+    @classmethod
+    def validate_channel(cls, v: str) -> str:
+        return coerce_enum(v, NotificationChannel)
 
 
 class NotificationPreferencesUpdateRequest(BaseModel):

@@ -2,7 +2,10 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.outcome import OutcomeStatus
+from app.utils import coerce_enum
 
 
 class OutcomeCreateRequest(BaseModel):
@@ -11,11 +14,21 @@ class OutcomeCreateRequest(BaseModel):
     credit_line_amount: int | None = None
     denial_reason: str | None = None
 
+    @field_validator("outcome")
+    @classmethod
+    def validate_outcome(cls, v: str) -> str:
+        return coerce_enum(v, OutcomeStatus)
+
 
 class OutcomeUpdateRequest(BaseModel):
     outcome: str | None = None
     credit_line_amount: int | None = None
     denial_reason: str | None = None
+
+    @field_validator("outcome")
+    @classmethod
+    def validate_outcome(cls, v: str | None) -> str | None:
+        return coerce_enum(v, OutcomeStatus) if v is not None else None
 
 
 class OutcomeResponse(BaseModel):

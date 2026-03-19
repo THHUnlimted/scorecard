@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { SCORE_SOURCES } from "@/lib/score-sources";
+import type { AccountType } from "@/lib/enums";
 
 export interface OnboardingAccount {
   id: string;
   creditor_name: string;
-  account_type: string;
+  account_type: AccountType;
   current_balance: number | null;
   credit_limit: number | null;
   monthly_payment: number | null;

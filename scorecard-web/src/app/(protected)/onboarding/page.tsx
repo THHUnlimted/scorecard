@@ -9,6 +9,7 @@ import { useCreateScore } from "@/hooks/use-scores";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { useUploadReport } from "@/hooks/use-report-import";
 import type { ReportImportResponse } from "@/lib/api-client";
+import type { ScoringModel, Bureau, ScoreSource, AccountType } from "@/lib/enums";
 import {
   SCORE_SOURCES,
   SCORING_MODELS,
@@ -21,9 +22,9 @@ import { api } from "@/lib/api-client";
 interface ManualScore {
   id: string;
   score_value: number;
-  scoring_model: string;
-  bureau: string;
-  source: string;
+  scoring_model: ScoringModel;
+  bureau: Bureau;
+  source: ScoreSource;
 }
 
 // ─── Ambient orb + welcome animation keyframes ──────────────────
@@ -53,7 +54,7 @@ const ambientStyles = `
 
 function useAnimatedScore() {
   const [score, setScore] = useState(760);
-  const frameRef = useRef<number>();
+  const frameRef = useRef<number | undefined>(undefined);
   const targetRef = useRef(760);
   const currentRef = useRef(760);
 
@@ -276,7 +277,7 @@ export default function OnboardingPage() {
   // Account form state
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [accountName, setAccountName] = useState("");
-  const [accountType, setAccountType] = useState("credit_card");
+  const [accountType, setAccountType] = useState<AccountType>("credit_card");
   const [accountBalance, setAccountBalance] = useState("");
   const [accountCreditLimit, setAccountCreditLimit] = useState("");
   const [accountMonthlyPayment, setAccountMonthlyPayment] = useState("");
@@ -327,7 +328,7 @@ export default function OnboardingPage() {
     if (!scoreValid || scoreValue === null || !scoringModel || !bureau) return;
     setAddedScores((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), score_value: scoreValue, scoring_model: scoringModel, bureau, source: "manual_entry" },
+      { id: crypto.randomUUID(), score_value: scoreValue, scoring_model: scoringModel as ScoringModel, bureau: bureau as Bureau, source: "manual_entry" as ScoreSource },
     ]);
     // Reset form for next entry
     useOnboardingStore.setState({ scoreValue: null, scoreSource: null, scoringModel: null, bureau: null });
@@ -681,7 +682,7 @@ export default function OnboardingPage() {
                   />
                   <select
                     value={accountType}
-                    onChange={(e) => setAccountType(e.target.value)}
+                    onChange={(e) => setAccountType(e.target.value as AccountType)}
                     className={frostedSelect}
                   >
                     {ACCOUNT_TYPES.map((t) => (

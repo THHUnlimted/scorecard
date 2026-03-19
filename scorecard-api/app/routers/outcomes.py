@@ -58,17 +58,6 @@ def create_outcome(
             },
         )
 
-    # Validate outcome value
-    valid_outcomes = {s.value for s in OutcomeStatus}
-    if payload.outcome not in valid_outcomes:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_OUTCOME",
-                "message": f"outcome must be one of: {', '.join(sorted(valid_outcomes))}",
-            },
-        )
-
     # Auto-capture latest diagnostic snapshot
     latest_diag = (
         db.query(DiagnosticResult)
@@ -176,18 +165,6 @@ def update_outcome(
                 "message": f"Cannot update outcome with status '{outcome.outcome}'; only 'pending' outcomes can be updated",
             },
         )
-
-    # Validate outcome value if provided
-    if payload.outcome is not None:
-        valid_outcomes = {s.value for s in OutcomeStatus}
-        if payload.outcome not in valid_outcomes:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "error_code": "INVALID_OUTCOME",
-                    "message": f"outcome must be one of: {', '.join(sorted(valid_outcomes))}",
-                },
-            )
 
     update_data = payload.model_dump(exclude_unset=True)
     for key, value in update_data.items():

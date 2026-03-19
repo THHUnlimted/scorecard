@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { use, useMemo } from "react";
 import { useProduct, useProductRecommendations } from "@/hooks/use-products";
 import { useLatestScores } from "@/hooks/use-scores";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -14,7 +14,7 @@ import type { ApprovalFactor } from "@/lib/score-builder-data.mock";
 import type { ProductRecommendation } from "@/lib/api-client";
 
 interface PageProps {
-  params: { productId: string };
+  params: Promise<{ productId: string }>;
 }
 
 /** Map a criterion status to a factor gauge status label */
@@ -161,7 +161,7 @@ function buildUserValues(rec: ProductRecommendation): Record<string, number> {
 }
 
 export default function ScoreBuilderPage({ params }: PageProps) {
-  const { productId } = params;
+  const { productId } = use(params);
 
   const productQuery = useProduct(productId);
   const recsQuery = useProductRecommendations();

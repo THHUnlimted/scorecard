@@ -2,7 +2,12 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.base import Bureau
+from app.models.product import DataConfidence, ProductCategory, ProductType
+from app.models.score import ScoringModel
+from app.utils import coerce_enum
 
 
 class ProductCreate(BaseModel):
@@ -29,6 +34,31 @@ class ProductCreate(BaseModel):
     is_active: bool = True
     last_verified_at: datetime | None = None
 
+    @field_validator("product_type")
+    @classmethod
+    def validate_product_type(cls, v: str) -> str:
+        return coerce_enum(v, ProductType)
+
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, v: str) -> str:
+        return coerce_enum(v, ProductCategory)
+
+    @field_validator("data_confidence")
+    @classmethod
+    def validate_data_confidence(cls, v: str) -> str:
+        return coerce_enum(v, DataConfidence)
+
+    @field_validator("preferred_scoring_model")
+    @classmethod
+    def validate_preferred_scoring_model(cls, v: str | None) -> str | None:
+        return coerce_enum(v, ScoringModel) if v is not None else None
+
+    @field_validator("preferred_bureau")
+    @classmethod
+    def validate_preferred_bureau(cls, v: str | None) -> str | None:
+        return coerce_enum(v, Bureau) if v is not None else None
+
 
 class ProductUpdate(BaseModel):
     """Request body for PUT /api/v1/admin/products/{product_id}."""
@@ -53,6 +83,31 @@ class ProductUpdate(BaseModel):
     affiliate_commission_cents: int | None = None
     is_active: bool | None = None
     last_verified_at: datetime | None = None
+
+    @field_validator("product_type")
+    @classmethod
+    def validate_product_type(cls, v: str | None) -> str | None:
+        return coerce_enum(v, ProductType) if v is not None else None
+
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, v: str | None) -> str | None:
+        return coerce_enum(v, ProductCategory) if v is not None else None
+
+    @field_validator("data_confidence")
+    @classmethod
+    def validate_data_confidence(cls, v: str | None) -> str | None:
+        return coerce_enum(v, DataConfidence) if v is not None else None
+
+    @field_validator("preferred_scoring_model")
+    @classmethod
+    def validate_preferred_scoring_model(cls, v: str | None) -> str | None:
+        return coerce_enum(v, ScoringModel) if v is not None else None
+
+    @field_validator("preferred_bureau")
+    @classmethod
+    def validate_preferred_bureau(cls, v: str | None) -> str | None:
+        return coerce_enum(v, Bureau) if v is not None else None
 
 
 class ProductResponse(BaseModel):

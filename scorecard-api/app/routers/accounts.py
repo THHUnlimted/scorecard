@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_authed_db
 from app.middleware.auth import get_current_user_id
-from app.models.account import Account, AccountType, PaymentStatus
+from app.models.account import Account
 from app.schemas.accounts import (
     AccountCreate,
     AccountListResponse,
@@ -23,10 +23,6 @@ from app.schemas.accounts import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
-
-# Valid enum values for validation
-_VALID_ACCOUNT_TYPES = {e.value for e in AccountType}
-_VALID_PAYMENT_STATUSES = {e.value for e in PaymentStatus}
 
 
 def _account_to_response(acct: Account) -> AccountResponse:
@@ -116,23 +112,6 @@ def create_account(
 ) -> AccountResponse:
     """Create a new credit account for the authenticated user."""
 
-    if body.account_type not in _VALID_ACCOUNT_TYPES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_ACCOUNT_TYPE",
-                "message": f"Invalid account_type. Must be one of: {sorted(_VALID_ACCOUNT_TYPES)}",
-            },
-        )
-    if body.payment_status and body.payment_status not in _VALID_PAYMENT_STATUSES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_PAYMENT_STATUS",
-                "message": f"Invalid payment_status. Must be one of: {sorted(_VALID_PAYMENT_STATUSES)}",
-            },
-        )
-
     acct = Account(
         user_id=user_id,
         **body.model_dump(),
@@ -193,23 +172,6 @@ def update_account(
         )
 
     update_data = body.model_dump(exclude_unset=True)
-
-    if "account_type" in update_data and update_data["account_type"] not in _VALID_ACCOUNT_TYPES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_ACCOUNT_TYPE",
-                "message": f"Invalid account_type. Must be one of: {sorted(_VALID_ACCOUNT_TYPES)}",
-            },
-        )
-    if "payment_status" in update_data and update_data["payment_status"] and update_data["payment_status"] not in _VALID_PAYMENT_STATUSES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error_code": "INVALID_PAYMENT_STATUS",
-                "message": f"Invalid payment_status. Must be one of: {sorted(_VALID_PAYMENT_STATUSES)}",
-            },
-        )
 
     # Snapshot old values for utilization change detection
     old_balance = acct.current_balance or 0.0

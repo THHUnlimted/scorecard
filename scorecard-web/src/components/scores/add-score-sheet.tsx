@@ -2,32 +2,23 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useCreateScore } from "@/hooks/use-scores";
+import { ScoringModel } from "@/lib/enums";
+import type { Bureau } from "@/lib/enums";
+import { SCORING_MODEL_DISPLAY, BUREAU_DISPLAY } from "@/lib/format";
 
-const SCORING_MODELS = [
-  { value: "fico_8", label: "FICO\u00AE 8" },
-  { value: "fico_5", label: "FICO\u00AE 5" },
-  { value: "fico_4", label: "FICO\u00AE 4" },
-  { value: "fico_2", label: "FICO\u00AE 2" },
-  { value: "fico_auto_8", label: "FICO\u00AE Auto 8" },
-  { value: "fico_bankcard_8", label: "FICO\u00AE Bankcard 8" },
-  { value: "vantage_3", label: "VantageScore 3.0" },
-  { value: "vantage_4", label: "VantageScore 4.0" },
-] as const;
-
-const bureauDisplayName: Record<string, string> = {
-  transunion: "TransUnion",
-  equifax: "Equifax",
-  experian: "Experian",
-};
+const SCORING_MODEL_OPTIONS = Object.values(ScoringModel).map((value) => ({
+  value,
+  label: SCORING_MODEL_DISPLAY[value] ?? value,
+}));
 
 interface AddScoreSheetProps {
-  bureau: "transunion" | "equifax" | "experian";
+  bureau: Bureau;
   onClose: () => void;
 }
 
 export function AddScoreSheet({ bureau, onClose }: AddScoreSheetProps) {
   const [scoreValue, setScoreValue] = useState("");
-  const [scoringModel, setScoringModel] = useState<string>(SCORING_MODELS[0].value);
+  const [scoringModel, setScoringModel] = useState<ScoringModel>(SCORING_MODEL_OPTIONS[0].value);
   const inputRef = useRef<HTMLInputElement>(null);
   const createScore = useCreateScore();
 
@@ -77,7 +68,7 @@ export function AddScoreSheet({ bureau, onClose }: AddScoreSheetProps) {
           Add Score
         </h3>
         <p className="text-[13px] text-[#999] text-center mb-5">
-          {bureauDisplayName[bureau]}
+          {BUREAU_DISPLAY[bureau] ?? bureau}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -120,11 +111,11 @@ export function AddScoreSheet({ bureau, onClose }: AddScoreSheetProps) {
             <select
               id="model-select"
               value={scoringModel}
-              onChange={(e) => setScoringModel(e.target.value)}
+              onChange={(e) => setScoringModel(e.target.value as ScoringModel)}
               className="w-full rounded-xl border border-[#e0e0e0] bg-[#fafafa] px-4 py-3 text-[14px] font-medium text-black focus:border-electric-blue focus:outline-none focus:ring-1 focus:ring-electric-blue transition-colors appearance-none"
               data-testid="scoring-model-select"
             >
-              {SCORING_MODELS.map((m) => (
+              {SCORING_MODEL_OPTIONS.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>

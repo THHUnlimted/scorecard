@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
-import type { StoreApi, UseBoundStore } from "zustand";
 
 // Mock localStorage before importing the store
 const localStorageMock = (() => {
@@ -16,37 +15,11 @@ const localStorageMock = (() => {
 
 Object.defineProperty(globalThis, "localStorage", { value: localStorageMock, writable: true });
 
-interface OnboardingAccount {
-  id: string;
-  creditor_name: string;
-  account_type: string;
-  current_balance: number | null;
-  credit_limit: number | null;
-  monthly_payment: number | null;
-}
+import type { OnboardingAccount } from "../use-onboarding-store";
 
-interface OnboardingStore {
-  currentSlide: number;
-  scoreSource: string | null;
-  scoreValue: number | null;
-  scoringModel: string | null;
-  bureau: string | null;
-  accounts: OnboardingAccount[];
-  goalType: string[];
-  onboardingComplete: boolean;
-  setSlide: (slide: number) => void;
-  setScoreSource: (sourceId: string) => void;
-  setScoreValue: (value: number | null) => void;
-  setScoringModel: (model: string | null) => void;
-  setBureau: (bureau: string | null) => void;
-  addAccount: (account: OnboardingAccount) => void;
-  removeAccount: (id: string) => void;
-  toggleGoal: (goal: string) => void;
-  completeOnboarding: () => void;
-  reset: () => void;
-}
+type OnboardingStoreModule = typeof import("../use-onboarding-store");
 
-let useOnboardingStore: UseBoundStore<StoreApi<OnboardingStore>>;
+let useOnboardingStore: OnboardingStoreModule["useOnboardingStore"];
 
 beforeAll(async () => {
   const mod = await import("../use-onboarding-store");
