@@ -78,14 +78,14 @@ describe("DiagnosticFactorCard", () => {
     expect(screen.getByText(/15–25/)).toBeInTheDocument();
   });
 
-  it("renders status badge with theme colors when expanded", () => {
+  it("renders status badge with condition colors when expanded", () => {
     render(
       <DiagnosticFactorCard factor={goodFactor} isSelected={true} onSelect={() => {}} />
     );
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("Good");
-    // Theme-matched badge (gray for credit_mix)
-    expect(badge.className).toContain("bg-gray-200");
+    // Condition-based badge (green for low gain)
+    expect(badge.className).toContain("bg-emerald-100");
   });
 
   it("renders needs_attention badge when expanded", () => {
@@ -104,8 +104,8 @@ describe("DiagnosticFactorCard", () => {
     );
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("Critical");
-    // Theme-matched badge (violet for credit_utilization)
-    expect(badge.className).toContain("bg-violet-100");
+    // Condition-based badge (red for high gain ≥25)
+    expect(badge.className).toContain("bg-red-100");
   });
 
   it("renders gain banner with font-display when expanded", () => {

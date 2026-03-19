@@ -9,8 +9,11 @@
  */
 
 // ─── Design mode mock intercept ──────────────────────────────
-// Uses variable-based import path so TypeScript doesn't resolve the
-// gitignored design-mode directory at compile time.
+// The design-mode/ directory is gitignored (local-only dev tool).
+// TS2307 is suppressed below because the module only exists locally.
+// In production builds the webpack alias in next.config.mjs resolves
+// the import to an empty module; the if-block is also dead-code-eliminated
+// when NEXT_PUBLIC_DESIGN_MODE is unset.
 const _isDesignMode = process.env.NEXT_PUBLIC_DESIGN_MODE === "true";
 interface DesignMocks {
   getMockResponse<T>(path: string): T;
@@ -18,8 +21,9 @@ interface DesignMocks {
 }
 let _designMocks: DesignMocks | null = null;
 if (_isDesignMode && typeof window !== "undefined") {
-  const mockPath = "./design-mode/mock-data";
-  import(mockPath).then((m: DesignMocks) => {
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore — design-mode directory is gitignored; only exists locally
+  import("./design-mode/mock-data").then((m: DesignMocks) => {
     _designMocks = m;
   });
 }

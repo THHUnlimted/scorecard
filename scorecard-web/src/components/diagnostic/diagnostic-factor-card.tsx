@@ -2,10 +2,9 @@
 
 import type { FactorAssessmentResponse } from "@/lib/api-client";
 
-interface FactorTheme {
+interface ConditionTheme {
   bg: string;
   text: string;
-  icon: string;
   badge: string;
   gainBg: string;
   gainText: string;
@@ -17,69 +16,50 @@ interface DiagnosticFactorCardProps {
   onSelect: () => void;
 }
 
-const THEME_PAYMENT: FactorTheme = {
-  bg: "bg-emerald-500",
+// ─── Condition-based color tiers (red = worst, green = best) ───
+const CONDITION_RED: ConditionTheme = {
+  bg: "bg-red-500",
   text: "text-white",
-  icon: "PH",
-  badge: "bg-emerald-100 text-emerald-800",
-  gainBg: "bg-emerald-50",
-  gainText: "text-emerald-700",
+  badge: "bg-red-100 text-red-800",
+  gainBg: "bg-red-50",
+  gainText: "text-red-700",
 };
-const THEME_UTIL: FactorTheme = {
-  bg: "bg-violet-500",
-  text: "text-white",
-  icon: "CU",
-  badge: "bg-violet-100 text-violet-800",
-  gainBg: "bg-violet-50",
-  gainText: "text-violet-700",
-};
-const THEME_AGE: FactorTheme = {
+const CONDITION_YELLOW: ConditionTheme = {
   bg: "bg-amber-400",
   text: "text-gray-900",
-  icon: "CA",
   badge: "bg-amber-100 text-amber-800",
   gainBg: "bg-amber-50",
   gainText: "text-amber-700",
 };
-const THEME_MIX: FactorTheme = {
-  bg: "bg-gray-900",
+const CONDITION_GREEN: ConditionTheme = {
+  bg: "bg-emerald-500",
   text: "text-white",
-  icon: "CM",
-  badge: "bg-gray-200 text-gray-800",
-  gainBg: "bg-gray-100",
-  gainText: "text-gray-700",
-};
-const THEME_INQ: FactorTheme = {
-  bg: "bg-sky-500",
-  text: "text-white",
-  icon: "IQ",
-  badge: "bg-sky-100 text-sky-800",
-  gainBg: "bg-sky-50",
-  gainText: "text-sky-700",
+  badge: "bg-emerald-100 text-emerald-800",
+  gainBg: "bg-emerald-50",
+  gainText: "text-emerald-700",
 };
 
-const DEFAULT_THEME: FactorTheme = {
-  bg: "bg-gray-500",
-  text: "text-white",
-  icon: "??",
-  badge: "bg-gray-200 text-gray-800",
-  gainBg: "bg-gray-100",
-  gainText: "text-gray-700",
-};
+/** Determine color tier from the max potential point gain */
+function getConditionTheme(maxGain: number): ConditionTheme {
+  if (maxGain >= 25) return CONDITION_RED;
+  if (maxGain >= 10) return CONDITION_YELLOW;
+  return CONDITION_GREEN;
+}
 
-const FACTOR_THEMES: Record<string, FactorTheme> = {
-  payment_history: THEME_PAYMENT,
-  "Payment History": THEME_PAYMENT,
-  credit_utilization: THEME_UTIL,
-  "Credit Utilization": THEME_UTIL,
-  credit_age: THEME_AGE,
-  "Credit Age": THEME_AGE,
-  credit_mix: THEME_MIX,
-  "Credit Mix": THEME_MIX,
-  inquiries: THEME_INQ,
-  Inquiries: THEME_INQ,
-  "New Credit": THEME_INQ,
-  new_credit: THEME_INQ,
+// ─── Per-factor icon abbreviations (identity, not color) ───
+const FACTOR_ICONS: Record<string, string> = {
+  payment_history: "PH",
+  "Payment History": "PH",
+  credit_utilization: "CU",
+  "Credit Utilization": "CU",
+  credit_age: "CA",
+  "Credit Age": "CA",
+  credit_mix: "CM",
+  "Credit Mix": "CM",
+  inquiries: "IQ",
+  Inquiries: "IQ",
+  new_credit: "IQ",
+  "New Credit": "IQ",
 };
 
 const FACTOR_LABELS: Record<string, string> = {
@@ -109,14 +89,17 @@ export function DiagnosticFactorCard({
   isSelected,
   onSelect,
 }: DiagnosticFactorCardProps) {
-  const theme = FACTOR_THEMES[factor.factor_name] ?? DEFAULT_THEME;
+  const icon = FACTOR_ICONS[factor.factor_name] ?? "??";
   const label = FACTOR_LABELS[factor.factor_name] ?? factor.factor_name;
   const firstItem = factor.specific_items[0];
   const absLow = Math.abs(factor.contribution_estimate_low);
   const absHigh = Math.abs(factor.contribution_estimate_high);
   const low = Math.min(absLow, absHigh);
   const high = Math.max(absLow, absHigh);
+  const maxGain = high;
+  const isHealthy = maxGain === 0;
   const gainLabel = low === high ? `${high}` : `${low}\u2013${high}`;
+  const theme = getConditionTheme(maxGain);
 
   return (
     <div className="overflow-hidden rounded-2xl shadow-xl">
@@ -129,7 +112,7 @@ export function DiagnosticFactorCard({
       >
         {/* Icon circle */}
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">
-          {theme.icon}
+          {icon}
         </div>
 
         {/* Name */}
@@ -137,23 +120,42 @@ export function DiagnosticFactorCard({
           {label}
         </span>
 
-        {/* Gain pill */}
-        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-sm font-bold">
-          <svg
-            className="h-3.5 w-3.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={3}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"
-            />
-          </svg>
-          {gainLabel}
-        </span>
+        {/* Pill — "Looks Good" for healthy, point gain for others */}
+        {isHealthy ? (
+          <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-sm font-bold">
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={3}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4.5 12.75l6 6 9-13.5"
+              />
+            </svg>
+            Looks Good
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-sm font-bold">
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={3}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"
+              />
+            </svg>
+            {gainLabel}
+          </span>
+        )}
 
         {/* Chevron */}
         <svg
@@ -189,34 +191,55 @@ export function DiagnosticFactorCard({
             </span>
           </div>
 
-          {/* Gain banner */}
-          <div
-            className={`flex items-center gap-3 rounded-xl ${theme.gainBg} px-4 py-3`}
-          >
-            <svg
-              className={`h-6 w-6 ${theme.gainText}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.5}
+          {/* Gain banner (positive for healthy, improvement for others) */}
+          {isHealthy ? (
+            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3">
+              <svg
+                className="h-6 w-6 text-emerald-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+              <span className="text-sm font-semibold text-emerald-700">
+                This factor is in great shape — keep it up!
+              </span>
+            </div>
+          ) : (
+            <div
+              className={`flex items-center gap-3 rounded-xl ${theme.gainBg} px-4 py-3`}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"
-              />
-            </svg>
-            <span
-              className={`font-display text-2xl font-black ${theme.gainText}`}
-            >
-              {gainLabel}
-            </span>
-            <span
-              className={`text-sm font-medium ${theme.gainText} opacity-70`}
-            >
-              point gain
-            </span>
-          </div>
+              <svg
+                className={`h-6 w-6 ${theme.gainText}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"
+                />
+              </svg>
+              <span
+                className={`font-display text-2xl font-black ${theme.gainText}`}
+              >
+                {gainLabel}
+              </span>
+              <span
+                className={`text-sm font-medium ${theme.gainText} opacity-70`}
+              >
+                point gain
+              </span>
+            </div>
+          )}
 
           {/* Creditor details */}
           {firstItem && (
@@ -236,9 +259,15 @@ export function DiagnosticFactorCard({
           )}
 
           {/* CTA */}
-          <p className="text-sm font-semibold text-electric-blue">
-            Fix this &rarr;
-          </p>
+          {isHealthy ? (
+            <p className="text-sm font-semibold text-emerald-600">
+              No action needed &#10003;
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-electric-blue">
+              Fix this &rarr;
+            </p>
+          )}
         </div>
       )}
     </div>
