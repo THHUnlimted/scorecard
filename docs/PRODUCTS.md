@@ -118,7 +118,9 @@ Different products use different FICO models. The `preferred_scoring_model` + `p
 
 Phase 4 MVP starts with **15 products across 5 issuers** (Chase, Capital One, Amex, Discover, Citi) manually seeded from issuer disclosure documents and community data (CreditBoards, myFICO, Doctor of Credit). This covers secured → premium tiers and validates the matching logic.
 
-**Seed file:** `scorecard-api/data/products_seed.json` — committed on `phase-4/seed-data` branch. Step 4a imports this via `POST /api/v1/admin/products/seed` endpoint or direct Alembic data migration.
+**Seed file:** `scorecard-api/data/products_seed.json` — on `main` in `scorecard-api/data/`. On startup, if the products table is empty, `seed_products()` auto-loads this file (15 products). Admin re-seed via `POST /api/v1/admin/products/seed?force=true`.
+
+API enum fields (`product_type`, `category`, `data_confidence`) accept snake_case values. Backend `coerce_enum()` makes input case-insensitive.
 
 Scale to 50+ products as data confidence improves and partnerships are established.
 

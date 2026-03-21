@@ -242,6 +242,7 @@ The web app has never been deployed. All development through Phases 1–4 has be
 | 5-post3 | Recommendations page fixes: encrypted email crash fix, real product seeding, Score Builder rewired from mock→API, underscore formatting cleanup, special requirements display | 2026-03-14 |
 | 5-post4 | Score→recommendations wiring, onboarding multi-score + PDF upload, recommendations inline score adder, Clerk redirect fix | 2026-03-15 |
 | 5-post5 | Design mode (Clerk-free preview), onboarding welcome animations, multi-select goals, mortgage "Coming Soon", goalType→string[] | 2026-03-15 |
+| tech-debt-v1 | CORS handler (CORSSafeExceptionMiddleware), enum contracts (coerce_enum), product auto-seed on startup, Next.js 15 + React 19 upgrade | 2026-03-19 |
 
 ### 5-post4 — What was changed
 
@@ -272,7 +273,7 @@ The web app has never been deployed. All development through Phases 1–4 has be
 - Template limitation: in-app letter preview shows structured sections, DOCX/PDF downloads use flattened text
 - Payment reminders stubbed (requires due_date on accounts model)
 - Regulatory monitoring not built (changedetection.io, RSSHub planned)
-- Next.js 15 upgrade deferred — running 14.2.35 (security advisories only fixed in 15.5.10+)
+- ~~Next.js 15 upgrade deferred~~ → ✅ Tech Debt v1 (Next.js 15.5.13 + React 19)
 - Deferred: vortex animations, WCAG audit (see DESIGN_SYSTEM.md)
 - Full notification list page and preferences UI not built
 - Full RBAC system (currently simple ADMIN_USER_IDS allowlist)

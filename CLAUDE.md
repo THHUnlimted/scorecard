@@ -123,10 +123,12 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Fonts loaded via `next/font/google`: Inter (body) + Playfair Display (headings) with CSS variables
 - `useReducedMotion()` hook in `src/hooks/use-reduced-motion.ts` — use for any component with animations. Do not inline `matchMedia` checks.
 - `useGsapContext(ref)` hook in `src/hooks/use-gsap-context.ts` — use for any GSAP-animated component. Handles plugin registration, `gsap.context()` lifecycle, cleanup, and reduced-motion guard. Do not call `gsap.registerPlugin()` directly in components.
-- Next.js 15 upgrade deferred to Phase 6 — running 14.2.35 (latest 14.x). Security advisories only fixed in 15.5.10+.
+- Next.js 15.5.13 with React 19 — upgraded in Tech Debt v1.
 - Onboarding `goalType` is `string[]` (multi-select) stored via `toggleGoal()` in Zustand. Backend still receives `goal_type` (first selected) for backwards compat.
 - Design mode (`src/lib/design-mode/`) is gitignored — local-only dev tool for UI iteration without Clerk/backend. Not deployed to production.
-- **Next.js 14 `params` are plain objects, not Promises.** Do NOT use `use(params)` or `params: Promise<{}>` — that's a Next.js 15 pattern. Use `const { id } = params;` directly.
+- **Next.js 15 `params` are Promises.** Use `await params` in async server components, `use(params)` in client components. Do NOT destructure params directly.
+- Enum contract: backend `coerce_enum()` in Pydantic validators, frontend `as const` in `src/lib/enums.ts`. See `docs/ARCHITECTURE.md`.
+- React 19: `forwardRef` deprecated — use `ref` prop directly. `useRef<T>()` requires explicit initial value.
 - **Enum display formatting:** Use shared formatters from `src/lib/format.ts` — `formatScoringModel()` for scoring models (e.g., `fico_8` → `FICO® 8`), `formatEnumLabel()` for generic snake_case values (e.g., `cash_back` → `Cash Back`), `formatBureau()` for bureau names. Never use inline `.replace(/_/g, " ")` — always use the shared formatters.
 - **API client `skipAuth`:** Only use `skipAuth: true` on truly public endpoints. Most product endpoints require JWT auth — do not set `skipAuth: true` on authenticated endpoints or the request will 401 and redirect to sign-in.
 - Modal/sheet overlays must use `style={{ zIndex: 10000 }}` or higher — the glassmorphism tabbar uses `z-index: 9990` in `tabbar.module.css`. Standard Tailwind `z-50` (z-index: 50) is insufficient.
@@ -177,7 +179,7 @@ These are known constraints and lessons from previous build steps. Follow them t
 - Unit tests: `pytest tests/ --ignore=tests/integration` (SQLite, no Docker needed)
 - Integration tests: `pytest tests/integration/` (Docker Postgres + Redis required, connect as `scorecard_app`)
 - Full test run in 3.12 container: `docker run --rm --network=host scorecard-test:3.12 pytest tests/ --ignore=tests/integration -v`
-- Test count: 1063 backend pass + 1 xfail, 60 integration, 267 frontend (post-5-post1, 63 test files)
+- Test count: 1142 backend pass + 1 xfail, 60 integration, 296 frontend
 - Dependency overrides in tests must use `client.app` (test fixture's app instance), not `from app.main import app` (module singleton) — these are different instances
 - When asserting mutation `.mutate()` call arguments in tests, use `expect.objectContaining` for the options argument — per-call `onSuccess`/`onError` callbacks are commonly added later and break strict equality assertions
 - Test the initial/default state of Zustand stores in component tests, not just populated states. The `!= null` vs `!== null` distinction on optional fields is a common source of bugs when initial state is `undefined`.

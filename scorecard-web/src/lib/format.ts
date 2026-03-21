@@ -2,16 +2,7 @@
  * Shared date/time formatting utilities and enum display name mappings.
  */
 
-import type {
-  AccountType,
-  PaymentStatus,
-  ProductType,
-  ProductCategory,
-  DataConfidence,
-  GoalType,
-  PathStrategy,
-  OutcomeStatus,
-} from "./enums";
+import type { PaymentStatus } from "./enums";
 
 export function formatDate(isoString: string): string {
   try {
@@ -71,18 +62,6 @@ export function formatEnumLabel(value: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** Human-readable account type names */
-export const ACCOUNT_TYPE_DISPLAY: Record<AccountType, string> = {
-  credit_card: "Credit Card",
-  auto_loan: "Auto Loan",
-  mortgage: "Mortgage",
-  student_loan: "Student Loan",
-  personal_loan: "Personal Loan",
-  home_equity: "Home Equity",
-  collection: "Collection",
-  other: "Other",
-};
-
 /** Human-readable payment status names */
 export const PAYMENT_STATUS_DISPLAY: Record<PaymentStatus, string> = {
   current: "Current",
@@ -97,71 +76,9 @@ export const PAYMENT_STATUS_DISPLAY: Record<PaymentStatus, string> = {
   closed: "Closed",
 };
 
-/** Human-readable product type names */
-export const PRODUCT_TYPE_DISPLAY: Record<ProductType, string> = {
-  credit_card: "Credit Card",
-  personal_loan: "Personal Loan",
-  auto_loan: "Auto Loan",
-  secured_card: "Secured Card",
-};
-
-/** Human-readable product category names */
-export const PRODUCT_CATEGORY_DISPLAY: Record<ProductCategory, string> = {
-  travel: "Travel",
-  cash_back: "Cash Back",
-  balance_transfer: "Balance Transfer",
-  student: "Student",
-  business: "Business",
-  secured: "Secured",
-  rewards: "Rewards",
-};
-
-/** Human-readable data confidence names */
-export const DATA_CONFIDENCE_DISPLAY: Record<DataConfidence, string> = {
-  verified: "Verified",
-  community: "Community",
-  estimated: "Estimated",
-};
-
-/** Human-readable goal type names */
-export const GOAL_TYPE_DISPLAY: Record<GoalType, string> = {
-  mortgage_readiness: "Mortgage Readiness",
-  general_improvement: "General Improvement",
-  card_approval: "Card Approval",
-};
-
-/** Human-readable path strategy names */
-export const PATH_STRATEGY_DISPLAY: Record<PathStrategy, string> = {
-  recommended: "Recommended",
-  faster: "Faster",
-  risky: "Risky",
-};
-
-/** Human-readable outcome status names */
-export const OUTCOME_STATUS_DISPLAY: Record<OutcomeStatus, string> = {
-  approved: "Approved",
-  denied: "Denied",
-  pending: "Pending",
-};
-
-/** Format an account type for display */
-export function formatAccountType(type: string): string {
-  return ACCOUNT_TYPE_DISPLAY[type as AccountType] ?? formatEnumLabel(type);
-}
-
 /** Format a payment status for display */
 export function formatPaymentStatus(status: string): string {
   return PAYMENT_STATUS_DISPLAY[status as PaymentStatus] ?? formatEnumLabel(status);
-}
-
-/** Format a product type for display */
-export function formatProductType(type: string): string {
-  return PRODUCT_TYPE_DISPLAY[type as ProductType] ?? formatEnumLabel(type);
-}
-
-/** Format a product category for display */
-export function formatProductCategory(category: string): string {
-  return PRODUCT_CATEGORY_DISPLAY[category as ProductCategory] ?? formatEnumLabel(category);
 }
 
 /** Relative time string: "just now", "5m", "3h", "2d" */

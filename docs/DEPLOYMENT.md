@@ -9,7 +9,7 @@
 ```
                     ┌──────────────┐
     Users ────────▸ │  Vercel CDN  │  (scorecard.credit)
-                    │  Next.js 14  │
+                    │  Next.js 15  │
                     └──────┬───────┘
                            │ HTTPS
                     ┌──────▼───────────────────────────┐
@@ -28,7 +28,7 @@
 ```
 
 **Services:**
-- **Vercel** — Next.js 14 frontend, auto-deploy from `main` branch
+- **Vercel** — Next.js 15 frontend, auto-deploy from `main` branch
 - **Railway API server** — FastAPI Docker container
 - **Railway Celery worker** — Same Docker image, different CMD
 - **Railway PostgreSQL 16** — Primary database
@@ -172,6 +172,10 @@ curl https://api-production-875f.up.railway.app/api/v1/health
 - `"degraded"` status means DB or Redis is unreachable but API is still running
 - Always returns HTTP 200 (standard composite health pattern)
 
+### Product Auto-Seed
+
+On startup, if the products table is empty, `seed_products()` loads `data/products_seed.json` (15 products). Admin re-seed: `POST /api/v1/admin/products/seed?force=true`.
+
 ### Railway Logs
 
 1. Railway dashboard → service → **Logs** tab
@@ -229,7 +233,7 @@ curl https://api-production-875f.up.railway.app/api/v1/health
 
 - **Railway CLI write timeouts:** `railway up` may timeout on large deploys. Use the Railway dashboard for manual deploys as fallback.
 - **Vercel CLI preview env vars:** `vercel env pull` doesn't always sync. Use Vercel dashboard to verify/set environment variables.
-- **Next.js 15 deferred:** Running Next.js 14.2.35 (latest 14.x). Security advisories are only fixed in 15.5.10+. Upgrade planned for Phase 6.
+- Running Next.js 15.5.13 with React 19 (upgraded in Tech Debt v1).
 - **Novu graceful degradation:** If `NOVU_API_KEY` is not set, notifications are logged but not delivered. In-app notifications still work (stored in DB).
 
 ---
