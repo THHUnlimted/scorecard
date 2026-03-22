@@ -45,6 +45,26 @@ export default function DeveloperPage() {
 
           <div>
             <dt className="text-zinc-500 uppercase tracking-wider text-xs">
+              Admin Contact
+            </dt>
+            <dd className="mt-1 space-y-1">
+              <a
+                href="mailto:molatunji@scorecard.credit"
+                className="text-zinc-300 underline underline-offset-2 hover:text-white transition-colors block"
+              >
+                molatunji@scorecard.credit
+              </a>
+              <a
+                href="mailto:michaelolatunji23@icloud.com"
+                className="text-zinc-300 underline underline-offset-2 hover:text-white transition-colors block"
+              >
+                michaelolatunji23@icloud.com
+              </a>
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-zinc-500 uppercase tracking-wider text-xs">
               D-U-N-S Number
             </dt>
             <dd className="mt-1 text-zinc-300 font-mono">137503607</dd>
