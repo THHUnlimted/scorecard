@@ -4,10 +4,10 @@ import { ApprovalBadge } from "../approval-badge";
 
 describe("ApprovalBadge", () => {
   it.each([
-    ["Outstanding", "bg-green-500"],
-    ["Very Good", "bg-electric-blue"],
-    ["Good", "bg-amber-gold"],
-    ["Fair", "bg-gray-400"],
+    ["Outstanding", "from-emerald-500"],
+    ["Very Good", "from-electric-blue"],
+    ["Good", "from-amber-gold"],
+    ["Fair", "from-gray-400"],
   ] as const)("renders %s level with correct color class", (level, expectedClass) => {
     const { container } = render(<ApprovalBadge level={level} />);
     const badge = container.firstChild as HTMLElement;
