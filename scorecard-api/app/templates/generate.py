@@ -1,6 +1,6 @@
 """Generate canonical DOCX templates for the five dispute letter types.
 
-Templates contain Jinja2 variable placeholders ({{ var }}) that docxtpl
+Templates contain Jinja2 variable placeholders ({{ var }}) that docform
 fills at render time.  No loops or conditionals — the LetterService
 pre-formats section content before passing it to the template.
 
